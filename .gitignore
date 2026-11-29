@@ -1,0 +1,13 @@
+*.db
+*.sqlite
+*.pyc
+__pycache__/
+.DS_Store
+*.log
+all_events.json
+all_events.csv
+public_events.json
+crawl.log
+.env
+.env.local
+server/.env.local
