@@ -1476,7 +1476,7 @@
 
             const today = new Date();
             storeCalendarState = { slug, year: today.getFullYear(), month: today.getMonth() + 1 };
-            await renderStoreMonthCalendar();
+            await renderStoreMonthCalendar(true);
 
             await renderStoreBestPatterns(store);
             await renderStoreRecentSummary(slug);
@@ -1611,17 +1611,17 @@
 
         let storeCalendarState = { slug: null, year: null, month: null };
 
-        async function changeStoreCalendarMonth(delta) {
+        async function changeStoreCalendarMonth(delta, isInitial) {
             let { year, month } = storeCalendarState;
             month += delta;
             if (month < 1) { month = 12; year -= 1; }
             if (month > 12) { month = 1; year += 1; }
             storeCalendarState.year = year;
             storeCalendarState.month = month;
-            await renderStoreMonthCalendar();
+            await renderStoreMonthCalendar(isInitial);
         }
 
-        async function renderStoreMonthCalendar() {
+        async function renderStoreMonthCalendar(isInitial) {
             const { slug, year, month } = storeCalendarState;
             const calEl = document.getElementById('storeMonthCalendar');
             document.getElementById('storeCalendarLabel').textContent = `${year}年${month}月`;
@@ -1639,6 +1639,14 @@
 
             if (error) {
                 calEl.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
+                return;
+            }
+
+            // 月初めなど当月の実績がまだ無い場合、全日が赤(データ無し)になって何も分からない
+            // ページになってしまうため、店舗詳細を開いた直後の初回表示に限り、実績のある
+            // 前月を自動で表示する(ユーザーが手動で前月/次月に移動した時は対象外)
+            if (isInitial && (data || []).length === 0) {
+                await changeStoreCalendarMonth(-1);
                 return;
             }
 
