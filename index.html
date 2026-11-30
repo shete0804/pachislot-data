@@ -1655,8 +1655,12 @@
             const maxDiff = positives.length ? Math.max(...positives) : 0;
 
             // avg_diffがNULLの日は店舗が未公開=マイナス日という扱いなので薄い赤でまとめ、
-            // プラスの日は緑の4段階ではっきり色が変わるようにする(マイナス/勝ち負けが直感的に分かる配色)
-            function cellColor(v) {
+            // プラスの日は緑の4段階ではっきり色が変わるようにする(マイナス/勝ち負けが直感的に分かる配色)。
+            // ただし「まだ来ていない未来の日」はマイナス(負け)とは意味が違うため、灰色で区別する。
+            const todayStr = new Date();
+            todayStr.setHours(0, 0, 0, 0);
+            function cellColor(v, isFuture) {
+                if (isFuture) return { bg: '#eeeeee', fg: '#999' };
                 if (v == null || v <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
                 const ratio = maxDiff > 0 ? Math.min(1, v / maxDiff) : 0;
                 if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
@@ -1671,7 +1675,8 @@
             let col = firstDow;
             for (let d = 1; d <= lastDay; d++) {
                 const v = byDay[d];
-                const c = cellColor(v);
+                const isFuture = new Date(year, month - 1, d) > todayStr;
+                const c = cellColor(v, isFuture);
                 html += `<td style="background:${c.bg}; color:${c.fg};">
                     <div class="day-num">${d}</div>
                     ${v != null ? `<div style="font-size:0.75rem;">${v >= 0 ? '+' : ''}${v}</div>` : ''}
@@ -1680,7 +1685,7 @@
                 if (col % 7 === 0) html += '</tr><tr>';
             }
             html += '</tr></table></div>';
-            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日です</p>';
+            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日、灰色=まだ先の日です</p>';
             calEl.innerHTML = html;
         }
 
