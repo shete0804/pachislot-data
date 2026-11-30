@@ -15,3 +15,8 @@ matched_anniversary.json
 unmatched_anniversary.json
 conflict_anniversary.json
 store_wards.json
+p_world_addresses.json
+geocode_cache.json
+geocoded_addresses.json
+store_coords.json
+store_coords_unmatched.json
