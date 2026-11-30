@@ -399,8 +399,21 @@
         // 指摘のため、両者を文言で区別する。
         function diffDisplayText(rec) {
             if (!rec) return 'データなし';
-            if (rec.avg_diff == null) return 'マイナス(非公開)';
-            return `${rec.avg_diff >= 0 ? '+' : ''}${rec.avg_diff}枚`;
+            // avg_diffがNULL(未公開)でも、ログイン会員向けのpremium_days_viewから
+            // real_avg_diff(みんレポ個別ページから復元した実数)が取れていればそれを使う。
+            // 無料側の画面はreal_avg_diffを問い合わせていないので常にundefinedのまま
+            // →「マイナス(非公開)」になる。有料/無料の出し分けは問い合わせる列で決まる。
+            const v = rec.avg_diff != null ? rec.avg_diff : rec.real_avg_diff;
+            if (v == null) return 'マイナス(非公開)';
+            return `${v >= 0 ? '+' : ''}${v}枚`;
+        }
+
+        // ログイン中はpremium_days_view(real_avg_diff込み)、未ログインはpublic_days_viewを使う
+        function daysViewName() {
+            return currentSession ? 'premium_days_view' : 'public_days_view';
+        }
+        function daysSelectCols() {
+            return currentSession ? 'date,avg_diff,real_avg_diff' : 'date,avg_diff';
         }
 
         function matchesEventDay(eventDaysText, dateObj) {
@@ -1764,8 +1777,8 @@
             const lastDay = new Date(year, month, 0).getDate();
             const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-            const { data, error } = await sb.from('public_days_view')
-                .select('date,avg_diff')
+            const { data, error } = await sb.from(daysViewName())
+                .select(daysSelectCols())
                 .eq('slug', slug)
                 .gte('date', startDate)
                 .lte('date', endDate);
@@ -1783,7 +1796,7 @@
                 return;
             }
 
-            const byDay = Object.fromEntries((data || []).map(r => [parseInt(r.date.slice(8, 10), 10), r.avg_diff]));
+            const byDay = Object.fromEntries((data || []).map(r => [parseInt(r.date.slice(8, 10), 10), r.avg_diff != null ? r.avg_diff : r.real_avg_diff]));
             const positives = Object.values(byDay).filter(v => v > 0);
             const maxDiff = positives.length ? Math.max(...positives) : 0;
 
@@ -1889,8 +1902,8 @@
             if (moreBtn) moreBtn.textContent = '読み込み中...';
 
             const { data, error } = await sb
-                .from('public_days_view')
-                .select('date,avg_diff')
+                .from(daysViewName())
+                .select(daysSelectCols())
                 .eq('slug', slug)
                 .order('date', { ascending: false })
                 .range(offset, offset + STORE_HISTORY_PAGE_SIZE - 1);
@@ -1936,8 +1949,8 @@
             moreBtn.style.display = 'none';
             rowsEl.innerHTML = '<tr><td colspan="2">読み込み中...</td></tr>';
 
-            const { data, error } = await sb.from('public_days_view')
-                .select('date,avg_diff')
+            const { data, error } = await sb.from(daysViewName())
+                .select(daysSelectCols())
                 .eq('slug', slug)
                 .order('date', { ascending: false });
 
