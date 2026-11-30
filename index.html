@@ -95,7 +95,8 @@
         .mini-calendar th, .mini-calendar td { padding: 0.3rem 0.1rem; border: 1px solid #eee; text-align: center; vertical-align: top; overflow: hidden; font-size: 0.8rem; }
         .mini-calendar td.today { background: #FEEAE8; }
         .mini-calendar .day-num { font-weight: bold; font-size: 0.85rem; }
-        .mini-calendar .day-count { font-size: 0.75rem; color: #d84315; }
+        .mini-calendar .day-count { font-size: 0.7rem; color: inherit; }
+        .mini-calendar .day-avg { font-size: 0.7rem; color: inherit; font-weight: bold; }
         .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
         @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
     </style>
@@ -154,7 +155,7 @@
         <!-- 周年日検索タブ -->
         <div id="search" class="tab-content">
             <h2 style="margin-bottom:1rem;">今日から1ヶ月の周年日</h2>
-            <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色は全店舗横断の平均差枚の目安です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。</p>
+            <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色・数字はその日に周年日が当たる店のうち最も差枚が良かった店の実績です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。</p>
             <div id="upcomingCalendar" style="background:white; padding:1rem; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin-bottom:1rem;"></div>
             <div id="upcomingDayDetail"></div>
             <div id="upcomingCards" style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:2rem; margin-top:1.5rem;"></div>
@@ -521,7 +522,7 @@
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
                 { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
-                { label: '勝率', value: `${r.win_rate}%（${r.total_days}日中${r.win_days}日プラス）` },
+                { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
@@ -694,7 +695,7 @@
             const top5 = (data || []).slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                 { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
-                { label: '勝率', value: `${r.win_rate}%（${r.total_days}日中${r.win_days}日プラス）` },
+                { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             el.innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
@@ -777,6 +778,8 @@
             }));
             const recordBySlug = Object.fromEntries(records);
 
+            // 複数店ある日は平均ではなく「その日の中で一番良かった店の数字」を代表値にする
+            // (カレンダー上にそのまま載せる数字なので、平均より最大店の実績の方が分かりやすい)
             const dayAvgs = {};
             for (let i = 0; i < WINDOW_DAYS; i++) {
                 const dayStores = upcoming.filter(u => u.daysUntil === i);
@@ -784,7 +787,7 @@
                     .map(u => recordBySlug[u.store.slug])
                     .filter(r => r && r.avg_diff != null && r.avg_diff > 0)
                     .map(r => r.avg_diff);
-                dayAvgs[i] = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+                dayAvgs[i] = values.length ? Math.max(...values) : null;
             }
             const maxDayAvg = Math.max(0, ...Object.values(dayAvgs).filter(v => v != null));
 
@@ -808,33 +811,50 @@
                 const dayStores = upcoming.filter(u => u.daysUntil === i);
                 const clickable = dayStores.length > 0;
                 const c = clickable ? cellColor(dayAvgs[i]) : { bg: '', fg: '' };
+                const dayAvg = dayAvgs[i];
                 calHtml += `<td class="${i === 0 && !clickable ? 'today' : ''}" style="background:${c.bg}; color:${c.fg}; ${clickable ? 'cursor:pointer;' : ''}" ${clickable ? `onclick="showUpcomingDayDetail(${i})"` : ''}>
                     <div class="day-num">${d.getDate()}</div>
                     ${clickable ? `<div class="day-count">${dayStores.length}店</div>` : ''}
+                    ${clickable && dayAvg != null ? `<div class="day-avg">+${dayAvg}</div>` : ''}
                 </td>`;
                 col++;
                 if (col % 7 === 0) calHtml += '</tr><tr>';
             }
             calHtml += '</tr></table>';
-            calHtml += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=前回マイナス/データなし、緑が濃いほど前回の平均差枚が大きい日です</p>';
+            calHtml += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=前回マイナス/データなし、緑が濃いほど最も良かった店の前回差枚が大きい日です（数字は店舗数とその最大差枚）</p>';
             document.getElementById('upcomingCalendar').innerHTML = calHtml;
             document.getElementById('upcomingDayDetail').innerHTML = '';
 
-            // --- 横長カードの一覧（日付が近い順） ---
-            const cardsHtml = upcoming.map(u => `
-                <div class="wide-card">
-                    <div class="wide-card-main">
-                        <a href="#" class="store-link" style="font-weight:bold; font-size:1.05rem;" onclick="showStoreDetail('${u.store.slug.replace(/'/g, "\\'")}'); return false;">${u.store.name}</a>
-                        <span style="color:#666; font-size:0.85rem;">${u.store.pref || ''}</span>
+            // --- カードの一覧（日付が近い順）。古い横長カード(wide-card)は店舗名が長いと
+            // 見にくかったため、ランキングタブと同じカード形式(rank-card)に統一する ---
+            const cardsHtml = upcoming.map(u => {
+                const record = recordBySlug[u.store.slug];
+                const recordText = record && record.avg_diff != null
+                    ? `${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚`
+                    : 'データなし';
+                return `
+                    <div class="rank-card">
+                        <div class="rank-main">
+                            <a href="#" class="store-link rank-name" onclick="showStoreDetail('${u.store.slug.replace(/'/g, "\\'")}'); return false;">${u.store.name}</a>
+                            <span class="rank-area">${u.store.pref || ''}</span>
+                        </div>
+                        <div class="rank-stats">
+                            <div class="stat-row"><span class="stat-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="stat-value">${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}</span></div>
+                            <div class="stat-row"><span class="stat-label">前回</span><span class="stat-value">${recordText}</span></div>
+                        </div>
                     </div>
-                    <div class="wide-card-date">
-                        <div>${u.date.getMonth() + 1}/${u.date.getDate()}</div>
-                        <div class="days-until">${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}</div>
-                    </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+
             document.getElementById('upcomingCards').innerHTML = cardsHtml
-                || '<p style="text-align:center;color:#999;">今後1ヶ月の周年日データはまだありません</p>';
+                ? `
+                    <div class="rank-list">${cardsHtml}</div>
+                    <div class="premium-cta" style="margin-top:1rem;">
+                        <p>各店の周年日、過去複数回分の勝率比較は有料会員限定です。</p>
+                        <span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span>
+                    </div>
+                `
+                : '<p style="text-align:center;color:#999;">今後1ヶ月の周年日データはまだありません</p>';
         }
 
         // 指定したMM-DDに一致する過去の記録を、年をまたいで探す（直近N件だけだと1年以上前の
@@ -1606,7 +1626,7 @@
                     <tbody>
                         <tr>
                             <td>${avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-'}</td>
-                            <td>${winRate}%（${total}日中${positive.length}日プラス）</td>
+                            <td>${winRate}%（${positive.length}/${total}日）</td>
                         </tr>
                     </tbody>
                 </table></div>
@@ -1830,7 +1850,7 @@
                             <div class="rank-main"><span class="rank-name">${s.pattern}</span></div>
                             <div class="rank-stats">
                                 <div class="stat-row"><span class="stat-label">プラス日の平均</span><span class="stat-value">${s.avg >= 0 ? '+' : ''}${s.avg}枚</span></div>
-                                <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${s.winRate}%（${s.count}日中）</span></div>
+                                <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${s.winRate}%（${s.count}日）</span></div>
                             </div>
                         </div>
                     `).join('')}
