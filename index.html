@@ -976,15 +976,16 @@
             const positiveValues = ((data) || []).map(d => d.avg_diff).filter(v => v > 0);
             const maxDiff = positiveValues.length ? Math.max(...positiveValues) : 0;
 
-            // 連続的な色のグラデーションだと「濃淡の違い」が分かりにくいとの指摘があったため、
-            // 段階ごとにはっきり色が変わる5段階のバンド配色にする(文字色も背景に応じて切替)
+            // マイナス(負け)=赤、プラス(勝ち)=緑の配色。民レポはマイナス日の実数を記録しない
+            // (「+NNN」か空欄「-」のみ)ため、マイナス側は段階をつけても実データが無く意味を
+            // 持たない。よってマイナス/未公開は薄い赤1色に固定し、プラス側だけ4段階で緑が濃くなる。
             function cellColor(avgDiff) {
-                if (avgDiff == null || avgDiff <= 0) return { bg: '#e0e0e0', fg: '#333' };
+                if (avgDiff == null || avgDiff <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
                 const ratio = maxDiff > 0 ? Math.min(1, avgDiff / maxDiff) : 0;
-                if (ratio < 0.25) return { bg: '#fff176', fg: '#333' };
-                if (ratio < 0.5) return { bg: '#ffb74d', fg: '#333' };
-                if (ratio < 0.75) return { bg: '#ff7043', fg: '#fff' };
-                return { bg: '#d32f2f', fg: '#fff' };
+                if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
+                if (ratio < 0.5) return { bg: '#81c784', fg: '#1b5e20' };
+                if (ratio < 0.75) return { bg: '#43a047', fg: '#fff' };
+                return { bg: '#1b5e20', fg: '#fff' };
             }
 
             let html = '<table style="width:100%; table-layout:fixed; border-collapse: collapse;">';
@@ -1013,7 +1014,7 @@
                 }
                 html += '</tr>';
             }
-            html += '</table><p style="color:#999; font-size:0.85rem; margin-top:0.5rem;">日付をクリックすると、その日に強い店舗のランキングが見られます<br>灰色=マイナス扱い、黄→橙→赤→濃赤の順に平均差枚が大きい日です</p>';
+            html += '</table><p style="color:#999; font-size:0.85rem; margin-top:0.5rem;">日付をクリックすると、その日に強い店舗のランキングが見られます<br>赤=マイナス扱い、緑が濃いほど平均差枚が大きい日です</p>';
 
             document.getElementById('calendarView').innerHTML = html;
         }
@@ -1645,15 +1646,15 @@
             const positives = Object.values(byDay).filter(v => v > 0);
             const maxDiff = positives.length ? Math.max(...positives) : 0;
 
-            // avg_diffがNULLの日は店舗が未公開=マイナス日という扱いなので灰色でまとめ、
-            // プラスの日は黄→橙→赤→濃赤の4段階ではっきり色が変わるようにする
+            // avg_diffがNULLの日は店舗が未公開=マイナス日という扱いなので薄い赤でまとめ、
+            // プラスの日は緑の4段階ではっきり色が変わるようにする(マイナス/勝ち負けが直感的に分かる配色)
             function cellColor(v) {
-                if (v == null || v <= 0) return { bg: '#e0e0e0', fg: '#333' };
+                if (v == null || v <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
                 const ratio = maxDiff > 0 ? Math.min(1, v / maxDiff) : 0;
-                if (ratio < 0.25) return { bg: '#fff176', fg: '#333' };
-                if (ratio < 0.5) return { bg: '#ffb74d', fg: '#333' };
-                if (ratio < 0.75) return { bg: '#ff7043', fg: '#fff' };
-                return { bg: '#d32f2f', fg: '#fff' };
+                if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
+                if (ratio < 0.5) return { bg: '#81c784', fg: '#1b5e20' };
+                if (ratio < 0.75) return { bg: '#43a047', fg: '#fff' };
+                return { bg: '#1b5e20', fg: '#fff' };
             }
 
             const firstDow = new Date(year, month - 1, 1).getDay();
@@ -1671,7 +1672,7 @@
                 if (col % 7 === 0) html += '</tr><tr>';
             }
             html += '</tr></table></div>';
-            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">灰色=マイナス扱い(データ未公開含む)、黄→橙→赤→濃赤の順にプラス幅が大きい日です</p>';
+            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日です</p>';
             calEl.innerHTML = html;
         }
 
