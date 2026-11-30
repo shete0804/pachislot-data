@@ -11,3 +11,5 @@ crawl.log
 .env
 .env.local
 server/.env.local
+matched_anniversary.json
+unmatched_anniversary.json
