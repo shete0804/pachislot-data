@@ -14,3 +14,4 @@ server/.env.local
 matched_anniversary.json
 unmatched_anniversary.json
 conflict_anniversary.json
+store_wards.json
