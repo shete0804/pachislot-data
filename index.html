@@ -664,8 +664,8 @@
                             <span style="color:#666; font-size:0.85rem;">${u.store.pref || ''}</span>
                         </div>
                         <div class="wide-card-date">
-                            <div>${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
-                            <div class="days-until">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ${u.record.avg_diff >= 0 ? '+' : ''}${u.record.avg_diff}枚` : '前回データなし'}</div>
+                            <div class="days-until">${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
+                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ${u.record.avg_diff >= 0 ? '+' : ''}${u.record.avg_diff}枚` : '前回データなし'}</div>
                         </div>
                     </div>
                 `).join('');
