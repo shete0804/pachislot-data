@@ -20,3 +20,5 @@ geocode_cache.json
 geocoded_addresses.json
 store_coords.json
 store_coords_unmatched.json
+geocoded_gsi.json
+geocode_gsi_cache.json

@@ -295,7 +295,7 @@
         <div id="stores" class="tab-content">
             <div class="search-box">
                 <h2>店舗一覧</h2>
-                <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">地図上のピンは一部の店舗で実際の住所に基づく位置です。それ以外は区・市ごとのおおよその位置です（ピンをタップすると表示されます）。</p>
+                <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">地図上のピンはほとんどの店舗で実際の住所に基づく位置です。一部未対応の店舗のみ区・市ごとのおおよその位置です（ピンをタップすると表示されます）。</p>
                 <div id="storeMap" style="height:380px; border-radius:8px; margin-bottom:1rem;"></div>
                 <div class="form-group">
                     <label>店舗名で検索</label>
@@ -1821,20 +1821,20 @@
                 return;
             }
 
+            // 4列の表だと横スクロールが必要になり「枠からはみ出て見える」ため、
+            // 他のランキング表示と同じカード形式にする
             el.innerHTML = `
-                <div style="overflow-x:auto;"><table class="result-table">
-                    <thead><tr><th>パターン</th><th>プラス日の平均</th><th>勝率</th><th>件数</th></tr></thead>
-                    <tbody>
-                        ${stats.map(s => `
-                            <tr>
-                                <td>${s.pattern}</td>
-                                <td>${s.avg >= 0 ? '+' : ''}${s.avg}枚</td>
-                                <td>${s.winRate}%</td>
-                                <td>${s.count}日分</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table></div>
+                <div class="rank-list">
+                    ${stats.map(s => `
+                        <div class="rank-card">
+                            <div class="rank-main"><span class="rank-name">${s.pattern}</span></div>
+                            <div class="rank-stats">
+                                <div class="stat-row"><span class="stat-label">プラス日の平均</span><span class="stat-value">${s.avg >= 0 ? '+' : ''}${s.avg}枚</span></div>
+                                <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${s.winRate}%（${s.count}日中）</span></div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
             `;
         }
 
