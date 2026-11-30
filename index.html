@@ -824,6 +824,7 @@
             }
 
             detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+            detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             const rows = await Promise.all(dayStores.map(async u => {
                 const mmdd = toMMDD(u.date);
@@ -1019,11 +1020,42 @@
             document.getElementById('calendarView').innerHTML = html;
         }
 
+        // 「日付逆引き」「パターン検索」「カレンダーの日付タップ」共通：各店の「直近1回」の
+        // 該当日実績を取得する。以前はビルド時に埋め込んだeventsという静的配列から探していたが、
+        // GitHub Pagesでの配信に切り替えてから埋め込みパイプラインを使わなくなり、埋め込みが
+        // 常に空になって「全部データなし」になっていた。他の画面と同様にSupabaseへ都度問い合わせる
+        // 方式に統一する。isMatchForSlug(slug, dateObj)がtrueを返した中で一番新しい日を採用する。
+        async function fetchLatestMatchForStores(slugs, isMatchForSlug, lookbackDays = 120) {
+            if (slugs.length === 0) return {};
+            const cutoff = new Date();
+            cutoff.setDate(cutoff.getDate() - lookbackDays);
+            const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+            const { data, error } = await sb.from('public_days_view')
+                .select('slug,date,avg_diff')
+                .in('slug', slugs)
+                .gte('date', cutoffStr)
+                .order('date', { ascending: false })
+                .limit(5000);
+            if (error || !data) return {};
+            const found = {};
+            for (const row of data) {
+                if (found[row.slug]) continue;
+                const [y, m, d] = row.date.split('-').map(Number);
+                if (isMatchForSlug(row.slug, new Date(y, m - 1, d))) {
+                    found[row.slug] = row;
+                }
+            }
+            return found;
+        }
+
         async function showCalendarDayRanking(monthNum, day) {
             const dateObj = new Date(new Date().getFullYear(), monthNum - 1, day);
             const dateStr = `${dateObj.getFullYear()}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const detailEl = document.getElementById('calendarDayDetail');
             detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+            // カレンダーの下に結果が出るだけだと、タップした位置によっては画面外で
+            // 何も起きたように見えないため、タップした瞬間にすぐ結果欄までスクロールする
+            detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             // 日付逆引きと同じロジック：その日に実際にevent_daysパターンが当てはまる店舗だけを対象にする
             const matchingStores = stores.filter(s => matchesEventDay(s.event_days, dateObj));
@@ -1032,20 +1064,17 @@
                 return;
             }
 
-            const latestRanking = matchingStores.map(s => {
-                const matchingRecords = events
-                    .filter(e => e.slug === s.slug)
-                    .filter(e => {
-                        const [ey, em, ed] = e.date.split('-').map(Number);
-                        return matchesEventDay(s.event_days, new Date(ey, em - 1, ed));
-                    })
-                    .sort((a, b) => b.date.localeCompare(a.date));
-                return { slug: s.slug, name: s.name, latest: matchingRecords[0] || null };
-            }).sort((a, b) => {
+            const matched = await fetchLatestMatchForStores(
+                matchingStores.map(s => s.slug),
+                (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)
+            );
+            const latestRanking = matchingStores.map(s => ({
+                slug: s.slug, name: s.name, latest: matched[s.slug] || null,
+            })).sort((a, b) => {
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return b.latest.avg_diff - a.latest.avg_diff;
+                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
             });
 
             const RECENT_N = 6;
@@ -1054,7 +1083,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
                 </tr>
             `).join('');
 
@@ -1132,7 +1161,7 @@
             }
         }
 
-        function reverseSearch() {
+        async function reverseSearch() {
             const dateStr = document.getElementById('reverseDate').value;
             if (!dateStr) return;
             const [y, m, d] = dateStr.split('-').map(Number);
@@ -1147,21 +1176,20 @@
                 return;
             }
 
+            document.getElementById('reverseResults').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+
             // 無料：該当する店舗の「直近1回」（＝自店のパターンに実際に当てはまる過去の記録の中で最新のもの）
-            const latestRanking = matchingStores.map(s => {
-                const matchingRecords = events
-                    .filter(e => e.slug === s.slug)
-                    .filter(e => {
-                        const [ey, em, ed] = e.date.split('-').map(Number);
-                        return matchesEventDay(s.event_days, new Date(ey, em - 1, ed));
-                    })
-                    .sort((a, b) => b.date.localeCompare(a.date));
-                return { slug: s.slug, name: s.name, latest: matchingRecords[0] || null };
-            }).sort((a, b) => {
+            const matched = await fetchLatestMatchForStores(
+                matchingStores.map(s => s.slug),
+                (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)
+            );
+            const latestRanking = matchingStores.map(s => ({
+                slug: s.slug, name: s.name, latest: matched[s.slug] || null,
+            })).sort((a, b) => {
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return b.latest.avg_diff - a.latest.avg_diff;
+                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
             });
 
             // 有料：直近6回分の集計（勝率・回数）。実データはサーバー側API（認可済み）からのみ取得する。
@@ -1171,7 +1199,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
                 </tr>
             `).join('');
 
@@ -1253,7 +1281,7 @@
         }
 
         // パターン検索（「7のつく日」等そのものを対象に探す。特定の1日付には紐づかない）
-        function searchByPattern() {
+        async function searchByPattern() {
             const pattern = document.getElementById('patternSelect').value;
             if (!pattern) return;
 
@@ -1264,20 +1292,19 @@
                 return;
             }
 
-            const latestRanking = matchingStores.map(s => {
-                const matchingRecords = events
-                    .filter(e => e.slug === s.slug)
-                    .filter(e => {
-                        const [ey, em, ed] = e.date.split('-').map(Number);
-                        return matchesEventDay(pattern, new Date(ey, em - 1, ed));
-                    })
-                    .sort((a, b) => b.date.localeCompare(a.date));
-                return { slug: s.slug, name: s.name, latest: matchingRecords[0] || null };
-            }).sort((a, b) => {
+            document.getElementById('patternResults').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+
+            const matched = await fetchLatestMatchForStores(
+                matchingStores.map(s => s.slug),
+                (slug, d) => matchesEventDay(pattern, d)
+            );
+            const latestRanking = matchingStores.map(s => ({
+                slug: s.slug, name: s.name, latest: matched[s.slug] || null,
+            })).sort((a, b) => {
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return b.latest.avg_diff - a.latest.avg_diff;
+                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
             });
 
             const RECENT_N = 6;
@@ -1286,7 +1313,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
                 </tr>
             `).join('');
 
