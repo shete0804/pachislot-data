@@ -511,7 +511,7 @@
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
                 { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
-                { label: '勝率', value: `${r.win_rate}%（${r.sample_count}日中）` },
+                { label: '勝率', value: `${r.win_rate}%（${r.total_days}日中${r.win_days}日プラス）` },
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
@@ -684,7 +684,7 @@
             const top5 = (data || []).slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                 { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
-                { label: '勝率', value: `${r.win_rate}%（${r.sample_count}日中）` },
+                { label: '勝率', value: `${r.win_rate}%（${r.total_days}日中${r.win_days}日プラス）` },
             ])).join('');
             el.innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
@@ -1518,7 +1518,7 @@
                     <tbody>
                         <tr>
                             <td>${avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-'}</td>
-                            <td>${winRate}%（${total}日中）</td>
+                            <td>${winRate}%（${total}日中${positive.length}日プラス）</td>
                         </tr>
                     </tbody>
                 </table></div>
