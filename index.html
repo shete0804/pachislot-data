@@ -146,7 +146,11 @@
             </div>
 
             <div class="search-box">
-                <h2>優良店TOP5（過去30日・プラス日の平均が高い順）</h2>
+                <h2>優良店TOP5（過去30日）</h2>
+                <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
+                    <button class="btn" id="homeRankSortWin" onclick="renderHomeRanking('win')">勝率順</button>
+                    <button class="btn" id="homeRankSortAvg" onclick="renderHomeRanking('avg')" style="background:#ccc;">差枚順</button>
+                </div>
                 <div id="homeRanking"><p style="text-align:center;color:#999;">読み込み中...</p></div>
                 <p style="text-align:right; margin-top:0.5rem;"><a href="#" onclick="document.querySelector('[data-tab=ranking]').click(); return false;">→ ランキングタブでTOP10・直近好調店・パターン別も見る</a></p>
             </div>
@@ -389,6 +393,16 @@
         // が、指定した日付に実際に当てはまるかどうかを判定する。
         // 「情報募集中」（パターン不明店）は常にfalse。
         const DOW_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+        // 「該当日が見つからない(データなし)」と「該当日は見つかったが非公開(=マイナス扱い)」は
+        // 意味が違う。後者を「データなし」と表示すると、未公開=マイナスという前提を知っている
+        // こちら側の判断が伝わらず、あたかも「何も分からない」かのように見えて紛らわしいとの
+        // 指摘のため、両者を文言で区別する。
+        function diffDisplayText(rec) {
+            if (!rec) return 'データなし';
+            if (rec.avg_diff == null) return 'マイナス(非公開)';
+            return `${rec.avg_diff >= 0 ? '+' : ''}${rec.avg_diff}枚`;
+        }
+
         function matchesEventDay(eventDaysText, dateObj) {
             if (!eventDaysText) return false;
             const day = dateObj.getDate();
@@ -526,7 +540,7 @@
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・プラス日の平均差枚が高い順(3日分以上データのある店舗のみ対象)。公開されていない日はマイナス扱いで勝率計算</p>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・プラス日の平均差枚が高い順(10日分以上データのある店舗のみ対象)。公開されていない日はマイナス扱いで勝率計算</p>
             `;
         }
 
@@ -567,7 +581,8 @@
             });
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
-                    { label: '平均差枚', value: `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚（${r.sample_count}日分）` },
+                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
+                    { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
                 ])).join('');
                 return `
                     <h4 style="margin-top:1rem;">${p}</h4>
@@ -676,7 +691,7 @@
                         </div>
                         <div class="wide-card-date">
                             <div class="days-until">${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
-                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: <span style="font-weight:bold; color:${u.record.avg_diff >= 0 ? '#2e7d32' : '#c62828'}; font-size:1rem;">${u.record.avg_diff >= 0 ? '+' : ''}${u.record.avg_diff}枚</span>` : '前回データなし'}</div>
+                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: <span style="font-weight:bold; color:${u.record.avg_diff == null || u.record.avg_diff < 0 ? '#c62828' : '#2e7d32'}; font-size:1rem;">${diffDisplayText(u.record)}</span>` : '前回データなし'}</div>
                         </div>
                     </div>
                 `).join('');
@@ -685,6 +700,7 @@
             loadHomeRanking();
         }
 
+        let homeRankingData = [];
         async function loadHomeRanking() {
             const el = document.getElementById('homeRanking');
             const { data, error } = await sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null });
@@ -692,14 +708,23 @@
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
-            const top5 = (data || []).slice(0, 5);
+            homeRankingData = data || [];
+            renderHomeRanking('win');
+        }
+
+        function renderHomeRanking(sortBy) {
+            document.getElementById('homeRankSortWin').style.background = sortBy === 'win' ? '#F44336' : '#ccc';
+            document.getElementById('homeRankSortAvg').style.background = sortBy === 'avg' ? '#F44336' : '#ccc';
+
+            const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff_positive - a.avg_diff_positive);
+            const top5 = sorted.slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                 { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
                 { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
-            el.innerHTML = `
+            document.getElementById('homeRanking').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">3日分以上データのある店舗のみ対象。公開されていない日はマイナス扱いで勝率計算</p>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・10日分以上データのある店舗のみ対象。公開されていない日はマイナス扱いで勝率計算</p>
             `;
         }
 
@@ -906,7 +931,7 @@
                                 <tr>
                                     <td><a href="#" class="store-link" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a></td>
                                     <td>${record ? record.date.replace(/-/g, '/') : '-'}</td>
-                                    <td>${record ? `${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚` : 'データなし'}</td>
+                                    <td>${diffDisplayText(record)}</td>
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -962,7 +987,7 @@
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a></td>
                     ${rangeDays > 0 ? `<td>${store.anniversary_date.replace('-', '/')}</td>` : ''}
                     <td>${record ? record.date.replace(/-/g, '/') : '-'}</td>
-                    <td>${record ? `${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚` : 'データなし'}</td>
+                    <td>${diffDisplayText(record)}</td>
                 </tr>
             `).join('');
 
@@ -1164,7 +1189,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${diffDisplayText(r.latest)}</td>
                 </tr>
             `).join('');
 
@@ -1280,7 +1305,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${diffDisplayText(r.latest)}</td>
                 </tr>
             `).join('');
 
@@ -1394,7 +1419,7 @@
             const freeRows = latestRanking.map(r => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${r.latest && r.latest.avg_diff != null ? `${r.latest.avg_diff >= 0 ? '+' : ''}${r.latest.avg_diff}枚` : 'データなし'}</td>
+                    <td>${diffDisplayText(r.latest)}</td>
                 </tr>
             `).join('');
 
@@ -1882,7 +1907,7 @@
             const rowsHtml = storeHistoryState.rows.map(r => `
                 <tr>
                     <td>${r.date}</td>
-                    <td>${r.avg_diff != null ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '-'}</td>
+                    <td>${diffDisplayText(r)}</td>
                 </tr>
             `).join('');
             document.getElementById('storeHistoryRows').innerHTML = rowsHtml || '<tr><td colspan="2">データなし</td></tr>';
@@ -1929,7 +1954,7 @@
             const rowsHtml = filtered.map(r => `
                 <tr>
                     <td>${r.date}</td>
-                    <td>${r.avg_diff != null ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '-'}</td>
+                    <td>${diffDisplayText(r)}</td>
                 </tr>
             `).join('');
             rowsEl.innerHTML = rowsHtml || '<tr><td colspan="2">該当する日がありません</td></tr>';
