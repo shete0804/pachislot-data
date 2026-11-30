@@ -153,7 +153,13 @@
 
         <!-- 周年日検索タブ -->
         <div id="search" class="tab-content">
-            <div class="search-box">
+            <h2 style="margin-bottom:1rem;">今日から1ヶ月の周年日</h2>
+            <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色は全店舗横断の平均差枚の目安です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。</p>
+            <div id="upcomingCalendar" style="background:white; padding:1rem; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin-bottom:1rem;"></div>
+            <div id="upcomingDayDetail"></div>
+            <div id="upcomingCards" style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:2rem; margin-top:1.5rem;"></div>
+
+            <div class="search-box" style="margin-top:2rem;">
                 <h2>日付を指定して探す</h2>
                 <div class="form-group">
                     <label>月日</label>
@@ -161,6 +167,15 @@
                         <select id="searchMonth" style="flex:1;"></select>
                         <select id="searchDay" style="flex:1;"></select>
                     </div>
+                </div>
+                <div class="form-group">
+                    <label>期間の幅</label>
+                    <select id="searchRangeDays">
+                        <option value="0">その日のみ</option>
+                        <option value="3">前後3日</option>
+                        <option value="7">前後7日</option>
+                        <option value="14">前後14日</option>
+                    </select>
                 </div>
                 <div class="form-group">
                     <label>平均差枚の下限</label>
@@ -180,11 +195,6 @@
                 <button class="btn" onclick="searchByDate()">検索</button>
             </div>
             <div id="searchResults" class="results"></div>
-
-            <h2 style="margin:2rem 0 1rem;">今日から1ヶ月の周年日</h2>
-            <div id="upcomingCalendar" style="background:white; padding:1rem; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin-bottom:1rem;"></div>
-            <div id="upcomingDayDetail"></div>
-            <div id="upcomingCards" style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:2rem; margin-top:1.5rem;"></div>
         </div>
 
         <!-- 特定日で探す（旧：カレンダー＋日付逆引き＋パターン検索を統合） -->
@@ -665,7 +675,7 @@
                         </div>
                         <div class="wide-card-date">
                             <div class="days-until">${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
-                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ${u.record.avg_diff >= 0 ? '+' : ''}${u.record.avg_diff}枚` : '前回データなし'}</div>
+                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: <span style="font-weight:bold; color:${u.record.avg_diff >= 0 ? '#2e7d32' : '#c62828'}; font-size:1rem;">${u.record.avg_diff >= 0 ? '+' : ''}${u.record.avg_diff}枚</span>` : '前回データなし'}</div>
                         </div>
                     </div>
                 `).join('');
@@ -740,7 +750,7 @@
         // 「日付を入力して検索ボタンを押す」のではなく、開いた瞬間に見える形にする。
         let upcomingAnniversaries = [];
 
-        function showUpcomingAnniversaries() {
+        async function showUpcomingAnniversaries() {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             const WINDOW_DAYS = 31;
@@ -755,8 +765,40 @@
             }
             upcomingAnniversaries = upcoming;
 
+            document.getElementById('upcomingCalendar').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+
+            // パッと見どの日が「熱い」か分かるよう、他のカレンダーと同じ配色ロジックで色を付ける。
+            // この日付が過去にどれくらいの差枚だったかは、各店の前回周年実績(fetchAnniversaryRecord)
+            // から取得し、同じ日に複数店ある場合はその平均を使う。
+            const uniqueStores = [...new Map(upcoming.map(u => [u.store.slug, u.store])).values()];
+            const records = await Promise.all(uniqueStores.map(async s => {
+                const record = await fetchAnniversaryRecord(s.slug, s.anniversary_date);
+                return [s.slug, record];
+            }));
+            const recordBySlug = Object.fromEntries(records);
+
+            const dayAvgs = {};
+            for (let i = 0; i < WINDOW_DAYS; i++) {
+                const dayStores = upcoming.filter(u => u.daysUntil === i);
+                const values = dayStores
+                    .map(u => recordBySlug[u.store.slug])
+                    .filter(r => r && r.avg_diff != null && r.avg_diff > 0)
+                    .map(r => r.avg_diff);
+                dayAvgs[i] = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+            }
+            const maxDayAvg = Math.max(0, ...Object.values(dayAvgs).filter(v => v != null));
+
+            function cellColor(avgDiff) {
+                if (avgDiff == null || avgDiff <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
+                const ratio = maxDayAvg > 0 ? Math.min(1, avgDiff / maxDayAvg) : 0;
+                if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
+                if (ratio < 0.5) return { bg: '#81c784', fg: '#1b5e20' };
+                if (ratio < 0.75) return { bg: '#43a047', fg: '#fff' };
+                return { bg: '#1b5e20', fg: '#fff' };
+            }
+
             // --- カレンダー（当日から1ヶ月、週ごとの表）。店舗がある日はクリックすると下に詳細が出る ---
-            let calHtml = '<div style="overflow-x:auto;"><table class="mini-calendar"><tr>' +
+            let calHtml = '<table class="mini-calendar"><tr>' +
                 ['日', '月', '火', '水', '木', '金', '土'].map(d => `<th>${d}</th>`).join('') + '</tr><tr>';
             const firstDow = today.getDay();
             for (let i = 0; i < firstDow; i++) calHtml += '<td></td>';
@@ -765,14 +807,16 @@
                 const d = addDays(today, i);
                 const dayStores = upcoming.filter(u => u.daysUntil === i);
                 const clickable = dayStores.length > 0;
-                calHtml += `<td class="${i === 0 ? 'today' : ''}" ${clickable ? `style="cursor:pointer;" onclick="showUpcomingDayDetail(${i})"` : ''}>
+                const c = clickable ? cellColor(dayAvgs[i]) : { bg: '', fg: '' };
+                calHtml += `<td class="${i === 0 && !clickable ? 'today' : ''}" style="background:${c.bg}; color:${c.fg}; ${clickable ? 'cursor:pointer;' : ''}" ${clickable ? `onclick="showUpcomingDayDetail(${i})"` : ''}>
                     <div class="day-num">${d.getDate()}</div>
                     ${clickable ? `<div class="day-count">${dayStores.length}店</div>` : ''}
                 </td>`;
                 col++;
                 if (col % 7 === 0) calHtml += '</tr><tr>';
             }
-            calHtml += '</tr></table></div>';
+            calHtml += '</tr></table>';
+            calHtml += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=前回マイナス/データなし、緑が濃いほど前回の平均差枚が大きい日です</p>';
             document.getElementById('upcomingCalendar').innerHTML = calHtml;
             document.getElementById('upcomingDayDetail').innerHTML = '';
 
@@ -851,22 +895,38 @@
             `;
         }
 
+        // 月日の前後N日分のMM-DD集合を作る（年またぎも考慮するため、閏年を基準に計算する）
+        function dateRangeMMDDSet(mm, dd, rangeDays) {
+            const base = new Date(2024, parseInt(mm, 10) - 1, parseInt(dd, 10));
+            const set = new Set();
+            for (let i = -rangeDays; i <= rangeDays; i++) {
+                const d = new Date(base);
+                d.setDate(d.getDate() + i);
+                set.add(`${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+            }
+            return set;
+        }
+
         async function searchByDate() {
             const mm = document.getElementById('searchMonth').value.padStart(2, '0');
             const dd = document.getElementById('searchDay').value.padStart(2, '0');
+            const rangeDays = parseInt(document.getElementById('searchRangeDays').value, 10) || 0;
             const minAvg = parseInt(document.getElementById('minAvg').value) || 0;
             const date = `${mm}/${dd}`;
             const searchDate = `${mm}-${dd}`;
 
             // 周年日（年1回の開店記念日）が一致する店舗だけを対象にする。
             // 「たまたまその日に実績記録がある店」ではなく、本当にその日が周年の店だけを探す。
-            const anniversaryStores = stores.filter(s => s.anniversary_date === searchDate);
+            // 期間の幅が指定されている場合は、前後N日以内に周年日がある店舗も対象に含める。
+            const candidateSet = dateRangeMMDDSet(mm, dd, rangeDays);
+            const anniversaryStores = stores.filter(s => s.anniversary_date && candidateSet.has(s.anniversary_date));
 
             document.getElementById('searchResults').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
 
-            // 該当店舗それぞれの「過去の周年当日」の実績を都度取得する（埋め込まない）
+            // 該当店舗それぞれの「過去の周年当日」の実績を都度取得する（埋め込まない）。
+            // 期間の幅を指定した場合、店舗ごとに周年日が異なるため、各店自身のanniversary_dateで取得する。
             const results = await Promise.all(anniversaryStores.map(async s => {
-                const record = await fetchAnniversaryRecord(s.slug, searchDate);
+                const record = await fetchAnniversaryRecord(s.slug, s.anniversary_date);
                 return { store: s, record };
             }));
 
@@ -880,6 +940,7 @@
             const freeRows = filtered.map(({ store, record }) => `
                 <tr>
                     <td><a href="#" class="store-link" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a></td>
+                    ${rangeDays > 0 ? `<td>${store.anniversary_date.replace('-', '/')}</td>` : ''}
                     <td>${record ? record.date.replace(/-/g, '/') : '-'}</td>
                     <td>${record ? `${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚` : 'データなし'}</td>
                 </tr>
@@ -896,9 +957,9 @@
             document.getElementById('searchResults').innerHTML = `
                 <div class="two-col">
                     <div>
-                        <h4>${date} 前回周年の平均差枚（無料）</h4>
+                        <h4>${rangeDays > 0 ? `${date}の前後${rangeDays}日` : date} 前回周年の平均差枚（無料・${filtered.length}店）</h4>
                         <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>前回の日付</th><th>平均差枚</th></tr></thead>
+                            <thead><tr><th>店舗</th>${rangeDays > 0 ? '<th>周年日</th>' : ''}<th>前回の日付</th><th>平均差枚</th></tr></thead>
                             <tbody>${freeRows}</tbody>
                         </table></div>
                     </div>
