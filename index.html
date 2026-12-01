@@ -381,6 +381,16 @@
             currentSession = session;
             renderAuthBar();
             closeLoginModal();
+            // ログイン/ログアウトした瞬間、既に開いている店舗詳細の表示が
+            // 無料データのままになってしまう(再取得されない)ため、開いていれば
+            // マイナス実数入りのデータで再取得し直す
+            if (storeCalendarState.slug) {
+                renderStoreMonthCalendar();
+            }
+            if (storeHistoryState.slug) {
+                storeHistoryState = { slug: storeHistoryState.slug, offset: 0, rows: [] };
+                loadMoreStoreHistory();
+            }
         });
 
         let events = [];
@@ -1833,6 +1843,9 @@
             }
             html += '</tr></table></div>';
             html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日、灰色=まだ先の日です</p>';
+            if (!currentSession) {
+                html += '<p style="color:#F44336; font-size:0.85rem; margin-top:0.5rem; font-weight:bold;">🔓 ログインすると、マイナスの日も実際の差枚数が見られます</p>';
+            }
             calEl.innerHTML = html;
         }
 
