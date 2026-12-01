@@ -1827,6 +1827,17 @@
                 ? (avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-')
                 : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
 
+            // ランキングタブの「直近好調店」(直近7日 vs 過去30日)と同じ比較を、
+            // この店単体でも見られるようにする(店舗詳細に出てこないという指摘への対応)
+            const sevenDaysAgo = new Date();
+            sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+            const sevenStr = `${sevenDaysAgo.getFullYear()}-${String(sevenDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(sevenDaysAgo.getDate()).padStart(2, '0')}`;
+            const knownShort = data.filter(r => r.date >= sevenStr).map(r => effectiveDiff(r)).filter(v => v != null);
+            const avgShort = knownShort.length ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
+            const trendHtml = (avgShort != null && avgAll != null)
+                ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 <strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>（${knownShort.length}日分） ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}</strong></p>`
+                : '';
+
             el.innerHTML = `
                 <div style="overflow-x:auto;"><table class="result-table">
                     <thead><tr><th>平均差枚</th><th>プラス日の平均</th><th>勝率</th></tr></thead>
@@ -1838,6 +1849,7 @@
                         </tr>
                     </tbody>
                 </table></div>
+                ${trendHtml}
                 <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・公開されていない日はマイナス扱いで勝率計算</p>
             `;
 
