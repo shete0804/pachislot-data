@@ -503,6 +503,11 @@
         let rankingLoaded = false;
         let overallRankingData = [];
 
+        // 注意: 曜日パターン(月曜日等)はここに加えない。matches_event_day()で曜日判定すると
+        // 1パターンあたり約2.6秒かかり(索引が使えないため)、20パターン前後をここに並べると
+        // get_pattern_top3がSupabaseのstatement timeoutを超えてしまうことを確認済み。
+        // 曜日での絞り込みはホームのクイック検索(クライアント側フィルタのみ)と
+        // 店舗詳細の履歴フィルタ(1店舗分だけなので軽い)に留める。
         const COMMON_PATTERNS = ['0のつく日', '1のつく日', '2のつく日', '3のつく日', '4のつく日', '5のつく日',
             '6のつく日', '7のつく日', '8のつく日', '9のつく日', '月と日がゾロ目の日', '11日', '22日'];
 
@@ -616,7 +621,7 @@
         }
 
         async function loadStores() {
-            const { data, error } = await sb.from('stores').select('slug,name,pref,anniversary_date,event_days,ward,lat,lng').order('name');
+            const { data, error } = await sb.from('stores').select('slug,name,pref,anniversary_date,event_days,ward,lat,lng,access,machine_count,lottery_info').order('name');
             if (error) {
                 console.error('店舗データの取得に失敗しました', error);
                 return;
@@ -680,7 +685,7 @@
 
         // ホームの「よく使われる検索」タグ。クリックで 特定日で探す>パターンで探す に
         // ジャンプし、そのパターンで即検索する（ホームとパターン検索が別々で探しにくい問題への対応）
-        const HOME_QUICK_PATTERNS = ['8のつく日', '7のつく日', '月と日がゾロ目の日', '11日', '22日'];
+        const HOME_QUICK_PATTERNS = ['8のつく日', '7のつく日', '月と日がゾロ目の日', '11日', '22日', '土曜日'];
         function renderHomeQuickSearch() {
             const el = document.getElementById('homeQuickSearch');
             el.innerHTML = HOME_QUICK_PATTERNS.map(p =>
@@ -1578,6 +1583,27 @@
                     <p><span class="label">特定日:</span> <span class="value">${store.event_days || 'なし'}</span></p>
                 </div>
 
+                <div class="search-box" style="margin-top:0.75rem;">
+                    <h4 style="margin-bottom:0.5rem;">🏬 ホール基本情報</h4>
+                    <p><span class="label">アクセス:</span> <span class="value">${store.access || '情報準備中'}</span></p>
+                    <p><span class="label">台数:</span> <span class="value">${store.machine_count || '情報準備中'}</span></p>
+                    <p><span class="label">抽選方法:</span> <span class="value">${store.lottery_info || '情報準備中'}</span></p>
+                    <p>
+                        <span class="label">並び人数:</span>
+                        <span class="value" style="color:#999;">近日公開予定</span>
+                        <span style="display:inline-block; background:#f0c040; color:#333; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:0.3rem;">有料予定</span>
+                    </p>
+                    <p>
+                        <span class="label">傾向分析:</span>
+                        <span class="value" style="color:#999;">近日公開予定</span>
+                        <span style="display:inline-block; background:#f0c040; color:#333; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:0.3rem;">有料予定</span>
+                    </p>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
+                        <button class="btn" style="font-size:0.85rem; padding:0.4rem 0.8rem; background:#e0e0e0; color:#333;" onclick="alert('この機能は準備中です。公開までお待ちください。')">🔔 取材通知登録（LINE・準備中）</button>
+                        <button class="btn" style="font-size:0.85rem; padding:0.4rem 0.8rem; background:#e0e0e0; color:#333;" onclick="alert('CSVダウンロードは有料会員向け機能として準備中です。')">📄 データをCSVで出力（有料予定）</button>
+                    </div>
+                </div>
+
                 <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin:1rem 0;">
                     <a href="#storeRecentSummarySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">直近30日の実績</a>
                     <a href="#storeBestPatternsSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">おすすめ日</a>
@@ -1624,8 +1650,10 @@
             document.getElementById('storeDetail').classList.add('active');
 
             const historyPatterns = (store.event_days || '').split(/[、,]/).map(p => p.trim()).filter(p => p && p !== '情報募集中');
+            const WEEKDAY_PATTERNS = ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日'];
             document.getElementById('storeHistoryFilter').innerHTML = '<option value="">すべて</option>' +
-                historyPatterns.map(p => `<option value="${p}">${p}</option>`).join('');
+                (historyPatterns.length ? `<optgroup label="この店の特定日">${historyPatterns.map(p => `<option value="${p}">${p}</option>`).join('')}</optgroup>` : '') +
+                `<optgroup label="曜日別">${WEEKDAY_PATTERNS.map(p => `<option value="${p}">${p}</option>`).join('')}</optgroup>`;
 
             // 日付パターンで絞らず、単純に直近N件を都度Supabaseから取得する（全店分を埋め込まない）
             storeHistoryState = { slug, offset: 0, rows: [] };
