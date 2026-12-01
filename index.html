@@ -404,8 +404,9 @@
             // 無料側の画面はreal_avg_diffを問い合わせていないので常にundefinedのまま
             // →「マイナス(非公開)」になる。有料/無料の出し分けは問い合わせる列で決まる。
             const v = rec.avg_diff != null ? rec.avg_diff : rec.real_avg_diff;
-            if (v == null) return 'マイナス(非公開)';
-            return `${v >= 0 ? '+' : ''}${v}枚`;
+            if (v == null) return '<span style="color:#c62828;">マイナス(非公開)</span>';
+            // 差枚のプラス/マイナスをタブをまたいでも同じ色(緑/赤)で表示する
+            return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
         }
 
         // ログイン中はpremium_days_view(real_avg_diff込み)、未ログインはpublic_days_viewを使う
@@ -548,7 +549,7 @@
             const top10 = sorted.slice(0, 10);
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
-                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
+                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
                 { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
@@ -594,7 +595,7 @@
             });
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
-                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
+                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
                     { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
                 ])).join('');
                 return `
@@ -704,7 +705,7 @@
                         </div>
                         <div class="wide-card-date">
                             <div class="days-until">${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
-                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: <span style="font-weight:bold; color:${u.record.avg_diff == null || u.record.avg_diff < 0 ? '#c62828' : '#2e7d32'}; font-size:1rem;">${diffDisplayText(u.record)}</span>` : '前回データなし'}</div>
+                            <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: <span style="font-weight:bold; font-size:1rem;">${diffDisplayText(u.record)}</span>` : '前回データなし'}</div>
                         </div>
                     </div>
                 `).join('');
@@ -732,7 +733,7 @@
             const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff_positive - a.avg_diff_positive);
             const top5 = sorted.slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
-                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? '+' + r.avg_diff_positive + '枚' : '-' },
+                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
                 { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             document.getElementById('homeRanking').innerHTML = `
@@ -868,7 +869,7 @@
             const cardsHtml = upcoming.map(u => {
                 const record = recordBySlug[u.store.slug];
                 const recordText = record && record.avg_diff != null
-                    ? `${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚`
+                    ? `<span style="color:${record.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${record.avg_diff >= 0 ? '+' : ''}${record.avg_diff}枚</span>`
                     : 'データなし';
                 return `
                     <div class="rank-card">
@@ -1887,7 +1888,7 @@
                         <div class="rank-card">
                             <div class="rank-main"><span class="rank-name">${s.pattern}</span></div>
                             <div class="rank-stats">
-                                <div class="stat-row"><span class="stat-label">プラス日の平均</span><span class="stat-value">${s.avg >= 0 ? '+' : ''}${s.avg}枚</span></div>
+                                <div class="stat-row"><span class="stat-label">プラス日の平均</span><span class="stat-value" style="color:${s.avg >= 0 ? '#2e7d32' : '#c62828'};">${s.avg >= 0 ? '+' : ''}${s.avg}枚</span></div>
                                 <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${s.winRate}%（${s.count}日）</span></div>
                             </div>
                         </div>
