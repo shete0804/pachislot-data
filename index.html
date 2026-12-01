@@ -52,6 +52,17 @@
         footer { background: #212121; color: white; text-align: center; padding: 2rem; margin-top: 4rem; }
 
         .locked-value { filter: blur(5px); user-select: none; display: inline-block; }
+
+        .info-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .info-table tr { border-bottom: 1px solid #eee; }
+        .info-table tr:last-child { border-bottom: none; }
+        .info-table th { width: 6.5rem; background: #f7f7f7; color: #666; font-weight: normal; font-size: 0.85rem; text-align: left; vertical-align: top; padding: 0.6rem 0.7rem; }
+        .info-table td { padding: 0.6rem 0.7rem; vertical-align: top; }
+        .info-table td .badge-soon { display: inline-block; background: #f0c040; color: #333; font-size: 0.7rem; font-weight: bold; padding: 1px 6px; border-radius: 8px; white-space: nowrap; float: right; }
+        .info-table .muted { color: #999; }
+        .info-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+        .info-actions .btn { flex: 1 1 auto; min-width: 11rem; font-size: 0.82rem; padding: 0.5rem 0.8rem; background: #eee; color: #555; border: 1px solid #ddd; }
+
         .result-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
         .result-table th, .result-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
         /* 店舗名セルだけは横スクロールさせず、必要なら2行に折り返して表示する（他の列は数値・日付なのでnowrapのまま） */
@@ -1590,23 +1601,17 @@
                 </div>
 
                 <div class="search-box" style="margin-top:0.75rem;">
-                    <h4 style="margin-bottom:0.5rem;">🏬 ホール基本情報</h4>
-                    <p><span class="label">アクセス:</span> <span class="value">${store.access || '情報準備中'}</span></p>
-                    <p><span class="label">台数:</span> <span class="value">${store.machine_count || '情報準備中'}</span></p>
-                    <p><span class="label">抽選方法:</span> <span class="value">${store.lottery_info || '情報準備中'}</span></p>
-                    <p>
-                        <span class="label">並び人数:</span>
-                        <span class="value" style="color:#999;">近日公開予定</span>
-                        <span style="display:inline-block; background:#f0c040; color:#333; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:0.3rem;">有料予定</span>
-                    </p>
-                    <p>
-                        <span class="label">傾向分析:</span>
-                        <span class="value" style="color:#999;">近日公開予定</span>
-                        <span style="display:inline-block; background:#f0c040; color:#333; font-size:0.7rem; font-weight:bold; padding:1px 6px; border-radius:8px; margin-left:0.3rem;">有料予定</span>
-                    </p>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
-                        <button class="btn" style="font-size:0.85rem; padding:0.4rem 0.8rem; background:#e0e0e0; color:#333;" onclick="alert('この機能は準備中です。公開までお待ちください。')">🔔 取材通知登録（LINE・準備中）</button>
-                        <button class="btn" style="font-size:0.85rem; padding:0.4rem 0.8rem; background:#e0e0e0; color:#333;" onclick="alert('CSVダウンロードは有料会員向け機能として準備中です。')">📄 データをCSVで出力（有料予定）</button>
+                    <h4 style="margin-bottom:0.5rem;">ホール基本情報</h4>
+                    <table class="info-table">
+                        <tr><th>アクセス</th><td>${store.access || '<span class="muted">情報準備中</span>'}</td></tr>
+                        <tr><th>台数</th><td>${store.machine_count || '<span class="muted">情報準備中</span>'}</td></tr>
+                        <tr><th>抽選方法</th><td>${store.lottery_info || '<span class="muted">情報準備中</span>'}</td></tr>
+                        <tr><th>並び人数</th><td><span class="badge-soon">有料予定</span><span class="muted">近日公開予定</span></td></tr>
+                        <tr><th>傾向分析</th><td><span class="badge-soon">有料予定</span><span class="muted">近日公開予定</span></td></tr>
+                    </table>
+                    <div class="info-actions">
+                        <button class="btn" onclick="alert('この機能は準備中です。公開までお待ちください。')">取材通知登録（LINE・準備中）</button>
+                        <button class="btn" onclick="alert('CSVダウンロードは有料会員向け機能として準備中です。')">データをCSVで出力（有料予定）</button>
                     </div>
                 </div>
 
