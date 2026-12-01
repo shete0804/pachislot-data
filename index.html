@@ -64,6 +64,8 @@
         .info-actions .btn { flex: 1 1 auto; min-width: 11rem; font-size: 0.82rem; padding: 0.5rem 0.8rem; background: #eee; color: #555; border: 1px solid #ddd; }
 
         .best-pattern-chip { display: inline-block; background: #f5f5f5; border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem; white-space: nowrap; }
+        .best-pattern-divider { width: 100%; border-top: 1px dashed #f0c040; margin: 0.3rem 0; padding-top: 0.3rem; font-size: 0.75rem; font-weight: bold; color: #b8860b; }
+        .best-pattern-free-badge { display: inline-block; background: #e8f5e9; color: #2e7d32; font-size: 0.7rem; font-weight: bold; padding: 0.15rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; }
 
         .result-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
         .result-table th, .result-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
@@ -2028,13 +2030,8 @@
 
         async function renderStoreBestPatterns(store) {
             const el = document.getElementById('storeBestPatterns');
-            if (!store.event_days) {
-                el.innerHTML = '<p style="text-align:center;color:#999;">特定日データがありません</p>';
-                return;
-            }
-
-            const patterns = store.event_days.split(/[、,]/).map(p => p.trim()).filter(p => p && p !== '情報募集中');
-            if (patterns.length === 0) {
+            const patterns = (store.event_days || '').split(/[、,]/).map(p => p.trim()).filter(p => p && p !== '情報募集中');
+            if (!store.anniversary_date && patterns.length === 0) {
                 el.innerHTML = '<p style="text-align:center;color:#999;">特定日データがありません</p>';
                 return;
             }
@@ -2053,27 +2050,42 @@
                 return { dateObj: new Date(y, m - 1, d), rec: r };
             });
 
-            storeBestPatternsData = { patterns, parsed };
+            storeBestPatternsData = { patterns, parsed, anniversaryDate: store.anniversary_date };
             renderBestPatternsList();
         }
 
         function renderBestPatternsList() {
             const el = document.getElementById('storeBestPatterns');
-            const { patterns, parsed } = storeBestPatternsData;
+            const { patterns, parsed, anniversaryDate } = storeBestPatternsData;
 
             const perPattern = patterns.map(pattern => ({
                 pattern,
                 matching: parsed.filter(r => matchesEventDay(pattern, r.dateObj)).sort((a, b) => b.dateObj - a.dateObj),
             })).filter(p => p.matching.length > 0);
+            perPattern.sort((a, b) => (effectiveDiffAvg(b.matching) ?? -Infinity) - (effectiveDiffAvg(a.matching) ?? -Infinity));
 
-            if (perPattern.length === 0) {
+            // 周年日は「特定日(event_days)」の一種ではなく店舗マスタの別項目なので、
+            // 今まで個別ページのおすすめ日に出てこなかった(周年日ページでは前回実績が
+            // 見えるのに個別ページに飛ぶと消える、という指摘への対応)。年をまたいで
+            // 月日が一致する日を集計し、一番上に専用カードとして固定表示する。
+            const entries = [];
+            if (anniversaryDate) {
+                const [am, ad] = anniversaryDate.split('-').map(Number);
+                const annMatching = parsed
+                    .filter(r => r.dateObj.getMonth() + 1 === am && r.dateObj.getDate() === ad)
+                    .sort((a, b) => b.dateObj - a.dateObj);
+                if (annMatching.length > 0) {
+                    entries.push({ pattern: `周年日(${am}/${ad})`, matching: annMatching, isAnniversary: true });
+                }
+            }
+            entries.push(...perPattern);
+
+            if (entries.length === 0) {
                 el.innerHTML = '<p style="text-align:center;color:#999;">実績データがありません</p>';
                 return;
             }
 
-            perPattern.sort((a, b) => (effectiveDiffAvg(b.matching) ?? -Infinity) - (effectiveDiffAvg(a.matching) ?? -Infinity));
-
-            el.innerHTML = `<div class="rank-list" id="storeBestPatternsList">${perPattern.map((p, i) => bestPatternCardHtml(p.pattern, p.matching, i)).join('')}</div>`;
+            el.innerHTML = `<div class="rank-list" id="storeBestPatternsList">${entries.map((p, i) => bestPatternCardHtml(p.pattern, p.matching, i, p.isAnniversary)).join('')}</div>`;
         }
 
         function changeBestPatternCount(pattern, value) {
@@ -2081,17 +2093,23 @@
             renderBestPatternsList();
         }
 
-        function bestPatternCardHtml(pattern, matching, idx) {
+        function bestPatternCardHtml(pattern, matching, idx, isAnniversary) {
             const count = currentSession ? (storeBestPatternsShowCount[pattern] || BEST_PATTERN_DEFAULT_COUNT) : BEST_PATTERN_DEFAULT_COUNT;
             const shown = matching.slice(0, count);
 
-            const rowsHtml = shown.map((r, i) => {
+            // 無料/有料の境目が分かりにくいとの指摘のため、ぼかしの色だけで区別させず
+            // 「ここから先はログイン会員限定」という仕切り線と文言を4件目の手前に入れる。
+            let rowsHtml = '';
+            shown.forEach((r, i) => {
+                if (!currentSession && i === BEST_PATTERN_FREE_COUNT) {
+                    rowsHtml += `<div class="best-pattern-divider">🔒 ここから先はログイン会員限定</div>`;
+                }
                 const dateLabel = `${r.dateObj.getMonth() + 1}/${r.dateObj.getDate()}`;
                 const valueHtml = (currentSession || i < BEST_PATTERN_FREE_COUNT)
                     ? diffDisplayText(r.rec)
                     : '<span class="locked-value" style="color:#1b5e20;">+██枚</span>';
-                return `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
-            }).join('');
+                rowsHtml += `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
+            });
 
             const known = matching.filter(r => effectiveDiff(r.rec) != null);
             const win = known.filter(r => effectiveDiff(r.rec) > 0).length;
@@ -2104,22 +2122,25 @@
                 ? `<select onchange="changeBestPatternCount('${pattern.replace(/'/g, "\\'")}', this.value)" style="font-size:0.75rem; padding:0.2rem 0.4rem; margin-left:0.5rem;">
                         ${BEST_PATTERN_COUNT_OPTIONS.map(n => `<option value="${n}" ${n === count ? 'selected' : ''}>直近${n}回</option>`).join('')}
                    </select>`
-                : `<span style="color:#999; font-size:0.75rem; margin-left:0.5rem;">無料は直近${BEST_PATTERN_FREE_COUNT}回まで。ログインで表示件数を変更可</span>`;
+                : `<span class="best-pattern-free-badge">無料: 直近${BEST_PATTERN_FREE_COUNT}回まで</span>`;
+
+            const compareHtml = isAnniversary ? '' : `
+                    <div style="margin-top:0.6rem;">
+                        <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleBestPatternCompare('${pattern.replace(/'/g, "\\'")}', ${idx})">他の同じ${pattern}の店と比較する</button>
+                        <div id="bestPatternCompare-${idx}" style="margin-top:0.5rem;"></div>
+                    </div>`;
 
             return `
-                <div class="rank-card" style="flex-direction:column; align-items:stretch;">
+                <div class="rank-card" style="flex-direction:column; align-items:stretch; ${isAnniversary ? 'border-color:#F44336;' : ''}">
                     <div class="rank-main" style="display:flex; align-items:center; flex-wrap:wrap;">
                         <span class="rank-name">${pattern}</span>
                         ${countControlHtml}
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.5rem;">${rowsHtml}</div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-top:0.5rem;">${rowsHtml}</div>
                     <div class="rank-stats" style="text-align:left; margin-top:0.5rem;">
                         <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${winRateHtml}</span></div>
                     </div>
-                    <div style="margin-top:0.6rem;">
-                        <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleBestPatternCompare('${pattern.replace(/'/g, "\\'")}', ${idx})">他の同じ${pattern}の店と比較する</button>
-                        <div id="bestPatternCompare-${idx}" style="margin-top:0.5rem;"></div>
-                    </div>
+                    ${compareHtml}
                 </div>
             `;
         }
