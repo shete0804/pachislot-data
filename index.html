@@ -289,9 +289,9 @@
 
             <div class="search-box">
                 <h2>総合優良店TOP10（過去30日の実績）</h2>
-                <p style="color:#666; font-size:0.9rem; margin-bottom:0.75rem;">「プラス日の平均」「勝率」のどちらで並び替えるか選べます。</p>
+                <p style="color:#666; font-size:0.9rem; margin-bottom:0.75rem;">「平均差枚」「勝率」のどちらで並び替えるか選べます。</p>
                 <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
-                    <button class="btn" id="rankSortAvg" onclick="renderOverallRanking('avg')">プラス日の平均順</button>
+                    <button class="btn" id="rankSortAvg" onclick="renderOverallRanking('avg')">平均差枚順</button>
                     <button class="btn" id="rankSortWin" onclick="renderOverallRanking('win')" style="background:#ccc;">勝率順</button>
                 </div>
                 <div id="overallRankingView"><p style="text-align:center;color:#999;">読み込み中...</p></div>
@@ -413,6 +413,9 @@
             }
             if (storeCalendarState.slug && storesBySlug[storeCalendarState.slug]) {
                 renderStoreBestPatterns(storesBySlug[storeCalendarState.slug]);
+            }
+            if (storeCalendarState.slug) {
+                renderStoreRecentSummary(storeCalendarState.slug);
             }
         });
 
@@ -543,6 +546,19 @@
         const COMMON_PATTERNS = ['0のつく日', '1のつく日', '2のつく日', '3のつく日', '4のつく日', '5のつく日',
             '6のつく日', '7のつく日', '8のつく日', '9のつく日', '月と日がゾロ目の日', '11日', '22日'];
 
+        // スロマップ等の競合は「平均差枚」(マイナス込みの単純平均)を無料公開している。
+        // うちは「平均差枚」も無料で出しつつ、競合には無い独自指標「プラス日の平均」
+        // (プラスだった日だけの平均)を有料要素にする。rはavg_diff/avg_diff_positiveを
+        // 持つRPC結果(get_overall_ranking/get_pattern_top3)を想定。
+        function diffStatPairs(r) {
+            return [
+                { label: '平均差枚', value: r.avg_diff != null ? `<span style="color:${r.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚</span>` : '-' },
+                { label: 'プラス日の平均', value: currentSession
+                    ? (r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-')
+                    : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+            ];
+        }
+
         // ランキング系は横スクロール表のtableだと店舗名が1文字ずつ折り返って読めなくなるため、
         // 1店舗=1カードのリストで表示する共通ヘルパー。statsは[{label, value}]の配列。
         function rankCardHtml(rank, slug, name, area, stats) {
@@ -605,16 +621,16 @@
             document.getElementById('rankSortAvg').style.background = sortBy === 'avg' ? '#F44336' : '#ccc';
             document.getElementById('rankSortWin').style.background = sortBy === 'win' ? '#F44336' : '#ccc';
 
-            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff_positive - a.avg_diff_positive);
+            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff - a.avg_diff);
             const top10 = sorted.slice(0, 10);
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
-                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
+                ...diffStatPairs(r),
                 { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・プラス日の平均差枚が高い順(10日分以上データのある店舗のみ対象)。公開されていない日はマイナス扱いで勝率計算</p>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・平均差枚が高い順(10日分以上データのある店舗のみ対象)。公開されていない日はマイナス扱いで勝率計算</p>
             `;
         }
 
@@ -655,7 +671,7 @@
             });
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
-                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
+                    ...diffStatPairs(r),
                     { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
                 ])).join('');
                 return `
@@ -790,10 +806,10 @@
             document.getElementById('homeRankSortWin').style.background = sortBy === 'win' ? '#F44336' : '#ccc';
             document.getElementById('homeRankSortAvg').style.background = sortBy === 'avg' ? '#F44336' : '#ccc';
 
-            const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff_positive - a.avg_diff_positive);
+            const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff - a.avg_diff);
             const top5 = sorted.slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
-                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-' },
+                ...diffStatPairs(r),
                 { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
             ])).join('');
             document.getElementById('homeRanking').innerHTML = `
@@ -1785,8 +1801,8 @@
             since.setDate(since.getDate() - 30);
             const sinceStr = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
 
-            const { data, error } = await sb.from('public_days_view')
-                .select('date,avg_diff')
+            const { data, error } = await sb.from(daysViewName())
+                .select(daysSelectCols())
                 .eq('slug', slug)
                 .gte('date', sinceStr);
 
@@ -1796,21 +1812,26 @@
             }
 
             const total = data.length;
-            const published = data.filter(r => r.avg_diff != null);
-            const positive = published.filter(r => r.avg_diff > 0);
+            const known = data.map(r => effectiveDiff(r)).filter(v => v != null);
+            const positive = known.filter(v => v > 0);
             if (total === 0) {
                 el.innerHTML = '<p style="text-align:center;color:#999;">直近30日のデータがありません</p>';
                 return;
             }
-            const avgPositive = positive.length ? positive.reduce((s, r) => s + r.avg_diff, 0) / positive.length : null;
+            const avgAll = known.length ? known.reduce((s, v) => s + v, 0) / known.length : null;
+            const avgPositive = positive.length ? positive.reduce((s, v) => s + v, 0) / positive.length : null;
             const winRate = Math.round((positive.length / total) * 100);
+            const avgPositiveHtml = currentSession
+                ? (avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-')
+                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
 
             el.innerHTML = `
                 <div style="overflow-x:auto;"><table class="result-table">
-                    <thead><tr><th>プラス日の平均</th><th>勝率</th></tr></thead>
+                    <thead><tr><th>平均差枚</th><th>プラス日の平均</th><th>勝率</th></tr></thead>
                     <tbody>
                         <tr>
-                            <td>${avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-'}</td>
+                            <td style="color:${avgAll != null && avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '-'}</td>
+                            <td>${avgPositiveHtml}</td>
                             <td>${winRate}%（${positive.length}/${total}日）</td>
                         </tr>
                     </tbody>
@@ -2138,7 +2159,7 @@
             panel.innerHTML = `<div class="rank-list">${data.map(r => nameValueCardHtml(
                 `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`,
                 [
-                    { label: 'プラス日の平均', value: `<span style="color:${r.avg_diff_positive >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff_positive >= 0 ? '+' : ''}${r.avg_diff_positive}枚</span>` },
+                    ...diffStatPairs(r),
                     { label: '勝率', value: `${r.win_rate}%（${r.total_days}日）` },
                 ]
             )).join('')}</div>`;
