@@ -22,3 +22,6 @@ store_coords.json
 store_coords_unmatched.json
 geocoded_gsi.json
 geocode_gsi_cache.json
+slorepo_halls.json
+slorepo_days.json
+slorepo_unmatched.json
