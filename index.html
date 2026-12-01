@@ -1548,6 +1548,8 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
+        let myLocationMarker = null;
+
         function searchByLocation() {
             const statusEl = document.getElementById('locationStatus');
             const listEl = document.getElementById('storesList');
@@ -1558,6 +1560,18 @@
             statusEl.textContent = '現在地を取得中...（ブラウザの位置情報許可が必要です）';
             navigator.geolocation.getCurrentPosition(pos => {
                 const { latitude, longitude } = pos.coords;
+
+                // 地図と連動: 現在地に青い点を置いてその場所までパン&ズームする。
+                // ボタンを押しても下の一覧しか変わらず「何も起きていないように見える」
+                // との指摘のため、地図側にも必ず見える変化を出す。
+                ensureStoreMap();
+                if (myLocationMarker) storeMap.removeLayer(myLocationMarker);
+                myLocationMarker = L.circleMarker([latitude, longitude], {
+                    radius: 8, color: '#1976d2', weight: 2, fillColor: '#1976d2', fillOpacity: 0.8,
+                }).addTo(storeMap).bindPopup('現在地').openPopup();
+                storeMap.setView([latitude, longitude], 14);
+                document.getElementById('storeMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
                 const withDist = stores
                     .filter(s => s.lat != null && s.lng != null)
                     .map(s => ({ store: s, dist: haversineKm(latitude, longitude, s.lat, s.lng) }))
