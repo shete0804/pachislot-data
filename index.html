@@ -421,13 +421,19 @@
         // 意味が違う。後者を「データなし」と表示すると、未公開=マイナスという前提を知っている
         // こちら側の判断が伝わらず、あたかも「何も分からない」かのように見えて紛らわしいとの
         // 指摘のため、両者を文言で区別する。
+        // avg_diffがNULL(未公開)でも、ログイン会員向けのpremium_days_viewから
+        // real_avg_diff(みんレポ個別ページから復元した実数)が取れていればそれを使う。
+        // 無料側の画面はreal_avg_diffを問い合わせていないので常にundefinedのまま
+        // →nullのまま返る。有料/無料の出し分けは問い合わせる列で決まる。
+        // ソートや色分けなど、表示文言を作らず数値だけ欲しい場所はこちらを使う。
+        function effectiveDiff(rec) {
+            if (!rec) return null;
+            return rec.avg_diff != null ? rec.avg_diff : (rec.real_avg_diff != null ? rec.real_avg_diff : null);
+        }
+
         function diffDisplayText(rec) {
             if (!rec) return 'データなし';
-            // avg_diffがNULL(未公開)でも、ログイン会員向けのpremium_days_viewから
-            // real_avg_diff(みんレポ個別ページから復元した実数)が取れていればそれを使う。
-            // 無料側の画面はreal_avg_diffを問い合わせていないので常にundefinedのまま
-            // →「マイナス(非公開)」になる。有料/無料の出し分けは問い合わせる列で決まる。
-            const v = rec.avg_diff != null ? rec.avg_diff : rec.real_avg_diff;
+            const v = effectiveDiff(rec);
             // 「マイナス(非公開)」という文字だけだと、そもそも実数データがあることが
             // 伝わりにくい。実際の数字はあるのにぼかして隠している、という見た目にして
             // 「ログインすれば見える」ことを直感的に伝える(ダミー値はCLAUDE.mdの方針通り)。
@@ -541,6 +547,19 @@
                         <a href="#" class="store-link rank-name" onclick="showStoreDetail('${slug.replace(/'/g, "\\'")}'); return false;">${name}</a>
                         ${area ? `<span class="rank-area">${area}</span>` : ''}
                     </div>
+                    <div class="rank-stats">${statsHtml}</div>
+                </div>
+            `;
+        }
+
+        // 店舗名(または伏字プレースホルダー)とラベル付きの値1〜数個だけを持つシンプルなカード。
+        // 「日付逆引き」「パターン検索」「カレンダー」等、横スクロールする表になっていた
+        // 一覧をrank-cardと同じ見た目に統一するための共通部品。
+        function nameValueCardHtml(nameHtml, pairs) {
+            const statsHtml = pairs.map(p => `<div class="stat-row"><span class="stat-label">${p.label}</span><span class="stat-value">${p.value}</span></div>`).join('');
+            return `
+                <div class="rank-card">
+                    <div class="rank-main">${nameHtml}</div>
                     <div class="rank-stats">${statsHtml}</div>
                 </div>
             `;
@@ -1021,46 +1040,37 @@
                 return { store: s, record };
             }));
 
-            const filtered = results.filter(r => !r.record || (r.record.avg_diff || 0) >= minAvg);
+            const filtered = results.filter(r => !r.record || (effectiveDiff(r.record) ?? 0) >= minAvg);
 
             if (filtered.length === 0) {
                 document.getElementById('searchResults').innerHTML = '<p style="text-align:center;color:#999;">該当なし</p>';
                 return;
             }
 
-            const freeRows = filtered.map(({ store, record }) => `
-                <tr>
-                    <td><a href="#" class="store-link" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a></td>
-                    ${rangeDays > 0 ? `<td>${store.anniversary_date.replace('-', '/')}</td>` : ''}
-                    <td>${record ? record.date.replace(/-/g, '/') : '-'}</td>
-                    <td>${diffDisplayText(record)}</td>
-                </tr>
-            `).join('');
+            const freeCards = filtered.map(({ store, record }) => {
+                const pairs = [];
+                if (rangeDays > 0) pairs.push({ label: '周年日', value: store.anniversary_date.replace('-', '/') });
+                pairs.push({ label: '前回の日付', value: record ? record.date.replace(/-/g, '/') : '-' });
+                pairs.push({ label: '平均差枚', value: diffDisplayText(record) });
+                const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
+                return nameValueCardHtml(nameHtml, pairs);
+            }).join('');
 
             const SAMPLE_LOCKED_ROWS = 5;
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() => `
-                <tr>
-                    <td class="locked-value">●●●●店</td>
-                    <td class="locked-value">███%</td>
-                </tr>
-            `).join('');
+            const lockedCards = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: '勝率', value: '<span class="locked-value">███%</span>' }])
+            ).join('');
 
             document.getElementById('searchResults').innerHTML = `
                 <div class="two-col">
                     <div>
                         <h4>${rangeDays > 0 ? `${date}の前後${rangeDays}日` : date} 前回周年の平均差枚（無料・${filtered.length}店）</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th>${rangeDays > 0 ? '<th>周年日</th>' : ''}<th>前回の日付</th><th>平均差枚</th></tr></thead>
-                            <tbody>${freeRows}</tbody>
-                        </table></div>
+                        <div class="rank-list">${freeCards}</div>
                     </div>
                     <div class="premium-card" id="anniversaryPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近6回分の勝率ランキング</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>勝率</th></tr></thead>
-                            <tbody id="anniversaryPremiumRows">${lockedRows}</tbody>
-                        </table></div>
+                        <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
                         <div class="premium-cta" id="anniversaryPremiumCta">
                             <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadAnniversaryPremiumRanking(${parseInt(mm, 10)}, ${parseInt(dd, 10)})">有料版で全データを見る</span>
@@ -1100,12 +1110,9 @@
                     return;
                 }
 
-                rowsEl.innerHTML = data.ranking.map(r => `
-                    <tr>
-                        <td>${r.name}</td>
-                        <td>${r.winRate}%</td>
-                    </tr>
-                `).join('') || '<tr><td colspan="2">データなし</td></tr>';
+                rowsEl.innerHTML = data.ranking.map(r =>
+                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
+                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
                 ctaEl.innerHTML = '';
             } catch (e) {
                 ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
@@ -1182,8 +1189,8 @@
             const cutoff = new Date();
             cutoff.setDate(cutoff.getDate() - lookbackDays);
             const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
-            const { data, error } = await sb.from('public_days_view')
-                .select('slug,date,avg_diff')
+            const { data, error } = await sb.from(daysViewName())
+                .select(`slug,${daysSelectCols()}`)
                 .in('slug', slugs)
                 .gte('date', cutoffStr)
                 .order('date', { ascending: false })
@@ -1226,42 +1233,30 @@
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
+                return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
             const RECENT_N = 6;
             const SAMPLE_LOCKED_ROWS = 5;
 
-            const freeRows = latestRanking.map(r => `
-                <tr>
-                    <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${diffDisplayText(r.latest)}</td>
-                </tr>
-            `).join('');
+            const freeRows = latestRanking.map(r =>
+                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`, [{ label: '平均差枚', value: diffDisplayText(r.latest) }])
+            ).join('');
 
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() => `
-                <tr>
-                    <td class="locked-value">●●●●店</td>
-                    <td class="locked-value">███%</td>
-                </tr>
-            `).join('');
+            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: '勝率', value: '<span class="locked-value">███%</span>' }])
+            ).join('');
 
             detailEl.innerHTML = `
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
                         <h4>${monthNum}月${day}日 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>平均差枚</th></tr></thead>
-                            <tbody>${freeRows}</tbody>
-                        </table></div>
+                        <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="calPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>勝率</th></tr></thead>
-                            <tbody id="calPremiumRows">${lockedRows}</tbody>
-                        </table></div>
+                        <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="calPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadCalendarPremiumRanking('${dateStr}')">有料版で全データを見る</span>
@@ -1301,12 +1296,9 @@
                     return;
                 }
 
-                rowsEl.innerHTML = data.ranking.map(r => `
-                    <tr>
-                        <td>${r.name}</td>
-                        <td>${r.winRate}%</td>
-                    </tr>
-                `).join('') || '<tr><td colspan="2">データなし</td></tr>';
+                rowsEl.innerHTML = data.ranking.map(r =>
+                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
+                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
                 ctaEl.innerHTML = '';
             } catch (e) {
                 ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
@@ -1341,7 +1333,7 @@
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
+                return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
             // 有料：直近6回分の集計（勝率・回数）。実データはサーバー側API（認可済み）からのみ取得する。
@@ -1356,29 +1348,20 @@
             `).join('');
 
             // 固定の見本行（実データからは一切計算しない。未ログイン/未課金時のプレビュー用）
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() => `
-                <tr>
-                    <td class="locked-value">●●●●店</td>
-                    <td class="locked-value">███%</td>
-                </tr>
-            `).join('');
+            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: '勝率', value: '<span class="locked-value">███%</span>' }])
+            ).join('');
 
             let html = `
                 <div class="two-col">
                     <div>
                         <h4>${dateStr} 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>平均差枚</th></tr></thead>
-                            <tbody>${freeRows}</tbody>
-                        </table></div>
+                        <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="premiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>勝率</th></tr></thead>
-                            <tbody id="premiumRows">${lockedRows}</tbody>
-                        </table></div>
+                        <div class="rank-list" id="premiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="premiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadPremiumRanking('${dateStr}')">有料版で全データを見る</span>
@@ -1420,12 +1403,9 @@
                     return;
                 }
 
-                rowsEl.innerHTML = data.ranking.map(r => `
-                    <tr>
-                        <td>${r.name}</td>
-                        <td>${r.winRate}%</td>
-                    </tr>
-                `).join('') || '<tr><td colspan="2">データなし</td></tr>';
+                rowsEl.innerHTML = data.ranking.map(r =>
+                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
+                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
                 ctaEl.innerHTML = '';
             } catch (e) {
                 ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
@@ -1456,42 +1436,30 @@
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return (b.latest.avg_diff ?? -Infinity) - (a.latest.avg_diff ?? -Infinity);
+                return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
             const RECENT_N = 6;
             const SAMPLE_LOCKED_ROWS = 5;
 
-            const freeRows = latestRanking.map(r => `
-                <tr>
-                    <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${diffDisplayText(r.latest)}</td>
-                </tr>
-            `).join('');
+            const freeRows = latestRanking.map(r =>
+                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`, [{ label: '平均差枚', value: diffDisplayText(r.latest) }])
+            ).join('');
 
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() => `
-                <tr>
-                    <td class="locked-value">●●●●店</td>
-                    <td class="locked-value">███%</td>
-                </tr>
-            `).join('');
+            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: '勝率', value: '<span class="locked-value">███%</span>' }])
+            ).join('');
 
             document.getElementById('patternResults').innerHTML = `
                 <div class="two-col">
                     <div>
                         <h4>${pattern} 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>平均差枚</th></tr></thead>
-                            <tbody>${freeRows}</tbody>
-                        </table></div>
+                        <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="patternPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div style="overflow-x:auto;"><table class="result-table">
-                            <thead><tr><th>店舗</th><th>勝率</th></tr></thead>
-                            <tbody id="patternPremiumRows">${lockedRows}</tbody>
-                        </table></div>
+                        <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="patternPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadPatternPremiumRanking('${pattern.replace(/'/g, "\\'")}')">有料版で全データを見る</span>
@@ -1531,12 +1499,9 @@
                     return;
                 }
 
-                rowsEl.innerHTML = data.ranking.map(r => `
-                    <tr>
-                        <td>${r.name}</td>
-                        <td>${r.winRate}%</td>
-                    </tr>
-                `).join('') || '<tr><td colspan="2">データなし</td></tr>';
+                rowsEl.innerHTML = data.ranking.map(r =>
+                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
+                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
                 ctaEl.innerHTML = '';
             } catch (e) {
                 ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
