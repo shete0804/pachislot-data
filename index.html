@@ -391,6 +391,9 @@
                 storeHistoryState = { slug: storeHistoryState.slug, offset: 0, rows: [] };
                 loadMoreStoreHistory();
             }
+            if (storeCalendarState.slug) {
+                renderStoreScatter(storeCalendarState.slug);
+            }
         });
 
         let events = [];
@@ -1607,6 +1610,7 @@
                 <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin:1rem 0;">
                     <a href="#storeRecentSummarySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">直近30日の実績</a>
                     <a href="#storeBestPatternsSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">おすすめ日</a>
+                    <a href="#storeScatterSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">G数×差枚</a>
                     <a href="#storeCalendarSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">月間カレンダー</a>
                     <a href="#storeHistorySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">実績一覧</a>
                 </div>
@@ -1616,6 +1620,12 @@
 
                 <h4 id="storeBestPatternsSection" style="margin-top:1.5rem;">この店のおすすめ日</h4>
                 <div id="storeBestPatterns"><p style="text-align:center;color:#999;">読み込み中...</p></div>
+
+                <h4 id="storeScatterSection" style="margin-top:1.5rem;">G数×平均差枚の分布（直近90日）</h4>
+                <div class="search-box" style="padding:1rem;">
+                    <p style="color:#666; font-size:0.85rem; margin-bottom:0.5rem;">1日1点。横軸=その日のG数、縦軸=平均差枚。右上に多いほど「回したほど出ている」傾向です。</p>
+                    <div id="storeScatter"><p style="text-align:center;color:#999;">読み込み中...</p></div>
+                </div>
 
                 <h4 id="storeCalendarSection" style="margin-top:1.5rem;">月間カレンダー</h4>
                 <div class="search-box" style="padding:1rem;">
@@ -1665,7 +1675,64 @@
 
             await renderStoreBestPatterns(store);
             await renderStoreRecentSummary(slug);
+            await renderStoreScatter(slug);
             await refreshFavoriteButton(slug);
+        }
+
+        // G数×平均差枚の分布(スロマップの「G数×平均差枚の分布」相当)。
+        // avg_gは一覧ページでマイナス日も含めて公開されている情報なので無料で出してよい。
+        // チャートライブラリを増やしたくないので素のSVGで描く(点が多くても軽い)。
+        async function renderStoreScatter(slug) {
+            const el = document.getElementById('storeScatter');
+            const since = new Date();
+            since.setDate(since.getDate() - 90);
+            const sinceStr = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
+
+            const { data, error } = await sb.from(daysViewName())
+                .select(currentSession ? 'date,avg_diff,real_avg_diff,avg_g' : 'date,avg_diff,avg_g')
+                .eq('slug', slug)
+                .gte('date', sinceStr);
+
+            if (error || !data) {
+                el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
+                return;
+            }
+
+            const points = data
+                .map(r => ({ g: r.avg_g, diff: r.avg_diff != null ? r.avg_diff : r.real_avg_diff }))
+                .filter(p => p.g != null && p.diff != null);
+
+            if (points.length < 3) {
+                el.innerHTML = currentSession
+                    ? '<p style="text-align:center;color:#999;">データが少なく表示できません</p>'
+                    : '<p style="text-align:center;color:#999;">マイナス日の点はログインすると表示されます。データが少なく表示できません</p>';
+                return;
+            }
+
+            const W = 320, H = 220, PAD = 36;
+            const gMax = Math.max(...points.map(p => p.g)) * 1.05;
+            const diffMax = Math.max(...points.map(p => Math.abs(p.diff))) * 1.1 || 1;
+            const x = g => PAD + (g / gMax) * (W - PAD * 1.5);
+            const y = diff => H / 2 - (diff / diffMax) * (H / 2 - PAD / 2);
+
+            const dots = points.map(p => {
+                const color = p.diff > 0 ? '#2e7d32' : '#c62828';
+                return `<circle cx="${x(p.g).toFixed(1)}" cy="${y(p.diff).toFixed(1)}" r="4" fill="${color}" fill-opacity="0.6" />`;
+            }).join('');
+
+            el.innerHTML = `
+                <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-width:400px; display:block; margin:0 auto;">
+                    <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#ccc" />
+                    <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc" />
+                    <text x="${PAD}" y="${H - 6}" font-size="10" fill="#999">0G</text>
+                    <text x="${W - PAD}" y="${H - 6}" font-size="10" fill="#999" text-anchor="end">${Math.round(gMax)}G</text>
+                    <text x="4" y="${PAD / 2 + 4}" font-size="10" fill="#999">+${Math.round(diffMax)}</text>
+                    <text x="4" y="${H - PAD / 2}" font-size="10" fill="#999">-${Math.round(diffMax)}</text>
+                    ${dots}
+                </svg>
+                <p style="color:#999; font-size:0.75rem; text-align:center; margin-top:0.3rem;">緑=プラスの日、赤=マイナスの日（${points.length}日分）</p>
+                ${!currentSession ? '<p style="color:#F44336; font-size:0.8rem; text-align:center; margin-top:0.3rem;">🔓 ログインすると、未公開日の点も見られます</p>' : ''}
+            `;
         }
 
         // ホーム・ランキングタブの「直近の優良店」は過去30日の集計がもとになっているので、
