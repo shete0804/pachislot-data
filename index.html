@@ -417,7 +417,10 @@
             // 無料側の画面はreal_avg_diffを問い合わせていないので常にundefinedのまま
             // →「マイナス(非公開)」になる。有料/無料の出し分けは問い合わせる列で決まる。
             const v = rec.avg_diff != null ? rec.avg_diff : rec.real_avg_diff;
-            if (v == null) return '<span style="color:#c62828;">マイナス(非公開)</span>';
+            // 「マイナス(非公開)」という文字だけだと、そもそも実数データがあることが
+            // 伝わりにくい。実際の数字はあるのにぼかして隠している、という見た目にして
+            // 「ログインすれば見える」ことを直感的に伝える(ダミー値はCLAUDE.mdの方針通り)。
+            if (v == null) return '<span class="locked-value" style="color:#c62828;">-███枚</span>';
             // 差枚のプラス/マイナスをタブをまたいでも同じ色(緑/赤)で表示する
             return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
         }
@@ -1929,9 +1932,12 @@
                 const v = byDay[d];
                 const isFuture = new Date(year, month - 1, d) > todayStr;
                 const c = cellColor(v, isFuture);
+                const numHtml = v != null
+                    ? `<div style="font-size:0.75rem;">${v >= 0 ? '+' : ''}${v}</div>`
+                    : (isFuture ? '' : '<div class="locked-value" style="font-size:0.75rem;">-███</div>');
                 html += `<td style="background:${c.bg}; color:${c.fg};">
                     <div class="day-num">${d}</div>
-                    ${v != null ? `<div style="font-size:0.75rem;">${v >= 0 ? '+' : ''}${v}</div>` : ''}
+                    ${numHtml}
                 </td>`;
                 col++;
                 if (col % 7 === 0) html += '</tr><tr>';
