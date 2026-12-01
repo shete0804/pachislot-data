@@ -317,6 +317,10 @@
                     <label>店舗名で検索</label>
                     <input type="text" id="storeName" placeholder="店舗名キーワード" onkeyup="filterStores()">
                 </div>
+                <div class="form-group">
+                    <button class="btn" onclick="searchByLocation()">📍 現在地から近い順に探す</button>
+                    <p id="locationStatus" style="color:#999; font-size:0.85rem; margin-top:0.4rem;"></p>
+                </div>
             </div>
             <div id="storesList" class="results"></div>
         </div>
@@ -1508,11 +1512,12 @@
             }
         }
 
-        function storeCardHtml(store) {
+        function storeCardHtml(store, distanceKm) {
             return `
                 <div class="result-card">
                     <h3><a href="#" class="store-link" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a></h3>
                     <p><span class="label">地域:</span> <span class="value">${store.pref || ''}</span></p>
+                    ${distanceKm != null ? `<p><span class="label">現在地から:</span> <span class="value">${distanceKm < 1 ? Math.round(distanceKm * 1000) + 'm' : distanceKm.toFixed(1) + 'km'}</span></p>` : ''}
                     <p><span class="label">周年日:</span> <span class="value">${store.anniversary_date ? store.anniversary_date.replace('-', '/') : '不明'}</span></p>
                     <p><span class="label">特定日:</span> <span class="value">${store.event_days || 'なし'}</span></p>
                 </div>
@@ -1522,14 +1527,48 @@
         function showStores() {
             // 店名の50音順（nameでソート済み）。以前は出力スクリプトの都合で意味もなく逆順になっていたため、
             // 意図的に店名順で表示するようにしている。
-            document.getElementById('storesList').innerHTML = stores.map(storeCardHtml).join('');
+            document.getElementById('storesList').innerHTML = stores.map(s => storeCardHtml(s)).join('');
         }
 
         function filterStores() {
             const keyword = document.getElementById('storeName').value.toLowerCase();
             const filtered = stores.filter(s => s.name.toLowerCase().includes(keyword));
-            document.getElementById('storesList').innerHTML = filtered.map(storeCardHtml).join('')
+            document.getElementById('storesList').innerHTML = filtered.map(s => storeCardHtml(s)).join('')
                 || '<p style="text-align:center;color:#999;">該当なし</p>';
+        }
+
+        // 2点間の距離(km)。lat/lngは地図ピン表示に既に使っているものをそのまま流用する
+        // (一部の店舗は正確な住所ではなく区・市ごとの目安位置なので、その店は距離も目安になる)。
+        function haversineKm(lat1, lng1, lat2, lng2) {
+            const R = 6371;
+            const toRad = d => d * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLng = toRad(lng2 - lng1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function searchByLocation() {
+            const statusEl = document.getElementById('locationStatus');
+            const listEl = document.getElementById('storesList');
+            if (!navigator.geolocation) {
+                statusEl.textContent = 'このブラウザは現在地取得に対応していません';
+                return;
+            }
+            statusEl.textContent = '現在地を取得中...（ブラウザの位置情報許可が必要です）';
+            navigator.geolocation.getCurrentPosition(pos => {
+                const { latitude, longitude } = pos.coords;
+                const withDist = stores
+                    .filter(s => s.lat != null && s.lng != null)
+                    .map(s => ({ store: s, dist: haversineKm(latitude, longitude, s.lat, s.lng) }))
+                    .sort((a, b) => a.dist - b.dist)
+                    .slice(0, 30);
+                statusEl.textContent = `現在地から近い順・上位${withDist.length}件（住所が未対応の店舗は目安位置のため対象外）`;
+                listEl.innerHTML = withDist.map(w => storeCardHtml(w.store, w.dist)).join('')
+                    || '<p style="text-align:center;color:#999;">該当なし</p>';
+            }, err => {
+                statusEl.textContent = `現在地の取得に失敗しました（${err.message}）。ブラウザの設定で位置情報を許可してください`;
+            });
         }
 
         let lastActiveTab = 'search';
@@ -1662,7 +1701,7 @@
             const sinceStr = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
 
             const { data, error } = await sb.from(daysViewName())
-                .select(currentSession ? 'date,avg_diff,real_avg_diff,avg_g' : 'date,avg_diff,avg_g')
+                .select(`${daysSelectCols()},avg_g`)
                 .eq('slug', slug)
                 .gte('date', sinceStr);
 
@@ -1671,30 +1710,40 @@
                 return;
             }
 
+            // avg_g(G数)は非公開日も含めて元々公開情報なので、点そのものは必ずプロットする。
+            // ただし実際の差枚が分からない(非公開)日は、実数の代わりにぼかした赤い点を
+            // ダミー位置に置く(CLAUDE.mdの「ぼかしは最初からダミー値で作る」方針に合わせる)。
             const points = data
-                .map(r => ({ g: r.avg_g, diff: r.avg_diff != null ? r.avg_diff : r.real_avg_diff }))
-                .filter(p => p.g != null && p.diff != null);
+                .map(r => ({ g: r.avg_g, diff: effectiveDiff(r) }))
+                .filter(p => p.g != null);
 
             if (points.length < 3) {
-                el.innerHTML = currentSession
-                    ? '<p style="text-align:center;color:#999;">データが少なく表示できません</p>'
-                    : '<p style="text-align:center;color:#999;">マイナス日の点はログインすると表示されます。データが少なく表示できません</p>';
+                el.innerHTML = '<p style="text-align:center;color:#999;">データが少なく表示できません</p>';
                 return;
             }
 
             const W = 320, H = 220, PAD = 36;
             const gMax = Math.max(...points.map(p => p.g)) * 1.05;
-            const diffMax = Math.max(...points.map(p => Math.abs(p.diff))) * 1.1 || 1;
+            const knownAbsDiffs = points.filter(p => p.diff != null).map(p => Math.abs(p.diff));
+            const diffMax = (knownAbsDiffs.length ? Math.max(...knownAbsDiffs) : 100) * 1.1 || 1;
             const x = g => PAD + (g / gMax) * (W - PAD * 1.5);
             const y = diff => H / 2 - (diff / diffMax) * (H / 2 - PAD / 2);
 
             const dots = points.map(p => {
-                const color = p.diff > 0 ? '#2e7d32' : '#c62828';
-                return `<circle cx="${x(p.g).toFixed(1)}" cy="${y(p.diff).toFixed(1)}" r="4" fill="${color}" fill-opacity="0.6" />`;
+                if (p.diff != null) {
+                    const color = p.diff > 0 ? '#2e7d32' : '#c62828';
+                    return `<circle cx="${x(p.g).toFixed(1)}" cy="${y(p.diff).toFixed(1)}" r="4" fill="${color}" fill-opacity="0.6" />`;
+                }
+                // ダミーのマイナス位置に少しばらけさせて置く。実数値は一切使わない。
+                const dummyDiff = -diffMax * (0.15 + Math.random() * 0.5);
+                return `<circle cx="${x(p.g).toFixed(1)}" cy="${y(dummyDiff).toFixed(1)}" r="5" fill="#c62828" fill-opacity="0.55" filter="url(#scatterBlur)" />`;
             }).join('');
+
+            const hiddenCount = points.filter(p => p.diff == null).length;
 
             el.innerHTML = `
                 <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-width:400px; display:block; margin:0 auto;">
+                    <defs><filter id="scatterBlur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.5" /></filter></defs>
                     <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#ccc" />
                     <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc" />
                     <text x="${PAD}" y="${H - 6}" font-size="10" fill="#999">0G</text>
@@ -1703,8 +1752,8 @@
                     <text x="4" y="${H - PAD / 2}" font-size="10" fill="#999">-${Math.round(diffMax)}</text>
                     ${dots}
                 </svg>
-                <p style="color:#999; font-size:0.75rem; text-align:center; margin-top:0.3rem;">緑=プラスの日、赤=マイナスの日（${points.length}日分）</p>
-                ${!currentSession ? '<p style="color:#F44336; font-size:0.8rem; text-align:center; margin-top:0.3rem;">🔓 ログインすると、未公開日の点も見られます</p>' : ''}
+                <p style="color:#999; font-size:0.75rem; text-align:center; margin-top:0.3rem;">緑=プラスの日、赤=マイナスの日${hiddenCount ? '、ぼかし=非公開の日(位置はダミー)' : ''}（${points.length}日分）</p>
+                ${hiddenCount ? '<p style="color:#F44336; font-size:0.8rem; text-align:center; margin-top:0.3rem;">🔓 ログインすると、ぼかした点も実際の位置で見られます</p>' : ''}
             `;
         }
 
