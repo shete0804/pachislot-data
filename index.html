@@ -1124,11 +1124,6 @@
             }));
 
             const cardsHtml = rows.map(({ store, record, history }) => {
-                const vals = history.map(r => effectiveDiff(r)).filter(v => v != null);
-                const avg = vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length * 10) / 10 : null;
-                const avgHtml = currentSession
-                    ? (avg != null ? `${avg >= 0 ? '+' : ''}${avg}枚` : '-')
-                    : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
                 return `
                 <div class="rank-card">
                     <div class="rank-main">
@@ -1138,7 +1133,9 @@
                     <div class="rank-stats">
                         <div class="stat-row"><span class="stat-label">前回</span><span class="stat-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
                         <div class="stat-row"><span class="stat-label">差枚</span><span class="stat-value">${diffDisplayText(record)}</span></div>
-                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 平均差枚（有料）</span><span class="stat-value">${avgHtml}</span></div>
+                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 プラス日の平均</span><span class="stat-value">${plusAvgText(history)}</span></div>
+                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 平均差枚（有料）</span><span class="stat-value">${allAvgText(history)}</span></div>
+                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 勝率（有料）</span><span class="stat-value">${winRateText(history, true)}</span></div>
                     </div>
                 </div>
             `;
@@ -2199,6 +2196,37 @@
             return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
         }
 
+        // 以下の3つは、プラス日・平均差枚・勝率を「無料で出せるもの」と「有料のもの」で
+        // 分けて表示するための共通関数。recsは rec(日ごとの実績)の配列。
+        // プラス日の平均は、公開されているプラス日だけで計算するので、マイナス実数が
+        // 未取得でも偏らない(無料で出せる)。
+        function plusAvgText(recs) {
+            const pos = recs.map(r => effectiveDiff(r)).filter(v => v != null && v > 0);
+            if (!pos.length) return '-';
+            const avg = pos.reduce((s, v) => s + v, 0) / pos.length;
+            return `+${Math.round(avg * 10) / 10}枚`;
+        }
+
+        // 平均差枚はマイナス日も含むので有料。ログイン中でも未取得の日があれば「??」にする
+        // (取れている日だけで平均を出すと、プラス寄りに偏るため)。
+        function allAvgText(recs) {
+            if (!currentSession) return '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            if (!recs.length) return '-';
+            if (recs.some(r => effectiveDiff(r) == null)) return '??枚';
+            const avg = recs.reduce((s, r) => s + effectiveDiff(r), 0) / recs.length;
+            return `${avg >= 0 ? '+' : ''}${Math.round(avg * 10) / 10}枚`;
+        }
+
+        // paid=trueなら有料(未ログインはぼかし)。paid=falseは無料枠なので常に表示する。
+        // 未ログインでも、非公開の日はマイナス確定なので勝率の計算には含められる。
+        function winRateText(recs, paid) {
+            if (!recs.length) return '-';
+            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██%</span>';
+            if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%';
+            const w = recs.filter(r => (currentSession ? effectiveDiff(r) : r.avg_diff) > 0).length;
+            return `${Math.round(100 * w / recs.length)}%`;
+        }
+
         async function renderStoreBestPatterns(store) {
             const el = document.getElementById('storeBestPatterns');
             const patterns = (store.event_days || '').split(/[、,]/).map(p => p.trim()).filter(p => p && p !== '情報募集中');
@@ -2323,19 +2351,10 @@
 
             // 件数プルダウンで選んだ件数(count/shown)の集計にする。matchingをそのまま使うと
             // プルダウンが12回でも全履歴件数(例:99回)の集計になってしまい選択と矛盾する。
-            const known = shown.filter(r => effectiveDiff(r.rec) != null);
-            const win = known.filter(r => effectiveDiff(r.rec) > 0).length;
-            const rate = known.length ? Math.round(100 * win / known.length) : null;
-            // サンプル数は見出しラベル側の「（直近N年/回）」で示すので、ここでは重複させない
-            const winRateHtml = currentSession
-                ? (rate != null ? `${rate}%` : '-')
-                : '<span class="locked-value" style="color:#1b5e20;">██%</span>';
-
-            // 勝率と同様、直近N回分の平均差枚も複数回分を踏まえた集計値なので有料要素として出す。
-            const avgDiffN = effectiveDiffAvg(shown);
-            const avgDiffNHtml = currentSession
-                ? (avgDiffN != null ? `${avgDiffN >= 0 ? '+' : ''}${Math.round(avgDiffN * 10) / 10}枚` : '-')
-                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            const shownRecs = shown.map(r => r.rec);
+            const winRateHtml = winRateText(shownRecs, true);
+            const avgDiffNHtml = allAvgText(shownRecs);
+            const plusAvgNHtml = plusAvgText(shownRecs);
 
             // 「直近12回分」(件数プルダウン)と「無料:1回分」バッジを並べると、
             // あたかも「12回分見る権利を1回分だけ使える」ように読めてしまうとの指摘のため、
@@ -2368,25 +2387,18 @@
             const sampleUnit = isAnniversary ? '年' : '回';
             const sampleLabel = `直近${shown.length}${sampleUnit}`;
 
-            // 無料枠(直近3回)の集計。平均差枚は、無料枠の全日の実数が見えている時だけ出す
-            // (未ログインの非公開日は数字が見えないため)。勝率は無料でも常にぼかす方針。
-            const free3 = matching.slice(0, BEST_PATTERN_FREE_COUNT);
-            const freeAllKnown = currentSession || free3.every(r => r.rec.avg_diff != null);
-            const freeAvg = effectiveDiffAvg(free3);
-            const freeAvgHtml = (freeAllKnown && freeAvg != null)
-                ? `${freeAvg >= 0 ? '+' : ''}${Math.round(freeAvg * 10) / 10}枚`
-                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
-            const freeWinHtml = currentSession
-                ? (free3.length ? `${Math.round(100 * free3.filter(r => effectiveDiff(r.rec) > 0).length / free3.length)}%` : '-')
-                : '<span class="locked-value" style="color:#1b5e20;">██%</span>';
+            // 無料枠(直近3回)。プラス日の平均と勝率は無料で出す。平均差枚(マイナス込み)は有料。
+            const free3Recs = matching.slice(0, BEST_PATTERN_FREE_COUNT).map(r => r.rec);
+            const freePlusAvgHtml = plusAvgText(free3Recs);
+            const freeWinHtml = winRateText(free3Recs, false);
             const freeSummaryHtml = isAnniversary ? '' : `
                     <div class="best-pattern-summary best-pattern-summary-free">
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">無料・直近${free3.length}回 平均差枚</span>
-                            <span class="best-pattern-summary-value">${freeAvgHtml}</span>
+                            <span class="best-pattern-summary-label">無料・直近${free3Recs.length}回 プラス日の平均</span>
+                            <span class="best-pattern-summary-value">${freePlusAvgHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">無料・直近${free3.length}回 勝率</span>
+                            <span class="best-pattern-summary-label">無料・直近${free3Recs.length}回 勝率</span>
                             <span class="best-pattern-summary-value">${freeWinHtml}</span>
                         </div>
                     </div>`;
@@ -2399,6 +2411,10 @@
                     </div>
                     ${freeSummaryHtml}
                     <div class="best-pattern-summary">
+                        <div class="best-pattern-summary-row">
+                            <span class="best-pattern-summary-label">${isAnniversary ? `プラス日の平均（${sampleLabel}）` : `直近${shown.length}回 プラス日の平均`}</span>
+                            <span class="best-pattern-summary-value">${plusAvgNHtml}</span>
+                        </div>
                         <div class="best-pattern-summary-row">
                             <span class="best-pattern-summary-label">${isAnniversary ? `平均差枚（${sampleLabel}）` : `有料・直近${shown.length}回 平均差枚`}</span>
                             <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
