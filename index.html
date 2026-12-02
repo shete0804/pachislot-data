@@ -68,8 +68,8 @@
 
         /* 平均差枚・勝率は個々の実績チップより重要な要約情報なので、カードの上部に
            目立つ色付きボックスとして置く(以前はチップの下に小さい文字で埋もれていた) */
-        .best-pattern-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; background: #fff8e1; border-radius: 6px; padding: 0.5rem 0.8rem; margin-top: 0.5rem; }
-        .best-pattern-summary-free { background: #e8f5e9; margin-top: 0.5rem; }
+        .best-pattern-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; background: linear-gradient(135deg, #fff8e1, #ffe9a8); border: 1px solid #f0c040; border-left: 5px solid #f0c040; border-radius: 6px; padding: 0.5rem 0.8rem; margin-top: 0.5rem; box-shadow: 0 1px 4px rgba(240,192,64,0.35); }
+        .best-pattern-summary-free { background: #f1f8f2; border: 1px solid #a5d6a7; border-left: 5px solid #43a047; box-shadow: none; }
         .best-pattern-summary-row { display: flex; flex-direction: column; }
         .best-pattern-summary-label { font-size: 0.7rem; color: #917a1f; }
         .best-pattern-summary-value { font-size: 1.3rem; font-weight: bold; color: #333; }
@@ -1809,7 +1809,7 @@
                     <a href="#storeRecentSummarySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">直近30日の実績</a>
                     <a href="#storeBestPatternsSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">おすすめ日</a>
                     <a href="#storeScatterSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">G数×差枚</a>
-                    <a href="#storeCalendarSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">月間カレンダー</a>
+                    <a href="#storeCalendarSection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">直近5週間</a>
                     <a href="#storeHistorySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">実績一覧</a>
                 </div>
 
@@ -1825,13 +1825,9 @@
                     <div id="storeScatter"><p style="text-align:center;color:#999;">読み込み中...</p></div>
                 </div>
 
-                <h4 id="storeCalendarSection" style="margin-top:1.5rem;">月間カレンダー</h4>
+                <h4 id="storeCalendarSection" style="margin-top:1.5rem;">直近5週間のカレンダー</h4>
                 <div class="search-box" style="padding:1rem;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-                        <button onclick="changeStoreCalendarMonth(-1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">← 前月</button>
-                        <span id="storeCalendarLabel" style="font-weight:bold;"></span>
-                        <button onclick="changeStoreCalendarMonth(1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">次月 →</button>
-                    </div>
+                    <div style="margin-bottom:0.75rem; font-weight:bold;" id="storeCalendarLabel"></div>
                     <div id="storeMonthCalendar"></div>
                 </div>
 
@@ -1868,8 +1864,8 @@
             await loadMoreStoreHistory();
 
             const today = new Date();
-            storeCalendarState = { slug, year: today.getFullYear(), month: today.getMonth() + 1 };
-            await renderStoreMonthCalendar(true);
+            storeCalendarState = { slug };
+            await renderStoreMonthCalendar();
 
             await renderStoreBestPatterns(store);
             await renderStoreRecentSummary(slug);
@@ -2095,58 +2091,42 @@
             `).join('') || '<p style="text-align:center;color:#999;">まだお気に入り登録がありません。店舗詳細ページの☆ボタンから登録できます。</p>';
         }
 
-        let storeCalendarState = { slug: null, year: null, month: null };
+        let storeCalendarState = { slug: null };
 
-        async function changeStoreCalendarMonth(delta, isInitial) {
-            let { year, month } = storeCalendarState;
-            month += delta;
-            if (month < 1) { month = 12; year -= 1; }
-            if (month > 12) { month = 1; year += 1; }
-            storeCalendarState.year = year;
-            storeCalendarState.month = month;
-            await renderStoreMonthCalendar(isInitial);
-        }
-
-        async function renderStoreMonthCalendar(isInitial) {
-            const { slug, year, month } = storeCalendarState;
+        // 今日から遡った直近5週間(日曜始まりの週で並べる)を表示する。
+        // 月単位だと月初めに実績がほぼ無い問題があったため、固定の期間にする。
+        async function renderStoreMonthCalendar() {
+            const { slug } = storeCalendarState;
             const calEl = document.getElementById('storeMonthCalendar');
-            document.getElementById('storeCalendarLabel').textContent = `${year}年${month}月`;
             calEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
 
-            const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-            const lastDay = new Date(year, month, 0).getDate();
-            const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+            const todayStr = new Date();
+            todayStr.setHours(0, 0, 0, 0);
+            const fromDate = new Date(todayStr);
+            fromDate.setDate(fromDate.getDate() - 34);
+            fromDate.setDate(fromDate.getDate() - fromDate.getDay());
+            const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
+            document.getElementById('storeCalendarLabel').textContent = `${md(fromDate)}〜${md(todayStr)}`;
 
             const { data, error } = await sb.from(daysViewName())
                 .select(daysSelectCols())
                 .eq('slug', slug)
-                .gte('date', startDate)
-                .lte('date', endDate);
+                .gte('date', fmt(fromDate))
+                .lte('date', fmt(todayStr));
 
             if (error) {
                 calEl.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
 
-            // 月初めなど当月の実績がまだ無い場合、全日が赤(データ無し)になって何も分からない
-            // ページになってしまうため、店舗詳細を開いた直後の初回表示に限り、実績のある
-            // 前月を自動で表示する(ユーザーが手動で前月/次月に移動した時は対象外)
-            if (isInitial && (data || []).length === 0) {
-                await changeStoreCalendarMonth(-1);
-                return;
-            }
-
-            const byDay = Object.fromEntries((data || []).map(r => [parseInt(r.date.slice(8, 10), 10), r.avg_diff != null ? r.avg_diff : r.real_avg_diff]));
-            const positives = Object.values(byDay).filter(v => v > 0);
+            const byDate = Object.fromEntries((data || []).map(r => [r.date, r.avg_diff != null ? r.avg_diff : r.real_avg_diff]));
+            const positives = Object.values(byDate).filter(v => v > 0);
             const maxDiff = positives.length ? Math.max(...positives) : 0;
 
             // avg_diffがNULLの日は店舗が未公開=マイナス日という扱いなので薄い赤でまとめ、
-            // プラスの日は緑の4段階ではっきり色が変わるようにする(マイナス/勝ち負けが直感的に分かる配色)。
-            // ただし「まだ来ていない未来の日」はマイナス(負け)とは意味が違うため、灰色で区別する。
-            const todayStr = new Date();
-            todayStr.setHours(0, 0, 0, 0);
-            function cellColor(v, isFuture) {
-                if (isFuture) return { bg: '#eeeeee', fg: '#999' };
+            // プラスの日は緑の4段階ではっきり色が変わるようにする。
+            function cellColor(v) {
                 if (v == null || v <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
                 const ratio = maxDiff > 0 ? Math.min(1, v / maxDiff) : 0;
                 if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
@@ -2155,26 +2135,24 @@
                 return { bg: '#1b5e20', fg: '#fff' };
             }
 
-            const firstDow = new Date(year, month - 1, 1).getDay();
             let html = '<div style="overflow-x:auto;"><table class="mini-calendar"><tr>' + ['日','月','火','水','木','金','土'].map(d => `<th>${d}</th>`).join('') + '</tr><tr>';
-            for (let i = 0; i < firstDow; i++) html += '<td></td>';
-            let col = firstDow;
-            for (let d = 1; d <= lastDay; d++) {
-                const v = byDay[d];
-                const isFuture = new Date(year, month - 1, d) > todayStr;
-                const c = cellColor(v, isFuture);
+            let col = 0;
+            for (let d = new Date(fromDate); d <= todayStr; d.setDate(d.getDate() + 1)) {
+                const key = fmt(d);
+                const v = byDate[key];
+                const c = cellColor(v);
                 const numHtml = v != null
                     ? `<div style="font-size:0.75rem;">${v >= 0 ? '+' : ''}${v}</div>`
-                    : (isFuture ? '' : '<div class="locked-value" style="font-size:0.75rem;">-███</div>');
+                    : '<div class="locked-value" style="font-size:0.75rem;">-███</div>';
                 html += `<td style="background:${c.bg}; color:${c.fg};">
-                    <div class="day-num">${d}</div>
+                    <div class="day-num">${d.getDate()}</div>
                     ${numHtml}
                 </td>`;
                 col++;
                 if (col % 7 === 0) html += '</tr><tr>';
             }
             html += '</tr></table></div>';
-            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日、灰色=まだ先の日です</p>';
+            html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日です</p>';
             if (!currentSession) {
                 html += '<p style="color:#F44336; font-size:0.85rem; margin-top:0.5rem; font-weight:bold;">🔓 ログインすると、マイナスの日も実際の差枚数が見られます</p>';
             }
@@ -2397,11 +2375,11 @@
             const freeSummaryHtml = isAnniversary ? '' : `
                     <div class="best-pattern-summary best-pattern-summary-free">
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">無料・直近${free3Recs.length}回 プラス日の平均</span>
+                            <span class="best-pattern-summary-label">直近${free3Recs.length}回 プラス日の平均</span>
                             <span class="best-pattern-summary-value">${freePlusAvgHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">無料・直近${free3Recs.length}回 勝率</span>
+                            <span class="best-pattern-summary-label">直近${free3Recs.length}回 勝率</span>
                             <span class="best-pattern-summary-value">${freeWinHtml}</span>
                         </div>
                     </div>`;
@@ -2419,11 +2397,11 @@
                             <span class="best-pattern-summary-value">${plusAvgNHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">${isAnniversary ? `平均差枚（${sampleLabel}）` : `有料・直近${shown.length}回 平均差枚`}</span>
+                            <span class="best-pattern-summary-label">${isAnniversary ? `平均差枚（${sampleLabel}）` : `直近${shown.length}回 平均差枚`}</span>
                             <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">${isAnniversary ? `勝率（${sampleLabel}）` : `有料・直近${shown.length}回 勝率`}</span>
+                            <span class="best-pattern-summary-label">${isAnniversary ? `勝率（${sampleLabel}）` : `直近${shown.length}回 勝率`}</span>
                             <span class="best-pattern-summary-value">${winRateHtml}</span>
                         </div>
                     </div>
