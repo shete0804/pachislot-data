@@ -445,6 +445,18 @@
             return rec.avg_diff != null ? rec.avg_diff : (rec.real_avg_diff != null ? rec.real_avg_diff : null);
         }
 
+        // お気に入り一覧の「あと◯日」と同じロジックを個別ページの周年日表示にも出す。
+        function anniversaryCountdownText(anniversaryDate) {
+            if (!anniversaryDate) return '';
+            const [mm, dd] = anniversaryDate.split('-').map(Number);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            let next = new Date(today.getFullYear(), mm - 1, dd);
+            if (next < today) next = new Date(today.getFullYear() + 1, mm - 1, dd);
+            const daysUntil = Math.round((next - today) / 86400000);
+            return ` <span style="color:#F44336; font-weight:bold; margin-left:0.3rem;">（${daysUntil === 0 ? '本日' : `あと${daysUntil}日`}）</span>`;
+        }
+
         function diffDisplayText(rec) {
             if (!rec) return 'データなし';
             const v = effectiveDiff(rec);
@@ -1637,7 +1649,7 @@
                     <h2>${store.name} <button id="favoriteBtn" onclick="toggleFavorite('${slug.replace(/'/g, "\\'")}')" style="background:none; border:none; font-size:1.3rem; cursor:pointer; vertical-align:middle;">☆</button></h2>
                     <div id="storeStatusBadges" style="margin-bottom:0.5rem;"></div>
                     <p><span class="label">地域:</span> <span class="value">${store.pref || ''}</span></p>
-                    <p><span class="label">周年日:</span> <span class="value">${store.anniversary_date ? store.anniversary_date.replace('-', '/') : '不明'}</span></p>
+                    <p><span class="label">周年日:</span> <span class="value">${store.anniversary_date ? store.anniversary_date.replace('-', '/') : '不明'}${anniversaryCountdownText(store.anniversary_date)}</span></p>
                     <p><span class="label">特定日:</span> <span class="value">${store.event_days || 'なし'}</span></p>
                 </div>
 
