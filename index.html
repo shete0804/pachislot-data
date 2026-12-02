@@ -474,12 +474,18 @@
         function diffDisplayText(rec) {
             if (!rec) return 'データなし';
             const v = effectiveDiff(rec);
-            // マイナス日の実数は(みんレポの自動復元により)いずれ全店舗・全日で埋まる予定。
-            // 「-███枚」という赤ぼかしは「分かってるけど有料で隠してる」(緑ぼかし)と
-            // 紛らわしいため、未取得はニュートラルな「??」にして区別する。
-            if (v == null) return '<span style="color:#999;">??枚</span>';
-            // 差枚のプラス/マイナスをタブをまたいでも同じ色(緑/赤)で表示する
-            return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
+            if (v != null) {
+                // 差枚のプラス/マイナスをタブをまたいでも同じ色(緑/赤)で表示する
+                return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
+            }
+            // avg_diffがnullの日は、みんレポの仕様上「非公開=マイナス」で確定している
+            // (プラスの日は必ずavg_diffとして公開される)。real_avg_diffが未選択(=未ログイン)
+            // なら「分かってるけど有料」の緑ぼかし、選択済みなのにnull(=ログイン済みだが
+            // まだ復元できてない)なら素直に「??」にする。
+            if (rec.real_avg_diff === undefined) {
+                return '<span class="locked-value" style="color:#1b5e20;">+██枚</span>';
+            }
+            return '<span style="color:#999;">??枚</span>';
         }
 
         // ログイン中はpremium_days_view(real_avg_diff込み)、未ログインはpublic_days_viewを使う
