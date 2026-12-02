@@ -70,6 +70,15 @@
            目立つ色付きボックスとして置く(以前はチップの下に小さい文字で埋もれていた) */
         .best-pattern-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; background: linear-gradient(135deg, #fff8e1, #ffe9a8); border: 1px solid #f0c040; border-left: 5px solid #f0c040; border-radius: 6px; padding: 0.5rem 0.8rem; margin-top: 0.5rem; box-shadow: 0 1px 4px rgba(240,192,64,0.35); }
         .best-pattern-summary-free { background: #f1f8f2; border: 1px solid #a5d6a7; border-left: 5px solid #43a047; box-shadow: none; }
+        .pattern-summary { margin-top: 0.5rem; font-size: 0.85rem; }
+        .ps-head, .ps-row { display: grid; grid-template-columns: 4.5rem 1fr 1fr 1fr; align-items: center; }
+        .ps-head { color: #888; font-size: 0.72rem; text-align: center; padding: 0 0.4rem; }
+        .ps-row { padding: 0.55rem 0.4rem; border-radius: 6px; margin-top: 0.35rem; }
+        .ps-free { background: #f1f8f2; border-left: 5px solid #43a047; }
+        .ps-paid { background: #fff8e1; border-left: 5px solid #f0c040; }
+        .ps-name { font-weight: bold; font-size: 0.85rem; }
+        .ps-val { font-weight: bold; font-size: 1rem; text-align: center; }
+        .ps-none { color: #bbb; }
         .best-pattern-summary-row { display: flex; flex-direction: column; }
         .best-pattern-summary-label { font-size: 0.7rem; color: #917a1f; }
         .best-pattern-summary-value { font-size: 1.3rem; font-weight: bold; color: #333; }
@@ -2375,15 +2384,36 @@
             const free3Recs = matching.slice(0, BEST_PATTERN_FREE_COUNT).map(r => r.rec);
             const freePlusAvgHtml = plusAvgText(free3Recs);
             const freeWinHtml = winRateText(free3Recs, false);
-            const freeSummaryHtml = isAnniversary ? '' : `
-                    <div class="best-pattern-summary best-pattern-summary-free">
+            // 無料枠(直近3回)と選んだ回数(有料)を、同じ表の2行で並べる。
+            // 列は「プラス日」「平均差枚」「勝率」。無料枠の平均差枚は出さない(有料)。
+            const summaryHtml = isAnniversary ? `
+                    <div class="best-pattern-summary">
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">直近${free3Recs.length}回 プラス日の平均</span>
-                            <span class="best-pattern-summary-value">${freePlusAvgHtml}</span>
+                            <span class="best-pattern-summary-label">プラス日の平均（${sampleLabel}）</span>
+                            <span class="best-pattern-summary-value">${plusAvgNHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">直近${free3Recs.length}回 勝率</span>
-                            <span class="best-pattern-summary-value">${freeWinHtml}</span>
+                            <span class="best-pattern-summary-label">平均差枚（${sampleLabel}）</span>
+                            <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
+                        </div>
+                        <div class="best-pattern-summary-row">
+                            <span class="best-pattern-summary-label">勝率（${sampleLabel}）</span>
+                            <span class="best-pattern-summary-value">${winRateHtml}</span>
+                        </div>
+                    </div>` : `
+                    <div class="pattern-summary">
+                        <div class="ps-head"><span></span><span>プラス日</span><span>平均差枚</span><span>勝率</span></div>
+                        <div class="ps-row ps-free">
+                            <span class="ps-name">直近${free3Recs.length}回</span>
+                            <span class="ps-val">${freePlusAvgHtml}</span>
+                            <span class="ps-val ps-none">-</span>
+                            <span class="ps-val">${freeWinHtml}</span>
+                        </div>
+                        <div class="ps-row ps-paid">
+                            <span class="ps-name">直近${shown.length}回</span>
+                            <span class="ps-val">${plusAvgNHtml}</span>
+                            <span class="ps-val">${avgDiffNHtml}</span>
+                            <span class="ps-val">${winRateHtml}</span>
                         </div>
                     </div>`;
 
@@ -2393,21 +2423,7 @@
                         <span class="rank-name">${pattern}</span>
                         ${countControlHtml}
                     </div>
-                    ${freeSummaryHtml}
-                    <div class="best-pattern-summary">
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">${isAnniversary ? `プラス日の平均（${sampleLabel}）` : `直近${shown.length}回 プラス日の平均`}</span>
-                            <span class="best-pattern-summary-value">${plusAvgNHtml}</span>
-                        </div>
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">${isAnniversary ? `平均差枚（${sampleLabel}）` : `直近${shown.length}回 平均差枚`}</span>
-                            <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
-                        </div>
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">${isAnniversary ? `勝率（${sampleLabel}）` : `直近${shown.length}回 勝率`}</span>
-                            <span class="best-pattern-summary-value">${winRateHtml}</span>
-                        </div>
-                    </div>
+                    ${summaryHtml}
                     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-top:0.6rem;">${rowsHtml}</div>
                     ${compareHtml}
                 </div>
