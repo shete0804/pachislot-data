@@ -120,7 +120,7 @@
         .premium-cta p { margin-bottom: 0.75rem; font-weight: 500; }
         .premium-cta .btn-premium { display: inline-block; background: #f0c040; color: #333; padding: 0.6rem 1.5rem; border-radius: 4px; font-weight: bold; text-decoration: none; cursor: pointer; white-space: nowrap; }
         .two-col .premium-cta { padding: 1rem 0.8rem; }
-        .two-col .premium-cta p { font-size: 0.85rem; line-height: 1.6; overflow-wrap: anywhere; }
+        .two-col .premium-cta p { font-size: 0.85rem; line-height: 1.6; margin-bottom: 0.5rem; }
         .two-col .premium-cta .btn-premium { display: block; box-sizing: border-box; width: 100%; white-space: normal; line-height: 1.4; padding: 0.6rem 0.5rem; font-size: 0.85rem; }
         .warning-box { background: #fff3cd; border-left: 4px solid #e0a800; padding: 1rem; border-radius: 4px; margin-bottom: 1rem; font-size: 0.9rem; }
         .store-link { color: #F44336; text-decoration: none; }
@@ -145,7 +145,7 @@
         /* スマホ幅でも2列を維持するため、two-col内のカードは詰めて表示する */
         .two-col .rank-card { flex-direction: column; align-items: stretch; gap: 0.3rem; padding: 0.6rem 0.6rem; }
         .two-col .rank-card .rank-stats { text-align: left; }
-        .two-col .rank-name { display: block; white-space: normal; word-break: break-all; font-size: 0.85rem; }
+        .two-col .rank-name { display: block; white-space: normal; word-break: normal; overflow-wrap: break-word; font-size: 0.85rem; }
         .two-col .rank-stats .stat-row { white-space: nowrap; }
         .two-col .rank-stats .stat-row .stat-value { font-size: 0.95rem; }
         .two-col .rank-area { display: none; }
@@ -1238,10 +1238,10 @@
                     <div class="premium-card" id="anniversaryPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <span class="cmp-chip paid">直近6回</span>
-                        <h4>直近6回分の勝率ランキング</h4>
+                        <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="anniversaryPremiumCta">
                             <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
-                            <span class="btn-premium" onclick="loadAnniversaryPremiumRanking(${parseInt(mm, 10)}, ${parseInt(dd, 10)})">有料版で全データを見る</span>
+                            <span class="btn-premium" onclick="loadAnniversaryPremiumRanking(${parseInt(mm, 10)}, ${parseInt(dd, 10)})">全データを見る</span>
                         </div>
                         <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
                     </div>
@@ -1448,16 +1448,16 @@
                 </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${monthNum}月${day}日 直近1回の平均差枚（${latestRanking.length}店）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${monthNum}/${day} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="calPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <span class="cmp-chip paid">直近6回</span>
-                        <h4>直近${RECENT_N}回分の勝率ランキング</h4>
+                        <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="calPremiumCta">
-                            <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
-                            <span class="btn-premium" onclick="loadCalendarPremiumRanking('${dateStr}')">有料版で全データを見る</span>
+                            <p>過去${RECENT_N}回分の勝率を比較</p>
+                            <span class="btn-premium" onclick="loadCalendarPremiumRanking('${dateStr}')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
                     </div>
@@ -1554,16 +1554,16 @@
             let html = `
                 <div class="two-col">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${dateStr} 直近1回の平均差枚（${latestRanking.length}店）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${dateStr} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="premiumCard">
                         <span class="premium-badge">有料版</span>
                         <span class="cmp-chip paid">直近6回</span>
-                        <h4>直近${RECENT_N}回分の勝率ランキング</h4>
+                        <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="premiumCta">
-                            <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
-                            <span class="btn-premium" onclick="loadPremiumRanking('${dateStr}')">有料版で全データを見る</span>
+                            <p>過去${RECENT_N}回分の勝率を比較</p>
+                            <span class="btn-premium" onclick="loadPremiumRanking('${dateStr}')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="premiumRows">${lockedRows}</div>
                     </div>
@@ -1653,16 +1653,16 @@
             document.getElementById('patternResults').innerHTML = `
                 <div class="two-col">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${pattern} 直近1回の平均差枚（${latestRanking.length}店）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${pattern} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="patternPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <span class="cmp-chip paid">直近6回</span>
-                        <h4>直近${RECENT_N}回分の勝率ランキング</h4>
+                        <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="patternPremiumCta">
-                            <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
-                            <span class="btn-premium" onclick="loadPatternPremiumRanking('${pattern.replace(/'/g, "\\'")}')">有料版で全データを見る</span>
+                            <p>過去${RECENT_N}回分の勝率を比較</p>
+                            <span class="btn-premium" onclick="loadPatternPremiumRanking('${pattern.replace(/'/g, "\\'")}')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
                     </div>
