@@ -462,6 +462,15 @@
             return ` <span style="color:#F44336; font-weight:bold; margin-left:0.3rem;">（${daysUntil === 0 ? '本日' : `あと${daysUntil}日`}）</span>`;
         }
 
+        // 周年日の過去実績一覧は毎年同じ月日なので、日付そのものより「何年前か」の方が
+        // 意味を持つ。今年→今年、1年前→前年、2年以上前→N年前、と表記を変える。
+        function yearsAgoLabel(dateObj) {
+            const yearsAgo = new Date().getFullYear() - dateObj.getFullYear();
+            if (yearsAgo <= 0) return '今年';
+            if (yearsAgo === 1) return '前年';
+            return `${yearsAgo}年前`;
+        }
+
         function diffDisplayText(rec) {
             if (!rec) return 'データなし';
             const v = effectiveDiff(rec);
@@ -2203,7 +2212,9 @@
                 if (!currentSession && i === BEST_PATTERN_FREE_COUNT) {
                     rowsHtml += `<div class="best-pattern-divider">🔒 ここから先はログイン会員限定</div>`;
                 }
-                const dateLabel = `${r.dateObj.getMonth() + 1}/${r.dateObj.getDate()}`;
+                // 周年日は毎年同じ月日なので「11/30」をそのまま複数回並べると、
+                // どれが今年でどれが2〜3年前かが分からず意味を持たない。年差表記にする。
+                const dateLabel = isAnniversary ? yearsAgoLabel(r.dateObj) : `${r.dateObj.getMonth() + 1}/${r.dateObj.getDate()}`;
                 const valueHtml = (currentSession || i < BEST_PATTERN_FREE_COUNT)
                     ? diffDisplayText(r.rec)
                     : '<span class="locked-value" style="color:#1b5e20;">+██枚</span>';
