@@ -69,6 +69,7 @@
         /* 平均差枚・勝率は個々の実績チップより重要な要約情報なので、カードの上部に
            目立つ色付きボックスとして置く(以前はチップの下に小さい文字で埋もれていた) */
         .best-pattern-summary { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; background: #fff8e1; border-radius: 6px; padding: 0.5rem 0.8rem; margin-top: 0.5rem; }
+        .best-pattern-summary-free { background: #e8f5e9; margin-top: 0.5rem; }
         .best-pattern-summary-row { display: flex; flex-direction: column; }
         .best-pattern-summary-label { font-size: 0.7rem; color: #917a1f; }
         .best-pattern-summary-value { font-size: 1.3rem; font-weight: bold; color: #333; }
@@ -2157,6 +2158,7 @@
         // ・勝率%は3回分の無料表示でも常にぼかし(実数が見えても%だけは有料という線引き)
         const BEST_PATTERN_FREE_COUNT = 3;
         const BEST_PATTERN_DEFAULT_COUNT = 12;
+        const BEST_ANNIVERSARY_DEFAULT_COUNT = 6;
         const BEST_PATTERN_COUNT_OPTIONS = [3, 6, 12, 24, 50];
         let storeBestPatternsData = { patterns: [], parsed: [] };
         const storeBestPatternsShowCount = {};
@@ -2264,7 +2266,7 @@
             // 回数プルダウン自体は無料でも操作できる(有料機能の「見た目」は見せる)。
             // ただし実際に表示できる実数は引き続きfreeCount件までで、
             // それ以降は件数をいくつに増やしてもぼかし表示のまま。
-            const count = storeBestPatternsShowCount[pattern] || BEST_PATTERN_DEFAULT_COUNT;
+            const count = storeBestPatternsShowCount[pattern] || (isAnniversary ? BEST_ANNIVERSARY_DEFAULT_COUNT : BEST_PATTERN_DEFAULT_COUNT);
             const shown = matching.slice(0, count);
 
             // 無料/有料の境目が分かりにくいとの指摘のため、ぼかしの色だけで区別させず
@@ -2335,19 +2337,43 @@
             const sampleUnit = isAnniversary ? '年' : '回';
             const sampleLabel = `直近${shown.length}${sampleUnit}`;
 
+            // 無料枠(直近3回)の集計。平均差枚は、無料枠の全日の実数が見えている時だけ出す
+            // (未ログインの非公開日は数字が見えないため)。勝率は無料でも常にぼかす方針。
+            const free3 = matching.slice(0, BEST_PATTERN_FREE_COUNT);
+            const freeAllKnown = currentSession || free3.every(r => r.rec.avg_diff != null);
+            const freeAvg = effectiveDiffAvg(free3);
+            const freeAvgHtml = (freeAllKnown && freeAvg != null)
+                ? `${freeAvg >= 0 ? '+' : ''}${Math.round(freeAvg * 10) / 10}枚`
+                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            const freeWinHtml = currentSession
+                ? (free3.length ? `${Math.round(100 * free3.filter(r => effectiveDiff(r.rec) > 0).length / free3.length)}%` : '-')
+                : '<span class="locked-value" style="color:#1b5e20;">██%</span>';
+            const freeSummaryHtml = isAnniversary ? '' : `
+                    <div class="best-pattern-summary best-pattern-summary-free">
+                        <div class="best-pattern-summary-row">
+                            <span class="best-pattern-summary-label">無料・直近${free3.length}回 平均差枚</span>
+                            <span class="best-pattern-summary-value">${freeAvgHtml}</span>
+                        </div>
+                        <div class="best-pattern-summary-row">
+                            <span class="best-pattern-summary-label">無料・直近${free3.length}回 勝率</span>
+                            <span class="best-pattern-summary-value">${freeWinHtml}</span>
+                        </div>
+                    </div>`;
+
             return `
                 <div class="rank-card" style="flex-direction:column; align-items:stretch; ${isAnniversary ? 'border-color:#F44336;' : ''}">
                     <div class="rank-main" style="display:flex; align-items:center; flex-wrap:wrap;">
                         <span class="rank-name">${pattern}</span>
                         ${countControlHtml}
                     </div>
+                    ${freeSummaryHtml}
                     <div class="best-pattern-summary">
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">平均差枚（${sampleLabel}）</span>
+                            <span class="best-pattern-summary-label">${isAnniversary ? `平均差枚（${sampleLabel}）` : `有料・直近${shown.length}回 平均差枚`}</span>
                             <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
                         </div>
                         <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">勝率（${sampleLabel}）</span>
+                            <span class="best-pattern-summary-label">${isAnniversary ? `勝率（${sampleLabel}）` : `有料・直近${shown.length}回 勝率`}</span>
                             <span class="best-pattern-summary-value">${winRateHtml}</span>
                         </div>
                     </div>
