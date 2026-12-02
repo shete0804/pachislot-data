@@ -486,11 +486,13 @@
                 return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
             }
             // avg_diffがnullの日は、みんレポの仕様上「非公開=マイナス」で確定している
-            // (プラスの日は必ずavg_diffとして公開される)。real_avg_diffが未選択(=未ログイン)
-            // なら「分かってるけど有料」の緑ぼかし、選択済みなのにnull(=ログイン済みだが
-            // まだ復元できてない)なら素直に「??」にする。
+            // (プラスの日は必ずavg_diffとして公開される)。マイナスと分かっているので、
+            // 表示されている数字と同じ「マイナス=赤」の配色を保ったまま赤ぼかしにする
+            // (緑ぼかしは「プラス日の平均」のようにプラスと分かっている値の時だけ使う)。
+            // real_avg_diffが未選択(=未ログイン)なら「分かってるけど有料」の赤ぼかし、
+            // 選択済みなのにnull(=ログイン済みだがまだ復元できてない)なら「??」にする。
             if (rec.real_avg_diff === undefined) {
-                return '<span class="locked-value" style="color:#1b5e20;">+██枚</span>';
+                return '<span class="locked-value" style="color:#c62828;">-███枚</span>';
             }
             return '<span style="color:#999;">??枚</span>';
         }
