@@ -1159,9 +1159,9 @@
                         <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">差枚</span><span class="anniv-value">${diffDisplayText(record)}</span></div>
                         <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
-                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${plusAvgText(history)}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
-                        <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, true)}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false)}</span></div>
                     </div>
                 </div>
             `;
@@ -2405,7 +2405,7 @@
                     <div class="best-pattern-summary">
                         <div class="best-pattern-summary-row">
                             <span class="best-pattern-summary-label">プラス日の平均（${sampleLabel}）</span>
-                            <span class="best-pattern-summary-value">${plusAvgNHtml}</span>
+                            <span class="best-pattern-summary-value">${currentSession ? plusAvgNHtml : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span>
                         </div>
                         <div class="best-pattern-summary-row">
                             <span class="best-pattern-summary-label">平均差枚（${sampleLabel}）</span>
@@ -2413,7 +2413,7 @@
                         </div>
                         <div class="best-pattern-summary-row">
                             <span class="best-pattern-summary-label">勝率（${sampleLabel}）</span>
-                            <span class="best-pattern-summary-value">${winRateHtml}</span>
+                            <span class="best-pattern-summary-value">${winRateText(shownRecs, false)}</span>
                         </div>
                     </div>` : `
                     <div class="pattern-summary">
