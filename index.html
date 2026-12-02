@@ -2202,7 +2202,10 @@
         }
 
         function bestPatternCardHtml(pattern, matching, idx, isAnniversary) {
-            const count = currentSession ? (storeBestPatternsShowCount[pattern] || BEST_PATTERN_DEFAULT_COUNT) : BEST_PATTERN_DEFAULT_COUNT;
+            // 回数プルダウン自体は無料でも操作できる(有料機能の「見た目」は見せる)。
+            // ただし実際に表示できる実数は引き続きBEST_PATTERN_FREE_COUNT件までで、
+            // それ以降は件数をいくつに増やしてもぼかし表示のまま。
+            const count = storeBestPatternsShowCount[pattern] || BEST_PATTERN_DEFAULT_COUNT;
             const shown = matching.slice(0, count);
 
             // 無料/有料の境目が分かりにくいとの指摘のため、ぼかしの色だけで区別させず
@@ -2228,11 +2231,12 @@
                 ? (rate != null ? `${rate}%（${matching.length}日）` : '-')
                 : `<span class="locked-value" style="color:#1b5e20;">██%</span>（${matching.length}日）`;
 
-            const countControlHtml = currentSession
-                ? `<select onchange="changeBestPatternCount('${pattern.replace(/'/g, "\\'")}', this.value)" style="font-size:0.75rem; padding:0.2rem 0.4rem; margin-left:0.5rem;">
-                        ${BEST_PATTERN_COUNT_OPTIONS.map(n => `<option value="${n}" ${n === count ? 'selected' : ''}>直近${n}回</option>`).join('')}
-                   </select>`
-                : `<span class="best-pattern-free-badge">無料: 直近${BEST_PATTERN_FREE_COUNT}回まで</span>`;
+            const countControlHtml = `
+                <select onchange="changeBestPatternCount('${pattern.replace(/'/g, "\\'")}', this.value)" style="font-size:0.75rem; padding:0.2rem 0.4rem; margin-left:0.5rem;">
+                    ${BEST_PATTERN_COUNT_OPTIONS.map(n => `<option value="${n}" ${n === count ? 'selected' : ''}>直近${n}回分</option>`).join('')}
+                </select>
+                ${!currentSession ? `<span class="best-pattern-free-badge">無料: ${BEST_PATTERN_FREE_COUNT}回分</span>` : ''}
+            `;
 
             const compareHtml = isAnniversary ? '' : `
                     <div style="margin-top:0.6rem;">
