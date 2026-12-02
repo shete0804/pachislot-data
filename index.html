@@ -1403,6 +1403,22 @@
             return found;
         }
 
+        // 指定日に該当する各店の直近n回の平均差枚(有料会員だけ数字が返る)。
+        async function loadRecentPatternAvg(dateStr, n) {
+            const map = {};
+            const data = await rpcWithRetry(() => sb.rpc('get_store_pattern_recent', { p_date: dateStr, p_n: n }));
+            (data || []).forEach(r => { map[r.slug] = r; });
+            return map;
+        }
+
+        // 直近n回の平均差枚の表示。数字が返らない(未ログイン・非会員)ときはぼかす。
+        function recentAvgText(rec) {
+            if (rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            if (rec.avg_diff == null) return '??枚';
+            const v = rec.avg_diff;
+            return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
+        }
+
         async function showCalendarDayRanking(monthNum, day) {
             const dateObj = new Date(new Date().getFullYear(), monthNum - 1, day);
             const dateStr = `${dateObj.getFullYear()}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -1448,8 +1464,12 @@
             const RECENT_N = 6;
             const SAMPLE_LOCKED_ROWS = 5;
 
+            const recentMap = await loadRecentPatternAvg(dateStr, 12);
             const freeRows = latestRanking.map(r =>
-                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`, [{ label: '平均差枚', value: diffDisplayText(r.latest) }])
+                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`, [
+                    { label: '直近1回', value: diffDisplayText(r.latest) },
+                    { label: '直近12回', value: recentAvgText(recentMap[r.slug]) },
+                ])
             ).join('');
 
             const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
@@ -1463,7 +1483,7 @@
                 </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${monthNum}/${day} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
+                        <h4><span class="cmp-chip free">直近1回</span>狙い日 ${monthNum}/${day} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="calPremiumCard">
