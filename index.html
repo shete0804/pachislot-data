@@ -1108,6 +1108,28 @@
             return (data && data[0]) || null;
         }
 
+        async function loadPaidRanking(ctaId, rowsId, selectId, rpcName, params, unit) {
+            const ctaEl = document.getElementById(ctaId);
+            const rowsEl = document.getElementById(rowsId);
+            if (!currentSession) {
+                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
+                openLoginModal();
+                return;
+            }
+            const n = parseInt(document.getElementById(selectId).value, 10) || 6;
+            ctaEl.innerHTML = '<p>読み込み中...</p>';
+            const { data, error } = await sb.rpc(rpcName, { ...params, p_n: n });
+            if (error) {
+                ctaEl.innerHTML = '<p>読み込みに失敗しました</p>';
+                return;
+            }
+            rowsEl.innerHTML = (data || []).map(r => nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.win_rate}%（${r.times}${unit}）` }])).join('')
+                || '<p style="text-align:center;color:#999;">データなし</p>';
+            ctaEl.innerHTML = '';
+            const chip = rowsEl.closest('.premium-card')?.querySelector('.cmp-chip.paid');
+            if (chip) chip.textContent = `直近${n}${unit}`;
+        }
+
         // fetchAnniversaryRecordの複数年版。直近N年分の周年日の実績を新しい順に返す。
         async function fetchAnniversaryHistory(slug, mmdd, n) {
             const [mm, dd] = mmdd.split('-').map(Number);
@@ -1243,51 +1265,12 @@
                         <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="anniversaryPremiumCta">
                             <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
-                            <span class="btn-premium" onclick="loadAnniversaryPremiumRanking(${parseInt(mm, 10)}, ${parseInt(dd, 10)})">全データを見る</span>
+                            <select id="anniversarySel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3年</option><option value="6" selected>直近6年</option><option value="12">直近12年</option><option value="24">直近24年</option></select><span class="btn-premium" onclick="loadPaidRanking('anniversaryPremiumCta', 'anniversaryPremiumRows', 'anniversarySel', 'get_paid_ranking_by_anniversary', { p_month: parseInt(mm, 10), p_day: parseInt(dd, 10) }, '年')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
                     </div>
                 </div>
             `;
-        }
-
-        async function loadAnniversaryPremiumRanking(month, day) {
-            const ctaEl = document.getElementById('anniversaryPremiumCta');
-            const rowsEl = document.getElementById('anniversaryPremiumRows');
-
-            if (!currentSession) {
-                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
-                openLoginModal();
-                return;
-            }
-
-            ctaEl.innerHTML = '<p>読み込み中...</p>';
-            try {
-                const res = await fetch(`${API_BASE}/api/anniversary-ranking?month=${month}&day=${day}`, {
-                    headers: { Authorization: `Bearer ${currentSession.access_token}` },
-                });
-                const data = await res.json();
-
-                if (res.status === 401) {
-                    ctaEl.innerHTML = '<p>ログインの有効期限が切れました。再度ログインしてください。</p><span class="btn-premium" onclick="openLoginModal()">ログイン</span>';
-                    return;
-                }
-                if (res.status === 403) {
-                    ctaEl.innerHTML = '<p>この機能は有料会員登録が必要です。</p><span class="btn-premium">有料会員登録（準備中）</span>';
-                    return;
-                }
-                if (!res.ok) {
-                    ctaEl.innerHTML = `<p>読み込みに失敗しました: ${data.error || res.status}</p>`;
-                    return;
-                }
-
-                rowsEl.innerHTML = data.ranking.map(r =>
-                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
-                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
-                ctaEl.innerHTML = '';
-            } catch (e) {
-                ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
-            }
         }
 
         // 指定月の各日について、「何かの特定日パターンに該当する店が何件あるか」
@@ -1459,51 +1442,12 @@
                         <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="calPremiumCta">
                             <p>過去${RECENT_N}回分を比較</p>
-                            <span class="btn-premium" onclick="loadCalendarPremiumRanking('${dateStr}')">全データを見る</span>
+                            <select id="calSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('calPremiumCta', 'calPremiumRows', 'calSel', 'get_paid_ranking_by_day', { p_date: '${dateStr}' }, '回')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
                     </div>
                 </div>
             `;
-        }
-
-        async function loadCalendarPremiumRanking(dateStr) {
-            const ctaEl = document.getElementById('calPremiumCta');
-            const rowsEl = document.getElementById('calPremiumRows');
-
-            if (!currentSession) {
-                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
-                openLoginModal();
-                return;
-            }
-
-            ctaEl.innerHTML = '<p>読み込み中...</p>';
-            try {
-                const res = await fetch(`${API_BASE}/api/reverse-ranking?date=${dateStr}`, {
-                    headers: { Authorization: `Bearer ${currentSession.access_token}` },
-                });
-                const data = await res.json();
-
-                if (res.status === 401) {
-                    ctaEl.innerHTML = '<p>ログインの有効期限が切れました。再度ログインしてください。</p><span class="btn-premium" onclick="openLoginModal()">ログイン</span>';
-                    return;
-                }
-                if (res.status === 403) {
-                    ctaEl.innerHTML = '<p>この機能は有料会員登録が必要です。</p><span class="btn-premium">有料会員登録（準備中）</span>';
-                    return;
-                }
-                if (!res.ok) {
-                    ctaEl.innerHTML = `<p>読み込みに失敗しました: ${data.error || res.status}</p>`;
-                    return;
-                }
-
-                rowsEl.innerHTML = data.ranking.map(r =>
-                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
-                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
-                ctaEl.innerHTML = '';
-            } catch (e) {
-                ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
-            }
         }
 
         async function reverseSearch() {
@@ -1565,7 +1509,7 @@
                         <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="premiumCta">
                             <p>過去${RECENT_N}回分を比較</p>
-                            <span class="btn-premium" onclick="loadPremiumRanking('${dateStr}')">全データを見る</span>
+                            <select id="premiumSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('premiumCta', 'premiumRows', 'premiumSel', 'get_paid_ranking_by_day', { p_date: '${dateStr}' }, '回')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="premiumRows">${lockedRows}</div>
                     </div>
@@ -1573,45 +1517,6 @@
             `;
 
             document.getElementById('reverseResults').innerHTML = html;
-        }
-
-        async function loadPremiumRanking(dateStr) {
-            const ctaEl = document.getElementById('premiumCta');
-            const rowsEl = document.getElementById('premiumRows');
-
-            if (!currentSession) {
-                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
-                openLoginModal();
-                return;
-            }
-
-            ctaEl.innerHTML = '<p>読み込み中...</p>';
-            try {
-                const res = await fetch(`${API_BASE}/api/reverse-ranking?date=${dateStr}`, {
-                    headers: { Authorization: `Bearer ${currentSession.access_token}` },
-                });
-                const data = await res.json();
-
-                if (res.status === 401) {
-                    ctaEl.innerHTML = '<p>ログインの有効期限が切れました。再度ログインしてください。</p><span class="btn-premium" onclick="openLoginModal()">ログイン</span>';
-                    return;
-                }
-                if (res.status === 403) {
-                    ctaEl.innerHTML = '<p>この機能は有料会員登録が必要です。</p><span class="btn-premium">有料会員登録（準備中）</span>';
-                    return;
-                }
-                if (!res.ok) {
-                    ctaEl.innerHTML = `<p>読み込みに失敗しました: ${data.error || res.status}</p>`;
-                    return;
-                }
-
-                rowsEl.innerHTML = data.ranking.map(r =>
-                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
-                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
-                ctaEl.innerHTML = '';
-            } catch (e) {
-                ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
-            }
         }
 
         // パターン検索（「7のつく日」等そのものを対象に探す。特定の1日付には紐づかない）
@@ -1664,51 +1569,12 @@
                         <h4>勝率ランキング</h4>
                         <div class="premium-cta" id="patternPremiumCta">
                             <p>過去${RECENT_N}回分を比較</p>
-                            <span class="btn-premium" onclick="loadPatternPremiumRanking('${pattern.replace(/'/g, "\\'")}')">全データを見る</span>
+                            <select id="patternSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('patternPremiumCta', 'patternPremiumRows', 'patternSel', 'get_paid_ranking_by_pattern', { p_pattern: '${pattern.replace(/'/g, "\'")}' }, '回')">全データを見る</span>
                         </div>
                         <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
                     </div>
                 </div>
             `;
-        }
-
-        async function loadPatternPremiumRanking(pattern) {
-            const ctaEl = document.getElementById('patternPremiumCta');
-            const rowsEl = document.getElementById('patternPremiumRows');
-
-            if (!currentSession) {
-                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
-                openLoginModal();
-                return;
-            }
-
-            ctaEl.innerHTML = '<p>読み込み中...</p>';
-            try {
-                const res = await fetch(`${API_BASE}/api/pattern-ranking?pattern=${encodeURIComponent(pattern)}`, {
-                    headers: { Authorization: `Bearer ${currentSession.access_token}` },
-                });
-                const data = await res.json();
-
-                if (res.status === 401) {
-                    ctaEl.innerHTML = '<p>ログインの有効期限が切れました。再度ログインしてください。</p><span class="btn-premium" onclick="openLoginModal()">ログイン</span>';
-                    return;
-                }
-                if (res.status === 403) {
-                    ctaEl.innerHTML = '<p>この機能は有料会員登録が必要です。</p><span class="btn-premium">有料会員登録（準備中）</span>';
-                    return;
-                }
-                if (!res.ok) {
-                    ctaEl.innerHTML = `<p>読み込みに失敗しました: ${data.error || res.status}</p>`;
-                    return;
-                }
-
-                rowsEl.innerHTML = data.ranking.map(r =>
-                    nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.winRate}%` }])
-                ).join('') || '<p style="text-align:center;color:#999;">データなし</p>';
-                ctaEl.innerHTML = '';
-            } catch (e) {
-                ctaEl.innerHTML = `<p>通信エラー: ${e.message}</p>`;
-            }
         }
 
         function storeCardHtml(store, distanceKm) {
