@@ -188,25 +188,36 @@
         <!-- ホームタブ（入口。検索せずに今日/明日の注目情報が見える） -->
         <div id="home" class="tab-content active">
             <div class="search-box">
-                <h2>よく使われる検索</h2>
-                <p style="color:#666; font-size:0.85rem; margin-bottom:0.5rem;">タップすると、そのパターンで強い店舗をすぐ探せます</p>
-                <div id="homeQuickSearch" style="display:flex; flex-wrap:wrap; gap:0.5rem;"></div>
+                <h2>今日・明日の特定日</h2>
+                <p style="color:#666; font-size:0.85rem; margin-bottom:0.5rem;">パターンをタップすると、その日に該当する店舗を探せます</p>
+                <div id="homeToday"><p style="text-align:center;color:#999;">読み込み中...</p></div>
             </div>
 
             <div class="search-box">
-                <h2>今日から1週間の周年日</h2>
+                <h2>今週の周年</h2>
                 <div id="homeAnniversary"><p style="text-align:center;color:#999;">読み込み中...</p></div>
                 <p style="text-align:right; margin-top:0.5rem;"><a href="#" onclick="document.querySelector('[data-tab=search]').click(); return false;">周年日検索タブで全部見る →</a></p>
             </div>
 
             <div class="search-box">
-                <h2>優良店TOP5（過去30日）</h2>
+                <h2>好調店TOP5（過去30日）</h2>
                 <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
                     <button class="btn" id="homeRankSortWin" onclick="renderHomeRanking('win')">勝率順</button>
                     <button class="btn" id="homeRankSortAvg" onclick="renderHomeRanking('avg')" style="background:#ccc;">差枚順</button>
                 </div>
                 <div id="homeRanking"><p style="text-align:center;color:#999;">読み込み中...</p></div>
                 <p style="text-align:right; margin-top:0.5rem;"><a href="#" onclick="document.querySelector('[data-tab=ranking]').click(); return false;">→ ランキングタブでTOP10・直近好調店・パターン別も見る</a></p>
+            </div>
+
+            <div class="search-box">
+                <h2>探す</h2>
+                <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+                    <button class="btn" onclick="document.querySelector('[data-tab=dateSearch]').click();">特定日で探す</button>
+                    <button class="btn" onclick="document.querySelector('[data-tab=stores]').click();">店舗一覧</button>
+                    <button class="btn" onclick="document.querySelector('[data-tab=ranking]').click();">ランキング</button>
+                </div>
+                <h4 style="margin-top:1rem;">よく使われる検索</h4>
+                <div id="homeQuickSearch" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem;"></div>
             </div>
         </div>
 
@@ -843,8 +854,27 @@
             searchByPattern();
         }
 
+        function renderHomeToday() {
+            const el = document.getElementById('homeToday');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const block = (d, label) => {
+                const counts = {};
+                stores.forEach(s => matchingPatternsForDate(s.event_days, d).forEach(p => {
+                    counts[p] = (counts[p] || 0) + 1;
+                }));
+                const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+                const chips = entries.length
+                    ? entries.map(([p, n]) => `<button class="btn" style="font-size:0.85rem; padding:0.4rem 0.7rem;" onclick="jumpToPatternSearch('${p.replace(/'/g, "\'")}')">${p}（${n}店）</button>`).join('')
+                    : '<span style="color:#999;">該当なし</span>';
+                return `<div style="margin-bottom:0.75rem;"><div style="font-weight:bold; margin-bottom:0.3rem;">${label}（${d.getMonth() + 1}/${d.getDate()}）</div><div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${chips}</div></div>`;
+            };
+            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日');
+        }
+
         async function showHomeDigest() {
             renderHomeQuickSearch();
+            renderHomeToday();
             const homeToday = new Date();
             homeToday.setHours(0, 0, 0, 0);
             const top5Anniv = upcomingAnniversaries
