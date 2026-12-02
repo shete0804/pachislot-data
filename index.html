@@ -1854,7 +1854,11 @@
 
                 <h4 id="storeCalendarSection" style="margin-top:1.5rem;">直近5週間のカレンダー</h4>
                 <div class="search-box" style="padding:1rem;">
-                    <div style="margin-bottom:0.75rem; font-weight:bold;" id="storeCalendarLabel"></div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.75rem;">
+                        <button id="storeCalendarPrevBtn" onclick="changeStoreCalendarWindow(1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.6rem; border-radius:4px; cursor:pointer; font-size:0.85rem;">← 前の5週間</button>
+                        <span id="storeCalendarLabel" style="font-weight:bold; font-size:0.9rem;"></span>
+                        <button id="storeCalendarNextBtn" onclick="changeStoreCalendarWindow(-1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.6rem; border-radius:4px; cursor:pointer; font-size:0.85rem;">次の5週間 →</button>
+                    </div>
                     <div id="storeMonthCalendar"></div>
                 </div>
 
@@ -1891,7 +1895,7 @@
             await loadMoreStoreHistory();
 
             const today = new Date();
-            storeCalendarState = { slug };
+            storeCalendarState = { slug, offset: 0 };
             await renderStoreMonthCalendar();
 
             await renderStoreBestPatterns(store);
@@ -2118,7 +2122,14 @@
             `).join('') || '<p style="text-align:center;color:#999;">まだお気に入り登録がありません。店舗詳細ページの☆ボタンから登録できます。</p>';
         }
 
-        let storeCalendarState = { slug: null };
+        let storeCalendarState = { slug: null, offset: 0 };
+
+        function changeStoreCalendarWindow(delta) {
+            const next = storeCalendarState.offset + delta;
+            if (next < 0) return;
+            storeCalendarState.offset = next;
+            renderStoreMonthCalendar();
+        }
 
         // 今日から遡った直近5週間(日曜始まりの週で並べる)を表示する。
         // 月単位だと月初めに実績がほぼ無い問題があったため、固定の期間にする。
@@ -2129,18 +2140,22 @@
 
             const todayStr = new Date();
             todayStr.setHours(0, 0, 0, 0);
-            const fromDate = new Date(todayStr);
+            const todayEnd = new Date(todayStr);
+            todayEnd.setDate(todayEnd.getDate() - storeCalendarState.offset * 35);
+            const fromDate = new Date(todayEnd);
             fromDate.setDate(fromDate.getDate() - 34);
             fromDate.setDate(fromDate.getDate() - fromDate.getDay());
             const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
-            document.getElementById('storeCalendarLabel').textContent = `${md(fromDate)}〜${md(todayStr)}`;
+            document.getElementById('storeCalendarLabel').textContent = `${md(fromDate)}〜${md(todayEnd)}`;
+            document.getElementById('storeCalendarNextBtn').disabled = storeCalendarState.offset === 0;
+            document.getElementById('storeCalendarNextBtn').style.opacity = storeCalendarState.offset === 0 ? '0.4' : '1';
 
             const { data, error } = await sb.from(daysViewName())
                 .select(daysSelectCols())
                 .eq('slug', slug)
                 .gte('date', fmt(fromDate))
-                .lte('date', fmt(todayStr));
+                .lte('date', fmt(todayEnd));
 
             if (error) {
                 calEl.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
@@ -2164,7 +2179,7 @@
 
             let html = '<div style="overflow-x:auto;"><table class="mini-calendar"><tr>' + ['日','月','火','水','木','金','土'].map(d => `<th>${d}</th>`).join('') + '</tr><tr>';
             let col = 0;
-            for (let d = new Date(fromDate); d <= todayStr; d.setDate(d.getDate() + 1)) {
+            for (let d = new Date(fromDate); d <= todayEnd; d.setDate(d.getDate() + 1)) {
                 const key = fmt(d);
                 const v = byDate[key];
                 const c = cellColor(v);
