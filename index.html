@@ -1161,7 +1161,7 @@
                         <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
                         <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
-                        <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false)}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                     </div>
                 </div>
             `;
@@ -2242,12 +2242,13 @@
 
         // paid=trueなら有料(未ログインはぼかし)。paid=falseは無料枠なので常に表示する。
         // 未ログインでも、非公開の日はマイナス確定なので勝率の計算には含められる。
-        function winRateText(recs, paid) {
+        function winRateText(recs, paid, unit = '回') {
             if (!recs.length) return '-';
-            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██</span>%';
-            if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%';
+            const note = `<small style="font-weight:normal; font-size:0.7rem; color:#888;">（${recs.length}${unit}）</small>`;
+            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██</span>%' + note;
+            if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%' + note;
             const w = recs.filter(r => (currentSession ? effectiveDiff(r) : r.avg_diff) > 0).length;
-            return `${Math.round(100 * w / recs.length)}%`;
+            return `${Math.round(100 * w / recs.length)}%` + note;
         }
 
         async function renderStoreBestPatterns(store) {
@@ -2428,13 +2429,13 @@
                             <span class="ps-name">${freeLabel}</span>
                             <span class="ps-val">${plusAvgText(freeRecs)}</span>
                             <span class="ps-val">${allAvgText(freeRecs)}</span>
-                            <span class="ps-val">${winRateText(freeRecs, false)}</span>
+                            <span class="ps-val">${winRateText(freeRecs, false, isAnniversary ? '年' : '回')}</span>
                         </div>
                         <div class="ps-row ps-paid">
                             <span class="ps-name">${paidLabel}</span>
                             <span class="ps-val">${isAnniversary ? (currentSession ? plusAvgText(shownRecs) : lockedPlus) : plusAvgText(shownRecs)}</span>
                             <span class="ps-val">${allAvgText(shownRecs)}</span>
-                            <span class="ps-val">${winRateText(shownRecs, false)}</span>
+                            <span class="ps-val">${winRateText(shownRecs, false, isAnniversary ? '年' : '回')}</span>
                         </div>
                     </div>`;
 
