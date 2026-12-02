@@ -112,6 +112,9 @@
         }
         .result-table th { background: #FEEAE8; font-weight: 600; }
         .premium-card { position: relative; border: 2px solid #f0c040; }
+        .cmp-chip { display: table; font-weight: bold; font-size: 0.95rem; padding: 0.25rem 0.7rem; border-radius: 6px; margin-bottom: 0.4rem; }
+        .cmp-chip.free { background: #e8f5e9; color: #2e7d32; border: 2px solid #43a047; }
+        .cmp-chip.paid { background: linear-gradient(135deg, #f0c040, #ffd966); color: #333; border: 2px solid #b8860b; margin-top: 0.4rem; }
         .premium-badge { position: absolute; top: -10px; right: 10px; background: #f0c040; color: #333; font-size: 0.75rem; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
         .premium-cta { background: #212121; color: white; padding: 1.5rem; border-radius: 8px; text-align: center; margin-top: 1rem; }
         .premium-cta p { margin-bottom: 0.75rem; font-weight: 500; }
@@ -1234,6 +1237,7 @@
                     </div>
                     <div class="premium-card" id="anniversaryPremiumCard">
                         <span class="premium-badge">有料版</span>
+                        <span class="cmp-chip paid">直近6回</span>
                         <h4>直近6回分の勝率ランキング</h4>
                         <div class="premium-cta" id="anniversaryPremiumCta">
                             <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
@@ -1444,11 +1448,12 @@
                 </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
-                        <h4>${monthNum}月${day}日 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${monthNum}月${day}日 直近1回の平均差枚（${latestRanking.length}店）</h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="calPremiumCard">
                         <span class="premium-badge">有料版</span>
+                        <span class="cmp-chip paid">直近6回</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
                         <div class="premium-cta" id="calPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
@@ -1549,11 +1554,12 @@
             let html = `
                 <div class="two-col">
                     <div>
-                        <h4>${dateStr} 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${dateStr} 直近1回の平均差枚（${latestRanking.length}店）</h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="premiumCard">
                         <span class="premium-badge">有料版</span>
+                        <span class="cmp-chip paid">直近6回</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
                         <div class="premium-cta" id="premiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
@@ -1647,11 +1653,12 @@
             document.getElementById('patternResults').innerHTML = `
                 <div class="two-col">
                     <div>
-                        <h4>${pattern} 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${pattern} 直近1回の平均差枚（${latestRanking.length}店）</h4>
                         <div class="rank-list">${freeRows}</div>
                     </div>
                     <div class="premium-card" id="patternPremiumCard">
                         <span class="premium-badge">有料版</span>
+                        <span class="cmp-chip paid">直近6回</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
                         <div class="premium-cta" id="patternPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
