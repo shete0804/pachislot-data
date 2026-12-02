@@ -77,7 +77,7 @@
         .ps-free { background: #f1f8f2; border-left: 5px solid #43a047; }
         .ps-paid { background: #fff8e1; border-left: 5px solid #f0c040; }
         .ps-name { font-weight: bold; font-size: 0.85rem; }
-        .ps-val { font-weight: bold; font-size: 1rem; text-align: center; }
+        .ps-val { font-weight: bold; font-size: 1rem; text-align: center; white-space: nowrap; }
         .ps-none { color: #bbb; }
         .anniv-stats { margin-top: 0.5rem; font-size: 0.9rem; }
         .anniv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px dashed #eee; }
@@ -2208,7 +2208,7 @@
         // 未ログインでも、非公開の日はマイナス確定なので勝率の計算には含められる。
         function winRateText(recs, paid, unit = '回') {
             if (!recs.length) return '-';
-            const note = `<small style="font-weight:normal; font-size:0.7rem; color:#888;">（${recs.length}${unit}）</small>`;
+            const note = `<small style="display:block; font-weight:normal; font-size:0.7rem; color:#888; white-space:nowrap;">（${recs.length}${unit}）</small>`;
             if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██</span>%' + note;
             if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%' + note;
             const w = recs.filter(r => (currentSession ? effectiveDiff(r) : r.avg_diff) > 0).length;
