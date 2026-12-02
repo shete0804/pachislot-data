@@ -1055,11 +1055,11 @@
 
             document.getElementById('upcomingCards').innerHTML = cardsHtml
                 ? `
-                    <div class="rank-list">${cardsHtml}</div>
                     <div class="premium-cta" style="margin-top:1rem;">
                         <p>各店の周年日、過去複数回分の勝率比較は有料会員限定です。</p>
                         <span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span>
                     </div>
+                    <div class="rank-list">${cardsHtml}</div>
                 `
                 : '<p style="text-align:center;color:#999;">この月の周年日データはありません</p>';
         }
@@ -1217,11 +1217,11 @@
                     <div class="premium-card" id="anniversaryPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近6回分の勝率ランキング</h4>
-                        <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
                         <div class="premium-cta" id="anniversaryPremiumCta">
                             <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadAnniversaryPremiumRanking(${parseInt(mm, 10)}, ${parseInt(dd, 10)})">有料版で全データを見る</span>
                         </div>
+                        <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
                     </div>
                 </div>
             `;
@@ -1432,11 +1432,11 @@
                     <div class="premium-card" id="calPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="calPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadCalendarPremiumRanking('${dateStr}')">有料版で全データを見る</span>
                         </div>
+                        <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
                     </div>
                 </div>
             `;
@@ -1537,11 +1537,11 @@
                     <div class="premium-card" id="premiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div class="rank-list" id="premiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="premiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadPremiumRanking('${dateStr}')">有料版で全データを見る</span>
                         </div>
+                        <div class="rank-list" id="premiumRows">${lockedRows}</div>
                     </div>
                 </div>
             `;
@@ -1635,11 +1635,11 @@
                     <div class="premium-card" id="patternPremiumCard">
                         <span class="premium-badge">有料版</span>
                         <h4>直近${RECENT_N}回分の勝率ランキング</h4>
-                        <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
                         <div class="premium-cta" id="patternPremiumCta">
                             <p>直近1回だけでなく、過去最大${RECENT_N}回分の勝率を店舗ごとに比較できます。</p>
                             <span class="btn-premium" onclick="loadPatternPremiumRanking('${pattern.replace(/'/g, "\\'")}')">有料版で全データを見る</span>
                         </div>
+                        <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
                     </div>
                 </div>
             `;
