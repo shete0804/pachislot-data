@@ -2201,23 +2201,27 @@
         }
 
         function bestPatternCardHtml(pattern, matching, idx, isAnniversary) {
+            // 周年日は年1回しか無いため、直近3回分=3年分の実差枚を無料公開すると公開しすぎになる。
+            // 無料枠は「前回分だけ」にし、それ以外のパターンは従来通りBEST_PATTERN_FREE_COUNT件。
+            const freeCount = isAnniversary ? 1 : BEST_PATTERN_FREE_COUNT;
+
             // 回数プルダウン自体は無料でも操作できる(有料機能の「見た目」は見せる)。
-            // ただし実際に表示できる実数は引き続きBEST_PATTERN_FREE_COUNT件までで、
+            // ただし実際に表示できる実数は引き続きfreeCount件までで、
             // それ以降は件数をいくつに増やしてもぼかし表示のまま。
             const count = storeBestPatternsShowCount[pattern] || BEST_PATTERN_DEFAULT_COUNT;
             const shown = matching.slice(0, count);
 
             // 無料/有料の境目が分かりにくいとの指摘のため、ぼかしの色だけで区別させず
-            // 「ここから先はログイン会員限定」という仕切り線と文言を4件目の手前に入れる。
+            // 「ここから先はログイン会員限定」という仕切り線と文言を無料枠の手前に入れる。
             let rowsHtml = '';
             shown.forEach((r, i) => {
-                if (!currentSession && i === BEST_PATTERN_FREE_COUNT) {
+                if (!currentSession && i === freeCount) {
                     rowsHtml += `<div class="best-pattern-divider">🔒 ここから先はログイン会員限定</div>`;
                 }
                 // 周年日は毎年同じ月日なので「11/30」をそのまま複数回並べると、
                 // どれが今年でどれが2〜3年前かが分からず意味を持たない。年差表記にする。
                 const dateLabel = isAnniversary ? yearsAgoLabel(r.dateObj) : `${r.dateObj.getMonth() + 1}/${r.dateObj.getDate()}`;
-                const valueHtml = (currentSession || i < BEST_PATTERN_FREE_COUNT)
+                const valueHtml = (currentSession || i < freeCount)
                     ? diffDisplayText(r.rec)
                     : '<span class="locked-value" style="color:#1b5e20;">+██枚</span>';
                 rowsHtml += `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
@@ -2230,11 +2234,17 @@
                 ? (rate != null ? `${rate}%（${matching.length}日）` : '-')
                 : `<span class="locked-value" style="color:#1b5e20;">██%</span>（${matching.length}日）`;
 
+            // 勝率と同様、直近N回分の平均差枚も複数回分を踏まえた集計値なので有料要素として出す。
+            const avgDiffN = effectiveDiffAvg(matching);
+            const avgDiffNHtml = currentSession
+                ? (avgDiffN != null ? `${avgDiffN >= 0 ? '+' : ''}${Math.round(avgDiffN * 10) / 10}枚` : '-')
+                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+
             const countControlHtml = `
                 <select onchange="changeBestPatternCount('${pattern.replace(/'/g, "\\'")}', this.value)" style="font-size:0.75rem; padding:0.2rem 0.4rem; margin-left:0.5rem;">
                     ${BEST_PATTERN_COUNT_OPTIONS.map(n => `<option value="${n}" ${n === count ? 'selected' : ''}>直近${n}回分</option>`).join('')}
                 </select>
-                ${!currentSession ? `<span class="best-pattern-free-badge">無料: ${BEST_PATTERN_FREE_COUNT}回分</span>` : ''}
+                ${!currentSession ? `<span class="best-pattern-free-badge">無料: ${freeCount}回分</span>` : ''}
             `;
 
             const compareHtml = isAnniversary ? '' : `
@@ -2251,6 +2261,7 @@
                     </div>
                     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-top:0.5rem;">${rowsHtml}</div>
                     <div class="rank-stats" style="text-align:left; margin-top:0.5rem;">
+                        <div class="stat-row"><span class="stat-label">平均差枚（${matching.length}回）</span><span class="stat-value">${avgDiffNHtml}</span></div>
                         <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${winRateHtml}</span></div>
                     </div>
                     ${compareHtml}
