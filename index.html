@@ -2508,13 +2508,22 @@
             }
 
             if (!currentSession) {
-                const cards = data.map(r => nameValueCardHtml(
-                    `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`,
-                    [
-                        { label: '平均差枚', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
-                        { label: '勝率', value: '<span class="locked-value" style="color:#1b5e20;">██%</span>' },
-                    ]
-                )).join('');
+                const cards = data.map(r => annMatch
+                    ? nameValueCardHtml(
+                        '<span class="locked-value">●●●●店</span>',
+                        [
+                            { label: '前回周年', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+                            { label: '直近6年', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+                        ]
+                    )
+                    : nameValueCardHtml(
+                        `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
+                        [
+                            { label: '平均差枚', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+                            { label: '勝率', value: '<span class="locked-value" style="color:#1b5e20;">██%</span>' },
+                        ]
+                    )
+                ).join('');
                 panel.innerHTML = `
                     <div class="rank-list">${cards}</div>
                     <div class="premium-cta" style="margin-top:0.5rem;">
