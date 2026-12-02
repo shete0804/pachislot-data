@@ -2181,6 +2181,20 @@
                 return { dateObj: new Date(y, m - 1, d), rec: r };
             });
 
+            // 周年日は年1回しかなく既にanniversary_dateとして公開済みの日付なので、
+            // マイナスの実数だけは未ログインでも無料公開する(get_anniversary_valuesで取得)。
+            // 無料枠(今年の1件)を超えた年は引き続きbestPatternCardHtml側で強制ぼかしのまま。
+            if (store.anniversary_date) {
+                const { data: annData } = await sb.rpc('get_anniversary_values', { p_slug: store.slug });
+                if (annData) {
+                    const byDate = Object.fromEntries(annData.map(r => [r.date, r]));
+                    parsed.forEach(p => {
+                        const ds = `${p.dateObj.getFullYear()}-${String(p.dateObj.getMonth() + 1).padStart(2, '0')}-${String(p.dateObj.getDate()).padStart(2, '0')}`;
+                        if (byDate[ds]) p.rec = byDate[ds];
+                    });
+                }
+            }
+
             storeBestPatternsData = { patterns, parsed, anniversaryDate: store.anniversary_date };
             renderBestPatternsList();
         }
