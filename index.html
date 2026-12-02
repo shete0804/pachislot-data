@@ -524,7 +524,7 @@
             // real_avg_diffが未選択(=未ログイン)なら「分かってるけど有料」の赤ぼかし、
             // 選択済みなのにnull(=ログイン済みだがまだ復元できてない)なら「??」にする。
             if (rec.real_avg_diff === undefined) {
-                return '<span class="locked-value" style="color:#c62828;">-███枚</span>';
+                return '<span class="locked-value" style="color:#c62828;">-███</span>枚';
             }
             return '<span style="color:#999;">??枚</span>';
         }
@@ -638,7 +638,7 @@
                 { label: '平均差枚', value: r.avg_diff != null ? `<span style="color:${r.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚</span>` : '-' },
                 { label: 'プラス日の平均', value: currentSession
                     ? (r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-')
-                    : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+                    : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
             ];
         }
 
@@ -1159,7 +1159,7 @@
                         <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">差枚</span><span class="anniv-value">${diffDisplayText(record)}</span></div>
                         <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
-                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
                         <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false)}</span></div>
                     </div>
@@ -1228,7 +1228,7 @@
 
             const SAMPLE_LOCKED_ROWS = 5;
             const lockedCards = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' }, { label: '平均差枚', value: '<span class="locked-value">+███枚</span>' }, { label: '勝率', value: '<span class="locked-value">██%</span>' }])
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
             ).join('');
 
             document.getElementById('searchResults').innerHTML = `
@@ -1440,7 +1440,7 @@
             ).join('');
 
             const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' }, { label: '平均差枚', value: '<span class="locked-value">+███枚</span>' }, { label: '勝率', value: '<span class="locked-value">██%</span>' }])
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
             ).join('');
 
             detailEl.innerHTML = `
@@ -1550,7 +1550,7 @@
 
             // 固定の見本行（実データからは一切計算しない。未ログイン/未課金時のプレビュー用）
             const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' }, { label: '平均差枚', value: '<span class="locked-value">+███枚</span>' }, { label: '勝率', value: '<span class="locked-value">██%</span>' }])
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
             ).join('');
 
             let html = `
@@ -1649,7 +1649,7 @@
             ).join('');
 
             const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' }, { label: '平均差枚', value: '<span class="locked-value">+███枚</span>' }, { label: '勝率', value: '<span class="locked-value">██%</span>' }])
+                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
             ).join('');
 
             document.getElementById('patternResults').innerHTML = `
@@ -2004,7 +2004,7 @@
             const winRate = Math.round((positive.length / total) * 100);
             const avgPositiveHtml = currentSession
                 ? (avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-')
-                : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+                : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
 
             // ランキングタブの「直近好調店」(直近7日 vs 過去30日)と同じ比較を、
             // この店単体でも見られるようにする(店舗詳細に出てこないという指摘への対応)
@@ -2185,7 +2185,7 @@
                 const c = cellColor(v);
                 const numHtml = v != null
                     ? `<div style="font-size:0.75rem;">${v >= 0 ? '+' : ''}${v}</div>`
-                    : '<div class="locked-value" style="font-size:0.75rem;">-███</div>';
+                    : '<div class="locked-value" style="font-size:0.75rem;">-███</div>枚';
                 html += `<td style="background:${c.bg}; color:${c.fg};">
                     <div class="day-num">${d.getDate()}</div>
                     ${numHtml}
@@ -2233,7 +2233,7 @@
         // 平均差枚はマイナス日も含むので有料。ログイン中でも未取得の日があれば「??」にする
         // (取れている日だけで平均を出すと、プラス寄りに偏るため)。
         function allAvgText(recs) {
-            if (!currentSession) return '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            if (!currentSession) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             if (!recs.length) return '-';
             if (recs.some(r => effectiveDiff(r) == null)) return '??枚';
             const avg = recs.reduce((s, r) => s + effectiveDiff(r), 0) / recs.length;
@@ -2244,7 +2244,7 @@
         // 未ログインでも、非公開の日はマイナス確定なので勝率の計算には含められる。
         function winRateText(recs, paid) {
             if (!recs.length) return '-';
-            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██%</span>';
+            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██</span>%';
             if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%';
             const w = recs.filter(r => (currentSession ? effectiveDiff(r) : r.avg_diff) > 0).length;
             return `${Math.round(100 * w / recs.length)}%`;
@@ -2365,10 +2365,10 @@
                 // プラスの日は緑。
                 const isNegative = r.rec && (r.rec.avg_diff == null || r.rec.avg_diff < 0);
                 const lockedColor = isNegative ? '#c62828' : '#1b5e20';
-                const lockedText = isNegative ? '-███枚' : '+██枚';
+                const lockedText = isNegative ? '-███' : '+██';
                 const valueHtml = (currentSession || i < freeCount)
                     ? diffDisplayText(r.rec)
-                    : `<span class="locked-value" style="color:${lockedColor};">${lockedText}</span>`;
+                    : `<span class="locked-value" style="color:${lockedColor};">${lockedText}</span>枚`;
                 rowsHtml += `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
             });
 
@@ -2420,7 +2420,7 @@
             const freeRecs = isAnniversary ? matching.slice(0, 1).map(r => r.rec) : free3Recs;
             const freeLabel = isAnniversary ? '直近1年' : `直近${free3Recs.length}回`;
             const paidLabel = isAnniversary ? `直近${shown.length}年` : `直近${shown.length}回`;
-            const lockedPlus = '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            const lockedPlus = '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             const summaryHtml = `
                     <div class="pattern-summary">
                         <div class="ps-head"><span></span><span>プラス日の平均</span><span>平均差枚</span><span>勝率</span></div>
@@ -2527,15 +2527,15 @@
                     ? nameValueCardHtml(
                         '<span class="locked-value">●●●●店</span>',
                         [
-                            { label: '前回周年', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
-                            { label: '直近6年', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
+                            { label: '前回周年', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
+                            { label: '直近6年', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
                         ]
                     )
                     : nameValueCardHtml(
                         `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
                         [
-                            { label: '平均差枚', value: '<span class="locked-value" style="color:#1b5e20;">+███枚</span>' },
-                            { label: '勝率', value: '<span class="locked-value" style="color:#1b5e20;">██%</span>' },
+                            { label: '平均差枚', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
+                            { label: '勝率', value: '<span class="locked-value" style="color:#1b5e20;">██</span>%' },
                         ]
                     )
                 ).join('');
