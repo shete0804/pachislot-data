@@ -1916,7 +1916,10 @@
                 el.innerHTML = '<p style="text-align:center;color:#999;">直近30日のデータがありません</p>';
                 return;
             }
-            const avgAll = known.length ? known.reduce((s, v) => s + v, 0) / known.length : null;
+            // マイナス実数はみんレポ自動復元で今後全日分埋まる予定。まだ埋まってない日を
+            // こっそり除外した平均を「平均差枚」として出すとサンプルが偏って誤解を招くため、
+            // 全日分が判明するまでは数字を出さず「??」にする(件数はそのまま見せて透明性を保つ)。
+            const avgAll = (known.length === total) ? known.reduce((s, v) => s + v, 0) / known.length : null;
             const avgPositive = positive.length ? positive.reduce((s, v) => s + v, 0) / positive.length : null;
             const winRate = Math.round((positive.length / total) * 100);
             const avgPositiveHtml = currentSession
@@ -1928,10 +1931,17 @@
             const sevenDaysAgo = new Date();
             sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
             const sevenStr = `${sevenDaysAgo.getFullYear()}-${String(sevenDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(sevenDaysAgo.getDate()).padStart(2, '0')}`;
-            const knownShort = data.filter(r => r.date >= sevenStr).map(r => effectiveDiff(r)).filter(v => v != null);
-            const avgShort = knownShort.length ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
-            const trendHtml = (avgShort != null && avgAll != null)
-                ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 <strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>（${knownShort.length}日分） ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong></p>`
+            const shortRows = data.filter(r => r.date >= sevenStr);
+            const knownShort = shortRows.map(r => effectiveDiff(r)).filter(v => v != null);
+            const avgShort = (knownShort.length === shortRows.length && shortRows.length > 0) ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
+            const avgShortText = avgShort != null
+                ? `<strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>`
+                : '<strong style="color:#999;">??枚</strong>';
+            const trendCompareText = (avgShort != null && avgAll != null)
+                ? ` ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong>`
+                : '';
+            const trendHtml = shortRows.length > 0
+                ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 ${avgShortText}（${knownShort.length}日分）${trendCompareText}</p>`
                 : '';
 
             el.innerHTML = `
@@ -1939,7 +1949,7 @@
                     <thead><tr><th>平均差枚</th><th>プラス日の平均</th><th>勝率</th></tr></thead>
                     <tbody>
                         <tr>
-                            <td style="color:${avgAll != null && avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '-'}</td>
+                            <td style="color:${avgAll != null ? (avgAll >= 0 ? '#2e7d32' : '#c62828') : '#999'};">${avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '??枚'}</td>
                             <td>${avgPositiveHtml}</td>
                             <td>${winRate}%（${positive.length}/${total}日）</td>
                         </tr>
