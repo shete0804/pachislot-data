@@ -1869,6 +1869,31 @@
         // ホーム・ランキングタブの「直近の優良店」は過去30日の集計がもとになっているので、
         // そこから飛んできた人が店舗ページでも同じ数字(平均差枚・プラス日の平均・勝率)を
         // 見られるようにする(一覧で見た数字が店舗ページに無いという抜けを無くす)
+        async function toggleRecentCompare() {
+            const panel = document.getElementById('recentCompare');
+            if (panel.dataset.open === '1') {
+                panel.innerHTML = '';
+                panel.dataset.open = '0';
+                return;
+            }
+            panel.dataset.open = '1';
+            panel.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+            const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }));
+            if (data === null) {
+                panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
+                return;
+            }
+            const cards = data.slice(0, 10).map(r => nameValueCardHtml(
+                `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
+                [
+                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-' },
+                    { label: '平均差枚', value: currentSession ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
+                    { label: '勝率', value: `${r.win_rate}%` },
+                ]
+            )).join('');
+            panel.innerHTML = `<div class="rank-list">${cards}</div>`;
+        }
+
         async function renderStoreRecentSummary(slug) {
             const el = document.getElementById('storeRecentSummary');
             const since = new Date();
@@ -1932,6 +1957,10 @@
                     </tbody>
                 </table></div>
                 ${trendHtml}
+                <div style="margin-top:0.6rem;">
+                    <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleRecentCompare()">他の店舗と比較する</button>
+                    <div id="recentCompare" style="margin-top:0.5rem;"></div>
+                </div>
             `;
 
             renderStoreStatusBadges(winRate, total);
@@ -2394,6 +2423,16 @@
 
         // panelKeyは通常idxそのもの(同じ日の比較パネル)。周年日の「周辺の周年日」比較は
         // 別パネルとして共存させたいので`${idx}-nearby`のような専用キーを渡す。
+        async function rpcWithRetry(call) {
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const { data, error } = await call();
+                if (!error) return data;
+                if (attempt === 1) console.error(error);
+                await new Promise(r => setTimeout(r, 800));
+            }
+            return null;
+        }
+
         async function toggleBestPatternCompare(pattern, idx, panelKey, rangeDays) {
             panelKey = panelKey ?? idx;
             const panel = document.getElementById(`bestPatternCompare-${panelKey}`);
@@ -2413,8 +2452,12 @@
             const annMatch = pattern.match(/^周年日\((\d+)\/(\d+)\)$/);
             const data = annMatch
                 ? await fetchAnniversaryCompareTop(`${annMatch[1].padStart(2, '0')}-${annMatch[2].padStart(2, '0')}`, topN, rangeDays || 0)
-                : (await sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: topN, target_ward: null })).data;
-            if (!data || data.length === 0) {
+                : await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: topN, target_ward: null }));
+            if (data === null) {
+                panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
+                return;
+            }
+            if (data.length === 0) {
                 panel.innerHTML = '<p style="text-align:center;color:#999;">比較できるデータがありません</p>';
                 return;
             }
