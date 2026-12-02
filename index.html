@@ -2266,10 +2266,11 @@
                 // 周年日は毎年同じ月日なので「11/30」をそのまま複数回並べると、
                 // どれが今年でどれが2〜3年前かが分からず意味を持たない。年差表記にする。
                 const dateLabel = isAnniversary ? yearsAgoLabel(r.dateObj) : `${r.dateObj.getMonth() + 1}/${r.dateObj.getDate()}`;
-                // ぼかしの色も符号に合わせる。avg_diffが非公開(null)の日はマイナス確定なので赤、
-                // 公開されている日はプラスなので緑。
-                const lockedColor = r.rec && r.rec.avg_diff == null ? '#c62828' : '#1b5e20';
-                const lockedText = r.rec && r.rec.avg_diff == null ? '-███枚' : '+██枚';
+                // ぼかしの色も符号に合わせる。非公開(avg_diffがnull)の日と、公開されていてもマイナスの日は赤、
+                // プラスの日は緑。
+                const isNegative = r.rec && (r.rec.avg_diff == null || r.rec.avg_diff < 0);
+                const lockedColor = isNegative ? '#c62828' : '#1b5e20';
+                const lockedText = isNegative ? '-███枚' : '+██枚';
                 const valueHtml = (currentSession || i < freeCount)
                     ? diffDisplayText(r.rec)
                     : `<span class="locked-value" style="color:${lockedColor};">${lockedText}</span>`;
