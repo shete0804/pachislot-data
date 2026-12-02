@@ -79,6 +79,11 @@
         .ps-name { font-weight: bold; font-size: 0.85rem; }
         .ps-val { font-weight: bold; font-size: 1rem; text-align: center; }
         .ps-none { color: #bbb; }
+        .anniv-stats { margin-top: 0.5rem; font-size: 0.9rem; }
+        .anniv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0; border-bottom: 1px dashed #eee; }
+        .anniv-label { color: #888; font-size: 0.8rem; white-space: nowrap; }
+        .anniv-value { font-weight: bold; white-space: nowrap; }
+        .anniv-group { font-size: 0.78rem; color: #8a6d00; font-weight: bold; margin: 0.6rem 0 0.2rem; border-left: 3px solid #f0c040; padding-left: 0.4rem; }
         .best-pattern-summary-row { display: flex; flex-direction: column; }
         .best-pattern-summary-label { font-size: 0.7rem; color: #917a1f; }
         .best-pattern-summary-value { font-size: 1.3rem; font-weight: bold; color: #333; }
@@ -1145,12 +1150,13 @@
                         <a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>
                         <span class="rank-area">${store.pref || ''}</span>
                     </div>
-                    <div class="rank-stats">
-                        <div class="stat-row"><span class="stat-label">前回</span><span class="stat-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
-                        <div class="stat-row"><span class="stat-label">差枚</span><span class="stat-value">${diffDisplayText(record)}</span></div>
-                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 プラス日の平均</span><span class="stat-value">${plusAvgText(history)}</span></div>
-                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 平均差枚（有料）</span><span class="stat-value">${allAvgText(history)}</span></div>
-                        <div class="stat-row"><span class="stat-label">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年 勝率（有料）</span><span class="stat-value">${winRateText(history, true)}</span></div>
+                    <div class="anniv-stats">
+                        <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">差枚</span><span class="anniv-value">${diffDisplayText(record)}</span></div>
+                        <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
+                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${plusAvgText(history)}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, true)}</span></div>
                     </div>
                 </div>
             `;
