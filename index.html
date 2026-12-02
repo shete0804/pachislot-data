@@ -227,8 +227,8 @@
             <!-- 日付で探す -->
             <div id="byDate" class="subtab-content active">
                 <div class="search-box">
-                    <h2>差枚が強い日カレンダー</h2>
-                    <p style="color:#666; font-size:0.9rem; margin-bottom:1rem;">背景の色は全店舗横断の平均差枚の目安です。日付をクリックすると、その日に強い具体的な店舗のランキングが見られます。</p>
+                    <h2>特定日カレンダー</h2>
+                    <p style="color:#666; font-size:0.9rem; margin-bottom:1rem;">背景の色・数字は「1のつく日」などの特定日パターンに該当する店舗数です。日付をクリックすると、パターンの内訳と具体的な店舗のランキングが見られます。</p>
                     <div class="form-group">
                         <label>月を選択</label>
                         <select id="monthSelect" onchange="showCalendar()">
@@ -477,27 +477,35 @@
         }
 
         function matchesEventDay(eventDaysText, dateObj) {
-            if (!eventDaysText) return false;
+            return matchingPatternsForDate(eventDaysText, dateObj).length > 0;
+        }
+
+        // matchesEventDayと同じ判定ロジックだが、「該当したか/しないか」だけでなく
+        // 実際にどのパターン文字列が該当したか(複数ありうる)を全部返す。
+        // カレンダーの「この日は何のパターンが何件あるか」表示(B案)で使う。
+        function matchingPatternsForDate(eventDaysText, dateObj) {
+            if (!eventDaysText) return [];
             const day = dateObj.getDate();
             const month = dateObj.getMonth() + 1;
             const dow = dateObj.getDay();
 
             const patterns = eventDaysText.split(/[、,]/).map(s => s.trim()).filter(Boolean);
+            const matched = [];
             for (const p of patterns) {
                 let m;
                 if ((m = p.match(/^(\d)のつく日$/))) {
-                    if (day % 10 === parseInt(m[1], 10)) return true;
+                    if (day % 10 === parseInt(m[1], 10)) matched.push(p);
                 } else if ((m = p.match(/^(\d{1,2})日$/))) {
-                    if (day === parseInt(m[1], 10)) return true;
+                    if (day === parseInt(m[1], 10)) matched.push(p);
                 } else if ((m = p.match(/^(第(\d))?(日|月|火|水|木|金|土)曜日$/))) {
                     if (dow !== DOW_NAMES.indexOf(m[3])) continue;
-                    if (!m[2] || Math.ceil(day / 7) === parseInt(m[2], 10)) return true;
+                    if (!m[2] || Math.ceil(day / 7) === parseInt(m[2], 10)) matched.push(p);
                 } else if (p === '月と日がゾロ目の日') {
-                    if (month === day) return true;
+                    if (month === day) matched.push(p);
                 }
                 // 「情報募集中」や未知の表記は無視（＝マッチしない）
             }
-            return false;
+            return matched;
         }
 
         // 区・市ごとのおおよその中心座標（ジオコーディングはせず、固定値で近似）
@@ -1158,6 +1166,27 @@
             }
         }
 
+        // 指定月の各日について、「何かの特定日パターンに該当する店が何件あるか」
+        // 「どのパターンが何件か」を集計する。市場全体の平均差枚(get_month_strength)は
+        // 店選びに直結しない情報だったため、B案として「件数」ベースの表示に切り替える。
+        function computeMonthPatternCounts(monthNum, year) {
+            const daysInMonth = new Date(year, monthNum, 0).getDate();
+            const byDay = {};
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(year, monthNum - 1, day);
+                const storeSet = new Set();
+                const patternCounts = {};
+                stores.forEach(s => {
+                    const matched = matchingPatternsForDate(s.event_days, dateObj);
+                    if (matched.length === 0) return;
+                    storeSet.add(s.slug);
+                    matched.forEach(p => { patternCounts[p] = (patternCounts[p] || 0) + 1; });
+                });
+                byDay[day] = { storeCount: storeSet.size, patternCounts };
+            }
+            return byDay;
+        }
+
         async function showCalendar() {
             const month = document.getElementById('monthSelect').value;
             const monthNum = parseInt(month, 10);
@@ -1165,22 +1194,15 @@
             document.getElementById('calendarView').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
             document.getElementById('calendarDayDetail').innerHTML = '';
 
-            // 背景の薄い色は「全店平均の目安」程度の軽い参考情報。
-            // 本題は日付をクリックした時に出る「その日に強い店舗」のランキング。
-            const { data, error } = await sb.rpc('get_month_strength', { target_month: monthNum });
-            if (error) {
-                console.error('月別の差枚集計の取得に失敗しました', error);
-            }
-            const byDay = Object.fromEntries(((data) || []).map(d => [d.day_of_month, d]));
-            const positiveValues = ((data) || []).map(d => d.avg_diff).filter(v => v > 0);
-            const maxDiff = positiveValues.length ? Math.max(...positiveValues) : 0;
+            const today = new Date();
+            const yearForPatterns = today.getFullYear();
+            const byDay = computeMonthPatternCounts(monthNum, yearForPatterns);
+            const maxCount = Math.max(0, ...Object.values(byDay).map(d => d.storeCount));
 
-            // マイナス(負け)=赤、プラス(勝ち)=緑の配色。民レポはマイナス日の実数を記録しない
-            // (「+NNN」か空欄「-」のみ)ため、マイナス側は段階をつけても実データが無く意味を
-            // 持たない。よってマイナス/未公開は薄い赤1色に固定し、プラス側だけ4段階で緑が濃くなる。
-            function cellColor(avgDiff) {
-                if (avgDiff == null || avgDiff <= 0) return { bg: '#ffcdd2', fg: '#b71c1c' };
-                const ratio = maxDiff > 0 ? Math.min(1, avgDiff / maxDiff) : 0;
+            // 該当店舗数が多い日ほど緑を濃くする。0件は灰色。
+            function cellColor(count) {
+                if (!count) return { bg: '#f1f1f1', fg: '#999' };
+                const ratio = maxCount > 0 ? Math.min(1, count / maxCount) : 0;
                 if (ratio < 0.25) return { bg: '#c8e6c9', fg: '#1b5e20' };
                 if (ratio < 0.5) return { bg: '#81c784', fg: '#1b5e20' };
                 if (ratio < 0.75) return { bg: '#43a047', fg: '#fff' };
@@ -1190,8 +1212,6 @@
             let html = '<table style="width:100%; table-layout:fixed; border-collapse: collapse;">';
             html += '<tr>' + ['日', '月', '火', '水', '木', '金', '土'].map(d => `<th style="padding:0.3rem 0.1rem; border:1px solid #ddd; font-size:0.8rem;">${d}</th>`).join('') + '</tr>';
 
-            const today = new Date();
-            const yearForPatterns = today.getFullYear();
             const firstDay = new Date(yearForPatterns, monthNum - 1, 1).getDay();
             const daysInMonth = new Date(yearForPatterns, monthNum, 0).getDate();
 
@@ -1203,17 +1223,17 @@
                         html += '<td style="padding:0.3rem 0.1rem; border:1px solid #ddd; background:#f9f9f9;"></td>';
                     } else {
                         const info = byDay[day];
-                        const c = cellColor(info ? info.avg_diff : null);
+                        const c = cellColor(info.storeCount);
                         html += `<td style="padding:0.3rem 0.1rem; border:1px solid #ddd; background:${c.bg}; color:${c.fg}; vertical-align:top; text-align:center; cursor:pointer; overflow:hidden;" onclick="showCalendarDayRanking(${monthNum}, ${day})">
                             <div style="font-weight:bold; font-size:0.85rem;">${day}</div>
-                            ${info ? `<div style="font-size:0.65rem; white-space:nowrap;">${info.avg_diff >= 0 ? '+' : ''}${info.avg_diff}</div>` : ''}
+                            ${info.storeCount ? `<div style="font-size:0.65rem; white-space:nowrap;">${info.storeCount}店</div>` : ''}
                         </td>`;
                         day++;
                     }
                 }
                 html += '</tr>';
             }
-            html += '</table><p style="color:#999; font-size:0.85rem; margin-top:0.5rem;">日付をクリックすると、その日に強い店舗のランキングが見られます<br>赤=マイナス扱い、緑が濃いほど平均差枚が大きい日です</p>';
+            html += '</table><p style="color:#999; font-size:0.85rem; margin-top:0.5rem;">数字は「1のつく日」など何らかの特定日パターンに該当する店舗数です。日付をクリックするとパターンの内訳と店舗ランキングが見られます<br>緑が濃いほど該当店舗数が多い日、灰色は該当なしです</p>';
 
             document.getElementById('calendarView').innerHTML = html;
         }
@@ -1262,6 +1282,19 @@
                 return;
             }
 
+            // 「どのパターンが何件か」の内訳(B案)。同じ店が複数パターンに該当する日もあるため、
+            // 件数はパターンごと・店舗の重複ありでカウントする。
+            const patternCounts = {};
+            matchingStores.forEach(s => {
+                matchingPatternsForDate(s.event_days, dateObj).forEach(p => {
+                    patternCounts[p] = (patternCounts[p] || 0) + 1;
+                });
+            });
+            const patternBreakdownHtml = Object.entries(patternCounts)
+                .sort((a, b) => b[1] - a[1])
+                .map(([p, n]) => `<span class="best-pattern-chip">${p} ${n}件</span>`)
+                .join(' ');
+
             const matched = await fetchLatestMatchForStores(
                 matchingStores.map(s => s.slug),
                 (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)
@@ -1287,6 +1320,10 @@
             ).join('');
 
             detailEl.innerHTML = `
+                <div class="search-box" style="margin-top:1rem;">
+                    <h4 style="margin-bottom:0.5rem;">${monthNum}月${day}日に該当するパターンの内訳</h4>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${patternBreakdownHtml}</div>
+                </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
                         <h4>${monthNum}月${day}日 直近1回の平均差枚（${latestRanking.length}店・無料）</h4>
