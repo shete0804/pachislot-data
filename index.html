@@ -2251,15 +2251,17 @@
                 rowsHtml += `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
             });
 
-            const known = matching.filter(r => effectiveDiff(r.rec) != null);
+            // 件数プルダウンで選んだ件数(count/shown)の集計にする。matchingをそのまま使うと
+            // プルダウンが12回でも全履歴件数(例:99回)の集計になってしまい選択と矛盾する。
+            const known = shown.filter(r => effectiveDiff(r.rec) != null);
             const win = known.filter(r => effectiveDiff(r.rec) > 0).length;
             const rate = known.length ? Math.round(100 * win / known.length) : null;
             const winRateHtml = currentSession
-                ? (rate != null ? `${rate}%（${matching.length}日）` : '-')
-                : `<span class="locked-value" style="color:#1b5e20;">██%</span>（${matching.length}日）`;
+                ? (rate != null ? `${rate}%（${shown.length}日）` : '-')
+                : `<span class="locked-value" style="color:#1b5e20;">██%</span>（${shown.length}日）`;
 
             // 勝率と同様、直近N回分の平均差枚も複数回分を踏まえた集計値なので有料要素として出す。
-            const avgDiffN = effectiveDiffAvg(matching);
+            const avgDiffN = effectiveDiffAvg(shown);
             const avgDiffNHtml = currentSession
                 ? (avgDiffN != null ? `${avgDiffN >= 0 ? '+' : ''}${Math.round(avgDiffN * 10) / 10}枚` : '-')
                 : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
@@ -2287,7 +2289,7 @@
                     </div>
                     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.4rem; margin-top:0.5rem;">${rowsHtml}</div>
                     <div class="rank-stats" style="text-align:left; margin-top:0.5rem;">
-                        <div class="stat-row"><span class="stat-label">平均差枚（${matching.length}回）</span><span class="stat-value">${avgDiffNHtml}</span></div>
+                        <div class="stat-row"><span class="stat-label">平均差枚（${shown.length}回）</span><span class="stat-value">${avgDiffNHtml}</span></div>
                         <div class="stat-row"><span class="stat-label">勝率</span><span class="stat-value">${winRateHtml}</span></div>
                     </div>
                     ${compareHtml}
