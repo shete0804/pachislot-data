@@ -65,7 +65,6 @@
 
         .best-pattern-chip { display: inline-block; background: #f5f5f5; border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem; white-space: nowrap; }
         .best-pattern-divider { width: 100%; border-top: 1px dashed #f0c040; margin: 0.3rem 0; padding-top: 0.3rem; font-size: 0.75rem; font-weight: bold; color: #b8860b; }
-        .best-pattern-free-badge { display: inline-block; background: #e8f5e9; color: #2e7d32; font-size: 0.7rem; font-weight: bold; padding: 0.15rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; }
 
         .result-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
         .result-table th, .result-table td { padding: 0.4rem 0.6rem; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
@@ -2265,11 +2264,13 @@
                 ? (avgDiffN != null ? `${avgDiffN >= 0 ? '+' : ''}${Math.round(avgDiffN * 10) / 10}枚` : '-')
                 : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
 
+            // 「直近12回分」(件数プルダウン)と「無料:1回分」バッジを並べると、
+            // あたかも「12回分見る権利を1回分だけ使える」ように読めてしまうとの指摘のため、
+            // バッジは廃止。無料/有料の境目は下の仕切り線(🔒ここから先は...)だけで示す。
             const countControlHtml = `
                 <select onchange="changeBestPatternCount('${pattern.replace(/'/g, "\\'")}', this.value)" style="font-size:0.75rem; padding:0.2rem 0.4rem; margin-left:0.5rem;">
                     ${BEST_PATTERN_COUNT_OPTIONS.map(n => `<option value="${n}" ${n === count ? 'selected' : ''}>直近${n}回分</option>`).join('')}
                 </select>
-                ${!currentSession ? `<span class="best-pattern-free-badge">無料: ${freeCount}回分</span>` : ''}
             `;
 
             const compareHtml = isAnniversary ? '' : `
