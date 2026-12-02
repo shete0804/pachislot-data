@@ -1426,12 +1426,13 @@
         // 直近n回の平均差枚の表示。数字が返らない(未ログイン・非会員)ときはぼかす。
         function recentWinText(rec) {
             if (rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">██</span>%';
-            if (rec.win_rate == null) return '??%';
-            return `${rec.win_rate}%`;
+            const note = `<small style="display:block; font-weight:normal; font-size:0.7rem; color:#888; white-space:nowrap;">（${rec.times}回）</small>`;
+            if (rec.win_rate == null) return '??%' + note;
+            return `${rec.win_rate}%` + note;
         }
 
         function recentAvgText(rec) {
-            if (rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            if (!currentSession || rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             if (rec.avg_diff == null) return '??枚';
             const v = rec.avg_diff;
             return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
@@ -1479,22 +1480,8 @@
                 return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
-            const RECENT_N = 6;
-            const SAMPLE_LOCKED_ROWS = 5;
-
-            const recentMap = await loadRecentPatternAvg(dateStr, 12);
-            const freeRows = latestRanking.map(r =>
-                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`, [
-                    { label: '直近1回', value: diffDisplayText(r.latest) },
-                    { label: '直近12回', value: recentAvgText(recentMap[r.slug]) },
-                    { label: '直近12回 勝率', value: recentWinText(recentMap[r.slug]) },
-                ])
-            ).join('');
-
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
-            ).join('');
-
+            const recentMap = await loadRecentPatternAvg(dateStr, 6);
+            calDayContext = { dateStr, latestRanking };
             detailEl.innerHTML = `
                 <div class="search-box" style="margin-top:1rem;">
                     <h4 style="margin-bottom:0.5rem;">${monthNum}月${day}日に該当するパターンの内訳</h4>
@@ -1503,20 +1490,71 @@
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
                         <h4><span class="cmp-chip free">直近1回</span>狙い日 ${monthNum}/${day} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
-                        <div class="rank-list">${freeRows}</div>
+                        <div class="rank-list" id="calLeftRows"></div>
                     </div>
                     <div class="premium-card" id="calPremiumCard">
                         <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid">直近6回</span>
-                        <h4>勝率ランキング</h4>
-                        <div class="premium-cta" id="calPremiumCta">
-                            <p>過去${RECENT_N}回分を比較</p>
-                            <select id="calSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('calPremiumCta', 'calPremiumRows', 'calSel', 'get_paid_ranking_by_day', { p_date: '${dateStr}' }, '回')">全データを見る</span>
+                        <span class="cmp-chip paid" id="calPaidChip">直近6回</span>
+                        <h4>平均差枚・勝率</h4>
+                        <div style="margin-bottom:0.5rem;">
+                            <select id="calSel" onchange="changeCalCount(this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
+                                <option value="3">直近3回</option>
+                                <option value="6" selected>直近6回</option>
+                                <option value="12">直近12回</option>
+                                <option value="24">直近24回</option>
+                            </select>
                         </div>
-                        <div class="rank-list" id="calPremiumRows">${lockedRows}</div>
+                        <div class="rank-list" id="calPremiumRows"></div>
+                        ${currentSession ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
+            renderCalRows(latestRanking, recentMap, 6);
+        }
+
+        let calDayContext = null;
+
+        function renderPairRows(ids, latestRanking, recentMap, n) {
+            const link = r => `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`;
+            document.getElementById(ids.left).innerHTML = latestRanking.map(r =>
+                nameValueCardHtml(link(r), [{ label: '直近1回', value: diffDisplayText(r.latest) }])
+            ).join('');
+            document.getElementById(ids.right).innerHTML = latestRanking.map(r =>
+                nameValueCardHtml(link(r), [
+                    { label: `直近${n}回 平均差枚`, value: recentAvgText(recentMap[r.slug]) },
+                    { label: `直近${n}回 勝率`, value: recentWinText(recentMap[r.slug]) },
+                ])
+            ).join('');
+            document.getElementById(ids.chip).textContent = `直近${n}回`;
+        }
+
+        const CAL_IDS = { left: 'calLeftRows', right: 'calPremiumRows', chip: 'calPaidChip' };
+        const PAT_IDS = { left: 'patLeftRows', right: 'patPremiumRows', chip: 'patPaidChip' };
+        let patContext = null;
+
+        function renderCalRows(latestRanking, recentMap, n) {
+            renderPairRows(CAL_IDS, latestRanking, recentMap, n);
+        }
+
+        async function changeCalCount(value) {
+            if (!calDayContext) return;
+            const n = parseInt(value, 10);
+            const recentMap = await loadRecentPatternAvg(calDayContext.dateStr, n);
+            renderCalRows(calDayContext.latestRanking, recentMap, n);
+        }
+
+        async function loadPatternRecentAvg(pattern, n) {
+            const map = {};
+            const data = await rpcWithRetry(() => sb.rpc('get_pattern_recent', { p_pattern: pattern, p_n: n }));
+            (data || []).forEach(r => { map[r.slug] = r; });
+            return map;
+        }
+
+        async function changePatCount(value) {
+            if (!patContext) return;
+            const n = parseInt(value, 10);
+            const recentMap = await loadPatternRecentAvg(patContext.pattern, n);
+            renderPairRows(PAT_IDS, patContext.latestRanking, recentMap, n);
         }
 
         async function reverseSearch() {
@@ -1615,35 +1653,32 @@
                 return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
-            const RECENT_N = 6;
-            const SAMPLE_LOCKED_ROWS = 5;
-
-            const freeRows = latestRanking.map(r =>
-                nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`, [{ label: '平均差枚', value: diffDisplayText(r.latest) }])
-            ).join('');
-
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
-            ).join('');
-
+            const patRecentMap = await loadPatternRecentAvg(pattern, 6);
+            patContext = { pattern, latestRanking };
             document.getElementById('patternResults').innerHTML = `
                 <div class="two-col">
                     <div>
                         <h4><span class="cmp-chip free">直近1回</span>${pattern} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
-                        <div class="rank-list">${freeRows}</div>
+                        <div class="rank-list" id="patLeftRows"></div>
                     </div>
                     <div class="premium-card" id="patternPremiumCard">
                         <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid">直近6回</span>
-                        <h4>勝率ランキング</h4>
-                        <div class="premium-cta" id="patternPremiumCta">
-                            <p>過去${RECENT_N}回分を比較</p>
-                            <select id="patternSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('patternPremiumCta', 'patternPremiumRows', 'patternSel', 'get_paid_ranking_by_pattern', { p_pattern: '${pattern.replace(/'/g, "\'")}' }, '回')">全データを見る</span>
+                        <span class="cmp-chip paid" id="patPaidChip">直近6回</span>
+                        <h4>平均差枚・勝率</h4>
+                        <div style="margin-bottom:0.5rem;">
+                            <select id="patSel" onchange="changePatCount(this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
+                                <option value="3">直近3回</option>
+                                <option value="6" selected>直近6回</option>
+                                <option value="12">直近12回</option>
+                                <option value="24">直近24回</option>
+                            </select>
                         </div>
-                        <div class="rank-list" id="patternPremiumRows">${lockedRows}</div>
+                        <div class="rank-list" id="patPremiumRows"></div>
+                        ${currentSession ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
+            renderPairRows(PAT_IDS, latestRanking, patRecentMap, 6);
         }
 
         function storeCardHtml(store, distanceKm) {
