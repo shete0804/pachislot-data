@@ -2419,14 +2419,14 @@
                         <div class="ps-row ps-free">
                             <span class="ps-name">直近${free3Recs.length}回</span>
                             <span class="ps-val">${freePlusAvgHtml}</span>
-                            <span class="ps-val ps-none">-</span>
-                            <span class="ps-val">${freeWinHtml}</span>
+                            <span class="ps-val">${allAvgText(free3Recs)}</span>
+                            <span class="ps-val">${winRateText(free3Recs, false)}</span>
                         </div>
                         <div class="ps-row ps-paid">
                             <span class="ps-name">直近${shown.length}回</span>
-                            <span class="ps-val">${plusAvgNHtml}</span>
+                            <span class="ps-val">${currentSession ? plusAvgNHtml : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span>
                             <span class="ps-val">${avgDiffNHtml}</span>
-                            <span class="ps-val">${winRateHtml}</span>
+                            <span class="ps-val">${winRateText(shownRecs, false)}</span>
                         </div>
                     </div>`;
 
