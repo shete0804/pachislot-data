@@ -412,7 +412,6 @@
         const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
         // TODO: Vercelへのデプロイ完了後、実際のデプロイ先URLに書き換える
-        const API_BASE = 'https://pachislot-data.vercel.app';
 
         const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
         let currentSession = null;
@@ -2546,7 +2545,7 @@
                         ]
                     )
                     : nameValueCardHtml(
-                        `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
+                        '<span class="locked-value">●●●●店</span>',
                         [
                             { label: '平均差枚', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
                             { label: '勝率', value: '<span class="locked-value" style="color:#1b5e20;">██</span>%' },
