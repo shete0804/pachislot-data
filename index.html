@@ -1931,7 +1931,7 @@
             const knownShort = data.filter(r => r.date >= sevenStr).map(r => effectiveDiff(r)).filter(v => v != null);
             const avgShort = knownShort.length ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
             const trendHtml = (avgShort != null && avgAll != null)
-                ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 <strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>（${knownShort.length}日分） ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}</strong></p>`
+                ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 <strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>（${knownShort.length}日分） ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong></p>`
                 : '';
 
             el.innerHTML = `
@@ -1946,7 +1946,6 @@
                     </tbody>
                 </table></div>
                 ${trendHtml}
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日。勝率は非公開日もマイナス扱いで計算しますが、平均差枚・直近7日平均は実際の数字が分かっている日だけで計算しています（マイナスの実数が未取得の日は「n日分」の件数から除いています）</p>
             `;
 
             renderStoreStatusBadges(winRate, total);
