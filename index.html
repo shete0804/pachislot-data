@@ -2307,12 +2307,12 @@
                         <div id="bestPatternCompare-${idx}-nearby" style="margin-top:0.5rem;"></div>
                     </div>` : '';
 
-            const compareHtml = `
+            const sameCompareHtml = isAnniversary ? '' : `
                     <div style="margin-top:0.6rem;">
                         <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleBestPatternCompare('${pattern.replace(/'/g, "\\'")}', ${idx})">他の同じ${pattern}の店と比較する</button>
                         <div id="bestPatternCompare-${idx}" style="margin-top:0.5rem;"></div>
-                    </div>
-                    ${nearbyCompareHtml}`;
+                    </div>`;
+            const compareHtml = `${sameCompareHtml}${nearbyCompareHtml}`;
 
             // サンプル数は周年日なら「年」、それ以外のパターンは「回」で表記する
             // (周年日の1件=1年分なので「回」より直感的)
