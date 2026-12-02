@@ -1038,11 +1038,12 @@
             // この日付が過去にどれくらいの差枚だったかは、各店の前回周年実績(fetchAnniversaryRecord)
             // から取得し、同じ日に複数店ある場合はその平均を使う。
             const uniqueStores = [...new Map(upcoming.map(u => [u.store.slug, u.store])).values()];
-            const records = await Promise.all(uniqueStores.map(async s => {
-                const record = await fetchAnniversaryRecord(s.slug, s.anniversary_date);
-                return [s.slug, record];
+            const histories = await Promise.all(uniqueStores.map(async s => {
+                const history = await fetchAnniversaryHistory(s.slug, s.anniversary_date, BEST_ANNIVERSARY_DEFAULT_COUNT);
+                return [s.slug, history];
             }));
-            const recordBySlug = Object.fromEntries(records);
+            const historyBySlug = Object.fromEntries(histories);
+            const recordBySlug = Object.fromEntries(histories.map(([slug, h]) => [slug, h[0] || null]));
 
             // 複数店ある日は平均ではなく「その日の中で一番良かった店の数字」を代表値にする
             // (カレンダー上にそのまま載せる数字なので、平均より最大店の実績の方が分かりやすい)
@@ -1096,6 +1097,7 @@
             // 見にくかったため、ランキングタブと同じカード形式(rank-card)に統一する ---
             const cardsHtml = upcoming.map(u => {
                 const record = recordBySlug[u.store.slug];
+                const history = historyBySlug[u.store.slug] || [];
                 const recordText = diffDisplayText(record);
                 return `
                     <div class="rank-card">
@@ -1103,9 +1105,13 @@
                             <a href="#" class="store-link rank-name" onclick="showStoreDetail('${u.store.slug.replace(/'/g, "\\'")}'); return false;">${u.store.name}</a>
                             <span class="rank-area">${u.store.pref || ''}</span>
                         </div>
-                        <div class="rank-stats">
-                            <div class="stat-row"><span class="stat-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="stat-value">${(() => { const n = Math.round((u.date - today) / 86400000); return n === 0 ? '本日' : `あと${n}日`; })()}</span></div>
-                            <div class="stat-row"><span class="stat-label">前回</span><span class="stat-value">${recordText}</span></div>
+                        <div class="anniv-stats">
+                            <div class="anniv-row"><span class="anniv-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="anniv-value">${(() => { const n = Math.round((u.date - today) / 86400000); return n === 0 ? '本日' : `あと${n}日`; })()}</span></div>
+                            <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${recordText}</span></div>
+                            <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
+                            <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span></div>
+                            <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
+                            <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                         </div>
                     </div>
                 `;
