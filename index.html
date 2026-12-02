@@ -2401,33 +2401,24 @@
             const freeWinHtml = winRateText(free3Recs, false);
             // 無料枠(直近3回)と選んだ回数(有料)を、同じ表の2行で並べる。
             // 列は「プラス日」「平均差枚」「勝率」。無料枠の平均差枚は出さない(有料)。
-            const summaryHtml = isAnniversary ? `
-                    <div class="best-pattern-summary">
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">プラス日の平均（${sampleLabel}）</span>
-                            <span class="best-pattern-summary-value">${currentSession ? plusAvgNHtml : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span>
-                        </div>
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">平均差枚（${sampleLabel}）</span>
-                            <span class="best-pattern-summary-value">${avgDiffNHtml}</span>
-                        </div>
-                        <div class="best-pattern-summary-row">
-                            <span class="best-pattern-summary-label">勝率（${sampleLabel}）</span>
-                            <span class="best-pattern-summary-value">${winRateText(shownRecs, false)}</span>
-                        </div>
-                    </div>` : `
+            // 無料枠(直近1回/1年)と選んだ回数(有料)を、同じ表の2行で並べる。周年日も同じ形。
+            const freeRecs = isAnniversary ? matching.slice(0, 1).map(r => r.rec) : free3Recs;
+            const freeLabel = isAnniversary ? '直近1年' : `直近${free3Recs.length}回`;
+            const paidLabel = isAnniversary ? `直近${shown.length}年` : `直近${shown.length}回`;
+            const lockedPlus = '<span class="locked-value" style="color:#1b5e20;">+███枚</span>';
+            const summaryHtml = `
                     <div class="pattern-summary">
                         <div class="ps-head"><span></span><span>プラス日の平均</span><span>平均差枚</span><span>勝率</span></div>
                         <div class="ps-row ps-free">
-                            <span class="ps-name">直近${free3Recs.length}回</span>
-                            <span class="ps-val">${freePlusAvgHtml}</span>
-                            <span class="ps-val">${allAvgText(free3Recs)}</span>
-                            <span class="ps-val">${winRateText(free3Recs, false)}</span>
+                            <span class="ps-name">${freeLabel}</span>
+                            <span class="ps-val">${plusAvgText(freeRecs)}</span>
+                            <span class="ps-val">${allAvgText(freeRecs)}</span>
+                            <span class="ps-val">${winRateText(freeRecs, false)}</span>
                         </div>
                         <div class="ps-row ps-paid">
-                            <span class="ps-name">直近${shown.length}回</span>
-                            <span class="ps-val">${currentSession ? plusAvgNHtml : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span>
-                            <span class="ps-val">${avgDiffNHtml}</span>
+                            <span class="ps-name">${paidLabel}</span>
+                            <span class="ps-val">${currentSession ? plusAvgText(shownRecs) : lockedPlus}</span>
+                            <span class="ps-val">${allAvgText(shownRecs)}</span>
                             <span class="ps-val">${winRateText(shownRecs, false)}</span>
                         </div>
                     </div>`;
