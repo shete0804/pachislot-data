@@ -869,7 +869,7 @@
                     : '<span style="color:#999;">該当なし</span>';
                 return `<div style="margin-bottom:0.75rem;"><div style="font-weight:bold; margin-bottom:0.3rem;">${label}（${d.getMonth() + 1}/${d.getDate()}）</div><div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${chips}</div></div>`;
             };
-            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日');
+            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日') + homePaidCta('各店の直近12回の実績は有料会員で見られます');
         }
 
         async function showHomeDigest() {
@@ -900,12 +900,18 @@
                         <div class="wide-card-date">
                             <div class="days-until">${u.date.getMonth() + 1}/${u.date.getDate()}（${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}）</div>
                             <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ` : '前回'}<span style="font-weight:bold; font-size:1rem;">${diffDisplayText(u.record)}</span></div>
+                            <div style="color:#666; font-size:0.85rem;">直近6年 勝率 <span class="locked-value" style="color:#1b5e20;">██</span>%</div>
                         </div>
                     </div>
-                `).join('');
+                `).join('') + homePaidCta('各店の直近6年の平均差枚・勝率は有料会員で見られます');
             }
 
             loadHomeRanking();
+        }
+
+        function homePaidCta(text) {
+            if (currentSession) return '';
+            return `<div class="premium-cta" style="margin-top:0.75rem;"><p>${text}</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>`;
         }
 
         let homeRankingData = [];
@@ -932,7 +938,7 @@
             ])).join('');
             document.getElementById('homeRanking').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・10日分以上データのある店舗のみ対象。公開されていない日はマイナス扱いで勝率計算</p>
+                ${homePaidCta('直近6回の勝率ランキングと、店舗ごとの比較は有料会員で見られます')}
             `;
         }
 
@@ -1412,6 +1418,12 @@
         }
 
         // 直近n回の平均差枚の表示。数字が返らない(未ログイン・非会員)ときはぼかす。
+        function recentWinText(rec) {
+            if (rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">██</span>%';
+            if (rec.win_rate == null) return '??%';
+            return `${rec.win_rate}%`;
+        }
+
         function recentAvgText(rec) {
             if (rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             if (rec.avg_diff == null) return '??枚';
@@ -1469,6 +1481,7 @@
                 nameValueCardHtml(`<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`, [
                     { label: '直近1回', value: diffDisplayText(r.latest) },
                     { label: '直近12回', value: recentAvgText(recentMap[r.slug]) },
+                    { label: '直近12回 勝率', value: recentWinText(recentMap[r.slug]) },
                 ])
             ).join('');
 
