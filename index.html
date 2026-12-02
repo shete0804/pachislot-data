@@ -2297,11 +2297,22 @@
                 </select>
             `;
 
+            // 周年日は「ちょうど同じ日」だと該当店が0〜数件しかないことが多いため、
+            // 「周年日が近い(前後7日以内)ホール」との比較という、より候補が広がる
+            // 有料CTAも別途用意する。
+            const ANNIVERSARY_NEARBY_RANGE_DAYS = 7;
+            const nearbyCompareHtml = isAnniversary ? `
+                    <div style="margin-top:0.4rem;">
+                        <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleBestPatternCompare('${pattern.replace(/'/g, "\\'")}', ${idx}, '${idx}-nearby', ${ANNIVERSARY_NEARBY_RANGE_DAYS})">周年日が近い(前後${ANNIVERSARY_NEARBY_RANGE_DAYS}日)ホールと比較する</button>
+                        <div id="bestPatternCompare-${idx}-nearby" style="margin-top:0.5rem;"></div>
+                    </div>` : '';
+
             const compareHtml = `
                     <div style="margin-top:0.6rem;">
                         <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleBestPatternCompare('${pattern.replace(/'/g, "\\'")}', ${idx})">他の同じ${pattern}の店と比較する</button>
                         <div id="bestPatternCompare-${idx}" style="margin-top:0.5rem;"></div>
-                    </div>`;
+                    </div>
+                    ${nearbyCompareHtml}`;
 
             // サンプル数は周年日なら「年」、それ以外のパターンは「回」で表記する
             // (周年日の1件=1年分なので「回」より直感的)
@@ -2336,19 +2347,23 @@
         // 周年日は店ごとに違う特定の1日(MM-DD)なので、event_daysパターン文字列を前提にした
         // get_pattern_top3では比較対象を探せない。storesの中から同じanniversary_dateの店を
         // 自前で探し、その店の過去の周年日実績(年またぎ)から集計する。
-        async function fetchAnniversaryCompareTop(mmdd, topN) {
+        // rangeDays=0なら従来通り「同じ日」限定。rangeDays>0なら「周年日がこの日の前後N日
+        // 以内」の店まで候補を広げる(各店はあくまで自分自身の周年日の実績で集計する)。
+        // 同じ日限定だと該当店が0〜数件しかなく比較が成立しないケースが多いための追加機能。
+        async function fetchAnniversaryCompareTop(mmdd, topN, rangeDays = 0) {
             const selfSlug = storeCalendarState.slug;
-            const candidates = stores.filter(s => s.anniversary_date === mmdd && s.slug !== selfSlug);
+            const [mm, dd] = mmdd.split('-').map(Number);
+            const mmddSet = rangeDays > 0 ? dateRangeMMDDSet(mm, dd, rangeDays) : new Set([mmdd]);
+            const candidates = stores.filter(s => s.anniversary_date && mmddSet.has(s.anniversary_date) && s.slug !== selfSlug);
             if (candidates.length === 0) return [];
             const slugs = candidates.map(s => s.slug);
             const { data, error } = await sb.from(daysViewName()).select(`slug,${daysSelectCols()}`).in('slug', slugs);
             if (error || !data) return [];
 
-            const [mm, dd] = mmdd.split('-').map(Number);
+            const annBySlug = Object.fromEntries(candidates.map(s => [s.slug, s.anniversary_date]));
             const bySlug = {};
             data.forEach(r => {
-                const [, m, d] = r.date.split('-').map(Number);
-                if (m === mm && d === dd) {
+                if (r.date.slice(5) === annBySlug[r.slug]) {
                     (bySlug[r.slug] = bySlug[r.slug] || []).push(r);
                 }
             });
@@ -2370,8 +2385,11 @@
             return results.slice(0, topN);
         }
 
-        async function toggleBestPatternCompare(pattern, idx) {
-            const panel = document.getElementById(`bestPatternCompare-${idx}`);
+        // panelKeyは通常idxそのもの(同じ日の比較パネル)。周年日の「周辺の周年日」比較は
+        // 別パネルとして共存させたいので`${idx}-nearby`のような専用キーを渡す。
+        async function toggleBestPatternCompare(pattern, idx, panelKey, rangeDays) {
+            panelKey = panelKey ?? idx;
+            const panel = document.getElementById(`bestPatternCompare-${panelKey}`);
             if (panel.dataset.open === '1') {
                 panel.innerHTML = '';
                 panel.dataset.open = '0';
@@ -2387,7 +2405,7 @@
             const topN = currentSession ? 10 : 3;
             const annMatch = pattern.match(/^周年日\((\d+)\/(\d+)\)$/);
             const data = annMatch
-                ? await fetchAnniversaryCompareTop(`${annMatch[1].padStart(2, '0')}-${annMatch[2].padStart(2, '0')}`, topN)
+                ? await fetchAnniversaryCompareTop(`${annMatch[1].padStart(2, '0')}-${annMatch[2].padStart(2, '0')}`, topN, rangeDays || 0)
                 : (await sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: topN, target_ward: null })).data;
             if (!data || data.length === 0) {
                 panel.innerHTML = '<p style="text-align:center;color:#999;">比較できるデータがありません</p>';
