@@ -173,8 +173,13 @@
 
         <!-- 周年日検索タブ -->
         <div id="search" class="tab-content">
-            <h2 style="margin-bottom:1rem;">今日から1ヶ月の周年日</h2>
-            <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色・数字はその日に周年日が当たる店のうち最も差枚が良かった店の実績です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。</p>
+            <h2 style="margin-bottom:0.5rem;">周年日カレンダー</h2>
+            <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色・数字はその日に周年日が当たる店のうち最も差枚が良かった店の実績です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。最大1年先の月まで移動できます。</p>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                <button id="upcomingPrevBtn" onclick="changeUpcomingCalendarMonth(-1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">← 前月</button>
+                <span id="upcomingCalendarLabel" style="font-weight:bold;"></span>
+                <button id="upcomingNextBtn" onclick="changeUpcomingCalendarMonth(1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">次月 →</button>
+            </div>
             <div id="upcomingCalendar" style="background:white; padding:1rem; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin-bottom:1rem;"></div>
             <div id="upcomingDayDetail"></div>
             <div id="upcomingCards" style="display:flex; flex-direction:column; gap:0.75rem; margin-bottom:2rem; margin-top:1.5rem;"></div>
@@ -784,7 +789,12 @@
 
         async function showHomeDigest() {
             renderHomeQuickSearch();
-            const top5Anniv = upcomingAnniversaries.filter(u => u.daysUntil <= 7).slice(0, 5);
+            const homeToday = new Date();
+            homeToday.setHours(0, 0, 0, 0);
+            const top5Anniv = upcomingAnniversaries
+                .map(u => ({ ...u, daysUntil: Math.round((u.date - homeToday) / 86400000) }))
+                .filter(u => u.daysUntil >= 0 && u.daysUntil <= 7)
+                .slice(0, 5);
             const anniEl = document.getElementById('homeAnniversary');
 
             if (top5Anniv.length === 0) {
@@ -884,21 +894,48 @@
             return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         }
 
-        // 今日から1ヶ月（31日間）の周年日を、カレンダー表示＋横長カードの一覧で見せる。
-        // 「日付を入力して検索ボタンを押す」のではなく、開いた瞬間に見える形にする。
+        // 周年日カレンダー。以前は「今日から31日間」固定だったが、来月以降・最大1年先まで
+        // 月単位で移動して見れるようにした(B案と同じ考え方で、固定ウィンドウではなく月送り)。
         let upcomingAnniversaries = [];
+        let upcomingCalendarState = { year: null, month: null };
+
+        // 表示中の年月が「今月から何ヶ月先か」(0=今月)。前は今月より前、先は11ヶ月先まで。
+        function upcomingMonthIndex(year, month) {
+            const today = new Date();
+            return (year - today.getFullYear()) * 12 + (month - (today.getMonth() + 1));
+        }
+
+        async function changeUpcomingCalendarMonth(delta) {
+            let { year, month } = upcomingCalendarState;
+            month += delta;
+            if (month < 1) { month = 12; year -= 1; }
+            if (month > 12) { month = 1; year += 1; }
+            const idx = upcomingMonthIndex(year, month);
+            if (idx < 0 || idx > 11) return;
+            upcomingCalendarState = { year, month };
+            await showUpcomingAnniversaries();
+        }
 
         async function showUpcomingAnniversaries() {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
-            const WINDOW_DAYS = 31;
+            if (!upcomingCalendarState.year) {
+                upcomingCalendarState = { year: today.getFullYear(), month: today.getMonth() + 1 };
+            }
+            const { year, month } = upcomingCalendarState;
+            document.getElementById('upcomingCalendarLabel').textContent = `${year}年${month}月`;
+            const idx = upcomingMonthIndex(year, month);
+            document.getElementById('upcomingPrevBtn').disabled = idx <= 0;
+            document.getElementById('upcomingNextBtn').disabled = idx >= 11;
 
+            const daysInMonth = new Date(year, month, 0).getDate();
             const upcoming = [];
-            for (let i = 0; i < WINDOW_DAYS; i++) {
-                const d = addDays(today, i);
-                const mmdd = toMMDD(d);
+            for (let day = 1; day <= daysInMonth; day++) {
+                const d = new Date(year, month - 1, day);
+                if (d < today) continue; // 表示中の月が今月の場合、もう過ぎた日は対象外
+                const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 stores.filter(s => s.anniversary_date === mmdd).forEach(s => {
-                    upcoming.push({ store: s, date: d, daysUntil: i });
+                    upcoming.push({ store: s, date: d, day });
                 });
             }
             upcomingAnniversaries = upcoming;
@@ -918,13 +955,13 @@
             // 複数店ある日は平均ではなく「その日の中で一番良かった店の数字」を代表値にする
             // (カレンダー上にそのまま載せる数字なので、平均より最大店の実績の方が分かりやすい)
             const dayAvgs = {};
-            for (let i = 0; i < WINDOW_DAYS; i++) {
-                const dayStores = upcoming.filter(u => u.daysUntil === i);
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayStores = upcoming.filter(u => u.day === day);
                 const values = dayStores
                     .map(u => recordBySlug[u.store.slug])
                     .filter(r => r && r.avg_diff != null && r.avg_diff > 0)
                     .map(r => r.avg_diff);
-                dayAvgs[i] = values.length ? Math.max(...values) : null;
+                dayAvgs[day] = values.length ? Math.max(...values) : null;
             }
             const maxDayAvg = Math.max(0, ...Object.values(dayAvgs).filter(v => v != null));
 
@@ -937,20 +974,21 @@
                 return { bg: '#1b5e20', fg: '#fff' };
             }
 
-            // --- カレンダー（当日から1ヶ月、週ごとの表）。店舗がある日はクリックすると下に詳細が出る ---
+            // --- カレンダー（表示中の月、週ごとの表）。店舗がある日はクリックすると下に詳細が出る ---
             let calHtml = '<table class="mini-calendar"><tr>' +
                 ['日', '月', '火', '水', '木', '金', '土'].map(d => `<th>${d}</th>`).join('') + '</tr><tr>';
-            const firstDow = today.getDay();
+            const firstDow = new Date(year, month - 1, 1).getDay();
             for (let i = 0; i < firstDow; i++) calHtml += '<td></td>';
             let col = firstDow;
-            for (let i = 0; i < WINDOW_DAYS; i++) {
-                const d = addDays(today, i);
-                const dayStores = upcoming.filter(u => u.daysUntil === i);
+            for (let day = 1; day <= daysInMonth; day++) {
+                const d = new Date(year, month - 1, day);
+                const isToday = d.getTime() === today.getTime();
+                const dayStores = upcoming.filter(u => u.day === day);
                 const clickable = dayStores.length > 0;
-                const c = clickable ? cellColor(dayAvgs[i]) : { bg: '', fg: '' };
-                const dayAvg = dayAvgs[i];
-                calHtml += `<td class="${i === 0 && !clickable ? 'today' : ''}" style="background:${c.bg}; color:${c.fg}; ${clickable ? 'cursor:pointer;' : ''}" ${clickable ? `onclick="showUpcomingDayDetail(${i})"` : ''}>
-                    <div class="day-num">${d.getDate()}</div>
+                const c = clickable ? cellColor(dayAvgs[day]) : { bg: '', fg: '' };
+                const dayAvg = dayAvgs[day];
+                calHtml += `<td class="${isToday && !clickable ? 'today' : ''}" style="background:${c.bg}; color:${c.fg}; ${clickable ? 'cursor:pointer;' : ''}" ${clickable ? `onclick="showUpcomingDayDetail(${day})"` : ''}>
+                    <div class="day-num">${day}</div>
                     ${clickable ? `<div class="day-count">${dayStores.length}店</div>` : ''}
                     ${clickable && dayAvg != null ? `<div class="day-avg">+${dayAvg}</div>` : ''}
                 </td>`;
@@ -974,7 +1012,7 @@
                             <span class="rank-area">${u.store.pref || ''}</span>
                         </div>
                         <div class="rank-stats">
-                            <div class="stat-row"><span class="stat-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="stat-value">${u.daysUntil === 0 ? '本日' : `あと${u.daysUntil}日`}</span></div>
+                            <div class="stat-row"><span class="stat-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="stat-value">${(() => { const n = Math.round((u.date - today) / 86400000); return n === 0 ? '本日' : `あと${n}日`; })()}</span></div>
                             <div class="stat-row"><span class="stat-label">前回</span><span class="stat-value">${recordText}</span></div>
                         </div>
                     </div>
@@ -989,7 +1027,7 @@
                         <span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span>
                     </div>
                 `
-                : '<p style="text-align:center;color:#999;">今後1ヶ月の周年日データはまだありません</p>';
+                : '<p style="text-align:center;color:#999;">この月の周年日データはありません</p>';
         }
 
         // 指定したMM-DDに一致する過去の記録を、年をまたいで探す（直近N件だけだと1年以上前の
@@ -1014,8 +1052,8 @@
             return (data && data[0]) || null;
         }
 
-        async function showUpcomingDayDetail(daysUntil) {
-            const dayStores = upcomingAnniversaries.filter(u => u.daysUntil === daysUntil);
+        async function showUpcomingDayDetail(day) {
+            const dayStores = upcomingAnniversaries.filter(u => u.day === day);
             const detailEl = document.getElementById('upcomingDayDetail');
             if (dayStores.length === 0) {
                 detailEl.innerHTML = '';
