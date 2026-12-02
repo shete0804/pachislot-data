@@ -2417,7 +2417,7 @@
                         </div>
                         <div class="ps-row ps-paid">
                             <span class="ps-name">${paidLabel}</span>
-                            <span class="ps-val">${currentSession ? plusAvgText(shownRecs) : lockedPlus}</span>
+                            <span class="ps-val">${isAnniversary ? (currentSession ? plusAvgText(shownRecs) : lockedPlus) : plusAvgText(shownRecs)}</span>
                             <span class="ps-val">${allAvgText(shownRecs)}</span>
                             <span class="ps-val">${winRateText(shownRecs, false)}</span>
                         </div>
