@@ -62,9 +62,27 @@
         .info-table td { padding: 0.6rem 0.7rem; vertical-align: top; }
         .info-table td .badge-soon { display: inline-block; background: #f0c040; color: #333; font-size: 0.7rem; font-weight: bold; padding: 1px 6px; border-radius: 8px; white-space: nowrap; float: right; }
         .info-table .muted { color: #999; }
+        .nb-row { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #eee; }
+        .nb-row:last-child { border-bottom: none; }
+        .nb-main { flex: 1 1 auto; min-width: 0; }
+        .nb-name { font-weight: bold; overflow-wrap: anywhere; }
+        .nb-station { display: block; font-size: 0.8rem; color: #666; }
+        .nb-dist { flex: 0 0 auto; font-weight: bold; white-space: nowrap; }
         .info-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
         .info-actions .btn { flex: 1 1 auto; min-width: 11rem; font-size: 0.82rem; padding: 0.5rem 0.8rem; background: #eee; color: #555; border: 1px solid #ddd; }
 
+        .store-summary .ss-period { color: #888; font-size: 0.75rem; margin-bottom: 0.6rem; }
+        .ss-big { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+        .ss-tile { background: #fafafa; border-radius: 8px; padding: 0.5rem 0.2rem; text-align: center; min-width: 0; }
+        .ss-tile .ss-label { color: #666; font-size: 0.72rem; }
+        .ss-tile .ss-num { font-size: 1.5rem; font-weight: bold; line-height: 1.3; white-space: nowrap; }
+        .ss-tile .ss-num small { font-size: 0.8rem; font-weight: normal; }
+        .ss-tile .ss-sub { color: #999; font-size: 0.7rem; }
+        .ss-aim { margin-top: 0.7rem; border-top: 1px solid #eee; padding-top: 0.5rem; }
+        .ss-aim-row { margin-top: 0.4rem; }
+        .ss-aim-title { color: #8a6d00; font-size: 0.75rem; font-weight: bold; }
+        .ss-aim-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.8rem; font-size: 0.85rem; padding: 0.2rem 0; }
+        .ss-aim-item .ss-aim-name { font-weight: bold; min-width: 4.5rem; }
         .best-pattern-chip { display: inline-block; background: #f5f5f5; border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem; white-space: nowrap; }
         .best-pattern-divider { width: 100%; border-top: 1px dashed #f0c040; margin: 0.3rem 0; padding-top: 0.3rem; font-size: 0.75rem; font-weight: bold; color: #b8860b; }
 
@@ -115,6 +133,15 @@
             .rank-card .rank-main { flex: 1 1 100%; }
             .rank-card .anniv-stats { flex: 1 1 100%; margin-top: 0.2rem; }
         }
+        /* 周年日カードの「昨年の周年日」欄：カード下に全幅で出す */
+        .rank-card:has(.ly-anniv), .wide-card:has(.ly-anniv) { flex-wrap: wrap; }
+        .ly-anniv { flex: 1 1 100%; min-width: 0; margin-top: 0.1rem; padding: 0.4rem 0.5rem; background: #fafafa; border-radius: 6px; font-size: 0.85rem; text-align: left; }
+        .ly-anniv .ly-title { font-size: 0.75rem; color: #8a6d00; font-weight: bold; margin-bottom: 0.2rem; }
+        .ly-anniv .ly-rows { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; }
+        .ly-anniv .ly-row { white-space: nowrap; }
+        .ly-anniv .ly-label { color: #999; font-size: 0.75rem; margin-right: 0.3rem; }
+        .ly-anniv .ly-value { font-weight: bold; }
+        .ly-anniv .ly-none { color: #999; }
         /* タップできる所は、見た目で分かるようにする（店名リンク・カレンダーの日・チップ） */
         a.store-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
         a.store-link::after { content: " ›"; font-weight: bold; text-decoration: none; display: inline-block; }
@@ -512,6 +539,7 @@
             }
             if (storeCalendarState.slug) {
                 renderStoreRecentSummary(storeCalendarState.slug);
+                renderStoreSummary(storeCalendarState.slug);
             }
         });
 
@@ -842,12 +870,13 @@
         // 店舗名(または伏字プレースホルダー)とラベル付きの値1〜数個だけを持つシンプルなカード。
         // 「日付逆引き」「パターン検索」「カレンダー」等、横スクロールする表になっていた
         // 一覧をrank-cardと同じ見た目に統一するための共通部品。
-        function nameValueCardHtml(nameHtml, pairs) {
+        function nameValueCardHtml(nameHtml, pairs, extraHtml = '') {
             const statsHtml = pairs.map(p => `<div class="stat-row"><span class="stat-label">${p.label}</span><span class="stat-value">${p.value}</span></div>`).join('');
             return `
                 <div class="rank-card">
                     <div class="rank-main">${nameHtml}</div>
                     <div class="rank-stats">${statsHtml}</div>
+                    ${extraHtml}
                 </div>
             `;
         }
@@ -1017,6 +1046,7 @@
             });
             document.getElementById('storeName').value = '';
             document.getElementById('annivNameInput').value = '';
+            annivNameSeq++;
             document.getElementById('annivNameResults').innerHTML = '';
             document.getElementById('locationStatus').textContent = '';
             // 別の県の店の詳細を開いたままにしない
@@ -1183,6 +1213,7 @@
                 anniEl.innerHTML = '<p style="text-align:center;color:#999;">今後1週間の周年日データはありません</p>';
             } else {
                 anniEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+                const lastYear = await fetchLastYearAnniv(top5Anniv.map(u => ({ slug: u.store.slug, mmdd: toMMDD(u.date) })));
                 const withRecords = await Promise.all(top5Anniv.map(async u => {
                     const record = await fetchAnniversaryRecord(u.store.slug, toMMDD(u.date));
                     return { ...u, record };
@@ -1198,6 +1229,7 @@
                             <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ` : '前回'}<span style="font-weight:bold; font-size:1rem;">${diffDisplayText(u.record)}</span></div>
                             <div style="color:#666; font-size:0.85rem;">直近6年 勝率 <span class="locked-value" style="color:#1b5e20;">██</span>%</div>
                         </div>
+                        ${lastYearAnnivHtml(lastYear[u.store.slug])}
                     </div>
                 `).join('') + homePaidCta('各店の直近6年の平均差枚・勝率は有料会員で見られます');
             }
@@ -1449,6 +1481,57 @@
             return (data && data[0]) || null;
         }
 
+        // 周年日カードの「昨年の周年日」。次に来る周年日の1年前の同じ月日（今日が12/4なら
+        // 12/23の店は2025/12/23、4/26の店は次が2027/4/26なので2026/4/26）を、店ごとに1日ずつ見る。
+        // 平均G・平均差枚はdays、勝率(勝台数/台数)は日別の台数集計(day_win_stats)から取る。
+        // day_win_statsはまだ無い・その日の分が無いときは勝率の行だけ出さない。
+        function lastYearAnnivDateStr(mmdd) {
+            const [mm, dd] = mmdd.split('-').map(Number);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            let y = today.getFullYear();
+            if (new Date(y, mm - 1, dd) < today) y += 1;
+            y -= 1;
+            const d = new Date(y, mm - 1, dd);
+            if (d.getMonth() !== mm - 1) return null; // 2/29の店で昨年が平年のとき
+            return `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+
+        // items: [{slug, mmdd}]。戻り値: slug -> {date, rec, win}（rec/winは無ければnull）
+        async function fetchLastYearAnniv(items) {
+            const out = {};
+            const want = {};
+            items.forEach(it => {
+                const date = it.mmdd ? lastYearAnnivDateStr(it.mmdd) : null;
+                out[it.slug] = { date, rec: null, win: null };
+                if (date) want[it.slug] = date;
+            });
+            const slugs = Object.keys(want);
+            if (slugs.length === 0) return out;
+            const dates = [...new Set(Object.values(want))];
+            const [daysRes, winRes] = await Promise.all([
+                sb.from(daysViewName()).select(`slug,${daysSelectCols()},avg_g`).in('slug', slugs).in('date', dates),
+                sb.from('day_win_stats').select('slug,date,unit_count,win_count').in('slug', slugs).in('date', dates),
+            ]);
+            (daysRes.data || []).forEach(r => { if (want[r.slug] === r.date) out[r.slug].rec = r; });
+            (winRes.data || []).forEach(r => { if (want[r.slug] === r.date && r.unit_count > 0) out[r.slug].win = r; });
+            return out;
+        }
+
+        function lastYearAnnivHtml(info) {
+            if (!info || !info.rec) return '<div class="ly-anniv"><div class="ly-none">昨年の周年日のデータなし</div></div>';
+            const rec = info.rec;
+            const row = (label, value) => `<span class="ly-row"><span class="ly-label">${label}</span><span class="ly-value">${value}</span></span>`;
+            const g = rec.avg_g != null ? `${Number(rec.avg_g).toLocaleString()}G` : '-';
+            const win = info.win
+                ? row('勝率', `${Math.round(100 * info.win.win_count / info.win.unit_count)}%<small style="font-weight:normal; font-size:0.7rem; color:#888;">（${info.win.win_count}/${info.win.unit_count}台）</small>`)
+                : '';
+            return `<div class="ly-anniv">
+                <div class="ly-title">昨年の周年日 ${info.date.replace(/-/g, '/')}</div>
+                <div class="ly-rows">${row('平均G', g)}${row('平均差枚', diffDisplayText(rec))}${win}</div>
+            </div>`;
+        }
+
         // fetchAnniversaryRecordの複数年版。直近N年分の周年日の実績を新しい順に返す。
         async function fetchAnniversaryHistory(slug, mmdd, n) {
             const [mm, dd] = mmdd.split('-').map(Number);
@@ -1480,6 +1563,7 @@
             detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
             detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+            const lastYear = await fetchLastYearAnniv(dayStores.map(u => ({ slug: u.store.slug, mmdd: toMMDD(u.date) })));
             const rows = await Promise.all(dayStores.map(async u => {
                 const mmdd = toMMDD(u.date);
                 const [record, history] = await Promise.all([
@@ -1508,6 +1592,7 @@
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
                         <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                     </div>
+                    ${lastYearAnnivHtml(lastYear[store.slug])}
                 </div>
             `;
             }).join('');
@@ -1538,7 +1623,9 @@
         function normalizeStoreNameKey(s) {
             return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s　]+/g, '');
         }
-        function searchAnniversaryByName() {
+        let annivNameSeq = 0;
+        async function searchAnniversaryByName() {
+            const seq = ++annivNameSeq;
             const out = document.getElementById('annivNameResults');
             const key = normalizeStoreNameKey(document.getElementById('annivNameInput').value);
             if (!key) { out.innerHTML = ''; return; }
@@ -1558,12 +1645,15 @@
                 out.innerHTML = '<p style="text-align:center;color:#999; margin-top:0.75rem;">該当なし</p>';
                 return;
             }
-            const cards = hits.slice(0, ANNIV_NAME_RESULT_MAX).map(({ store, n }) => {
+            const shown = hits.slice(0, ANNIV_NAME_RESULT_MAX);
+            const lastYear = await fetchLastYearAnniv(shown.map(h => ({ slug: h.store.slug, mmdd: h.store.anniversary_date })));
+            if (seq !== annivNameSeq) return; // 入力が進んだ後に古い結果で上書きしない
+            const cards = shown.map(({ store, n }) => {
                 const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
                 return nameValueCardHtml(nameHtml, [
                     { label: '周年日', value: store.anniversary_date.replace('-', '/') },
                     { label: '次の周年', value: n === 0 ? '本日' : `あと${n}日` },
-                ]);
+                ], lastYearAnnivHtml(lastYear[store.slug]));
             }).join('');
             const more = hits.length > ANNIV_NAME_RESULT_MAX ? `<p style="text-align:center;color:#999;">ほか${hits.length - ANNIV_NAME_RESULT_MAX}店。店名をもう少し入れて絞ってください</p>` : '';
             out.innerHTML = `<h4 style="margin:0.75rem 0 0.5rem;">${hits.length}店</h4><div class="rank-list">${cards}</div>${more}`;
@@ -1599,13 +1689,14 @@
                 return;
             }
 
+            const lastYear = await fetchLastYearAnniv(filtered.map(({ store }) => ({ slug: store.slug, mmdd: store.anniversary_date })));
             const freeCards = filtered.map(({ store, record }) => {
                 const pairs = [];
                 if (rangeDays > 0) pairs.push({ label: '周年日', value: store.anniversary_date.replace('-', '/') });
                 pairs.push({ label: '前回の日付', value: record ? record.date.replace(/-/g, '/') : '-' });
                 pairs.push({ label: '平均差枚', value: diffDisplayText(record) });
                 const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
-                return nameValueCardHtml(nameHtml, pairs);
+                return nameValueCardHtml(nameHtml, pairs, lastYearAnnivHtml(lastYear[store.slug]));
             }).join('');
 
             // 右側：同じ店の直近6年の周年実績（平均差枚は有料・勝率は無料）。左の並びと同じ店順。
@@ -2127,6 +2218,8 @@
                     <p><span class="label">特定日:</span> <span class="value">${store.event_days || 'なし'}</span></p>
                 </div>
 
+                <div id="storeSummary" data-slug="${slug.replace(/"/g, '&quot;')}"></div>
+
                 <div class="search-box" style="margin-top:0.75rem;">
                     <h4 style="margin-bottom:0.5rem;">ホール基本情報</h4>
                     <table class="info-table">
@@ -2141,6 +2234,8 @@
                         <button class="btn" onclick="alert('CSVダウンロードは有料会員向け機能として準備中です。')">データをCSVで出力（有料予定）</button>
                     </div>
                 </div>
+
+                <div id="storeNearby"></div>
 
                 <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin:1rem 0;">
                     <a href="#storeRecentSummarySection" class="btn" style="text-decoration:none; font-size:0.85rem; padding:0.4rem 0.8rem;">直近30日の実績</a>
@@ -2202,6 +2297,8 @@
 
             // 日付パターンで絞らず、単純に直近N件を都度Supabaseから取得する（全店分を埋め込まない）
             storeHistoryState = { slug, offset: 0, rows: [] };
+            renderStoreNearby(store);
+            await renderStoreSummary(slug);
             await loadMoreStoreHistory();
 
             const today = new Date();
@@ -2212,6 +2309,183 @@
             await renderStoreRecentSummary(slug);
             await renderStoreScatter(slug);
             await refreshFavoriteButton(slug);
+        }
+
+        // アクセス欄(自由記述)から最寄り駅名を取り出す。取れなければ null。
+        // 例: 「東急世田谷線 松陰神社駅から徒歩1分」→ 松陰神社駅 / 「JR京浜東北線東十条駅北口徒歩1分」→ 東十条駅
+        // 東武練馬・西武新宿のように会社名が駅名の一部になる駅があるため、東武・西武は外さない
+        const NEARBY_STATION_PREFIXES = /^(?:JR|東京メトロ|メトロ|地下鉄|都営|東急|京王|小田急|京浜急行|京急|京成|相鉄|つくばエクスプレス|ゆりかもめ)+/;
+        function extractStation(access) {
+            if (!access) return null;
+            const text = String(access).normalize('NFKC').replace(/[「」『』]/g, '');
+            if (/駅から\d+駅/.test(text)) return null; // 「川崎駅から2駅」のような言い回しは駅名を決められない
+            const re = /([^\s、,。・「」『』【】()（）\[\]<>＜＞→➡/／]{1,16}?)駅/g;
+            let m;
+            while ((m = re.exec(text)) !== null) {
+                let name = m[1];
+                const li = name.lastIndexOf('線');
+                if (li >= 0) name = name.slice(li + 1);
+                name = name.replace(NEARBY_STATION_PREFIXES, '');
+                name = name.replace(/^[^区]{1,4}区(?=.{2,})(?!役所)/, '');
+                name = name.replace(/^(?:の|は|を|から|より|で|に)+/, '');
+                if (name.length >= 1 && name.length <= 8) return name + '駅';
+            }
+            return null;
+        }
+
+        function distanceKm(lat1, lng1, lat2, lng2) {
+            const R = 6371, rad = Math.PI / 180;
+            const dLat = (lat2 - lat1) * rad, dLng = (lng2 - lng1) * rad;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+            return 2 * R * Math.asin(Math.sqrt(a));
+        }
+
+        // 店舗ページの「近くの店」: 座標(stores.lat/lng)がある同じ県の店を、近い順に NEARBY_COUNT 件。
+        // 自店に座標が無いときは枠ごと出さない。
+        const NEARBY_COUNT = 5;
+        function nearbyStores(store, count) {
+            if (store.lat == null || store.lng == null) return [];
+            return allStores
+                .filter(s => s.slug !== store.slug && s.lat != null && s.lng != null)
+                .map(s => ({ s, km: distanceKm(store.lat, store.lng, s.lat, s.lng) }))
+                .sort((a, b) => a.km - b.km)
+                .slice(0, count);
+        }
+
+        function renderStoreNearby(store) {
+            const el = document.getElementById('storeNearby');
+            if (!el) return;
+            const list = nearbyStores(store, NEARBY_COUNT);
+            if (!list.length) { el.innerHTML = ''; return; }
+            el.innerHTML = `
+                <div class="search-box" style="margin-top:0.75rem;">
+                    <h4 style="margin-bottom:0.3rem;">近くの店</h4>
+                    ${list.map(({ s, km }) => {
+                        const st = extractStation(s.access);
+                        return `<div class="nb-row">
+                            <div class="nb-main">
+                                <a href="#" class="store-link nb-name" onclick="showStoreDetail('${s.slug.replace(/'/g, "\\'")}'); return false;">${s.name}</a>
+                                ${st ? `<span class="nb-station">最寄り: ${st}</span>` : ''}
+                            </div>
+                            <div class="nb-dist">${km < 10 ? km.toFixed(1) : Math.round(km)}km</div>
+                        </div>`;
+                    }).join('')}
+                </div>`;
+        }
+
+        // 店舗ページ上部の数字(勝率・平均差枚・プラス日の平均)と、狙い目の曜日・Nのつく日。
+        // 直近1年の日別データから作る。日数が足りない値は出さない:
+        //  - 全体は SUMMARY_MIN_DAYS 日未満なら、まとめごと出さない
+        //  - 曜日・Nのつく日は、1グループが SUMMARY_GROUP_MIN_DAYS 日以上、かつ同じ区分で
+        //    いちばん日数が多いグループの半分以上(enoughDays と同じ考え方)のものだけ候補にする
+        //  - 狙い目は、全体の勝率より SUMMARY_EDGE_POINTS ポイント以上高いものだけ
+        const SUMMARY_PERIOD_DAYS = 365;
+        const SUMMARY_MIN_DAYS = 30;
+        const SUMMARY_GROUP_MIN_DAYS = 8;
+        const SUMMARY_EDGE_POINTS = 5;
+        const SUMMARY_WEEKDAY_COUNT = 1;
+        const SUMMARY_DIGIT_COUNT = 2;
+
+        function summaryStats(recs) {
+            const vals = recs.map(r => effectiveDiff(r));
+            const known = vals.filter(v => v != null);
+            const pos = known.filter(v => v > 0);
+            return {
+                total_days: recs.length,
+                win_days: pos.length,
+                rate: recs.length ? pos.length / recs.length : 0,
+                plusAvg: pos.length ? pos.reduce((s, v) => s + v, 0) / pos.length : null,
+                // マイナス日の実数が揃っているときだけ平均差枚を出す(取れた日だけで平均するとプラス寄りに偏る)
+                avg: (recs.length && known.length === recs.length) ? known.reduce((s, v) => s + v, 0) / known.length : null,
+                recs,
+            };
+        }
+
+        // big=true は上部の大きな数字用(単位の「枚」を小さくして、ぼかしがタイルからはみ出さないようにする)
+        function summaryAvgHtml(st, big) {
+            const unit = big ? '<small>枚</small>' : '枚';
+            if (!currentIsPaid) return `<span class="locked-value" style="color:#1b5e20;">${big ? '+██' : '+███'}</span>${unit}`;
+            if (st.avg == null) return `<span style="color:#999;">??</span>${unit}`;
+            return `<span style="color:${st.avg >= 0 ? '#2e7d32' : '#c62828'};">${st.avg >= 0 ? '+' : ''}${Math.round(st.avg * 10) / 10}${unit}</span>`;
+        }
+
+        function summaryPickBest(groups, count, overallRate) {
+            const maxN = Math.max(0, ...groups.map(g => g.st.total_days));
+            return groups
+                .filter(g => g.st.total_days >= SUMMARY_GROUP_MIN_DAYS && g.st.total_days >= maxN / 2)
+                .filter(g => g.st.rate * 100 >= overallRate * 100 + SUMMARY_EDGE_POINTS)
+                .sort((a, b) => winScore(b.st) - winScore(a.st))
+                .slice(0, count);
+        }
+
+        async function renderStoreSummary(slug) {
+            const el = document.getElementById('storeSummary');
+            if (!el || el.dataset.slug !== slug) return;
+
+            const since = new Date();
+            since.setDate(since.getDate() - SUMMARY_PERIOD_DAYS);
+            const sinceStr = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}-${String(since.getDate()).padStart(2, '0')}`;
+
+            const data = [];
+            for (let from = 0; ; from += 1000) {
+                const res = await sb.from(daysViewName())
+                    .select(daysSelectCols())
+                    .eq('slug', slug)
+                    .gte('date', sinceStr)
+                    .order('date', { ascending: false })
+                    .range(from, from + 999);
+                if (res.error) { if (el.dataset.slug === slug) el.innerHTML = ''; return; }
+                data.push(...(res.data || []));
+                if (!res.data || res.data.length < 1000) break;
+            }
+            // 別の店に切り替わっていたら、古い結果は書かない
+            const nowEl = document.getElementById('storeSummary');
+            if (!nowEl || nowEl.dataset.slug !== slug) return;
+
+            if (data.length < SUMMARY_MIN_DAYS) { nowEl.innerHTML = ''; return; }
+
+            const all = summaryStats(data);
+            const dates = data.map(r => r.date).sort();
+            const fmt = d => d.replace(/-/g, '/');
+
+            const parsed = data.map(r => {
+                const [y, m, d] = r.date.split('-').map(Number);
+                return { dateObj: new Date(y, m - 1, d), rec: r };
+            });
+            const weekdayGroups = [0, 1, 2, 3, 4, 5, 6].map(dow => ({
+                label: `${DOW_NAMES[dow]}曜日`,
+                st: summaryStats(parsed.filter(p => p.dateObj.getDay() === dow).map(p => p.rec)),
+            }));
+            const digitGroups = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => ({
+                label: `${n}のつく日`,
+                st: summaryStats(parsed.filter(p => p.dateObj.getDate() % 10 === n).map(p => p.rec)),
+            }));
+            const bestWeekday = summaryPickBest(weekdayGroups, SUMMARY_WEEKDAY_COUNT, all.rate);
+            const bestDigit = summaryPickBest(digitGroups, SUMMARY_DIGIT_COUNT, all.rate);
+
+            const aimRow = (title, groups) => groups.length === 0 ? '' : `
+                <div class="ss-aim-row">
+                    <div class="ss-aim-title">${title}</div>
+                    ${groups.map(g => `
+                        <div class="ss-aim-item">
+                            <span class="ss-aim-name">${g.label}</span>
+                            <span>勝率 <strong>${Math.round(g.st.rate * 100)}%</strong>（${g.st.win_days}/${g.st.total_days}日）</span>
+                            <span>平均差枚 ${summaryAvgHtml(g.st)}</span>
+                        </div>`).join('')}
+                </div>`;
+            const aimHtml = aimRow('狙い目の曜日', bestWeekday) + aimRow('狙い目のNのつく日', bestDigit);
+
+            nowEl.innerHTML = `
+                <div class="search-box store-summary" style="margin-top:0.75rem; padding:1rem;">
+                    <h4 style="margin-bottom:0.2rem;">この店の数字（直近1年）</h4>
+                    <div class="ss-period">${fmt(dates[0])}〜${fmt(dates[dates.length - 1])}・${all.total_days}日分</div>
+                    <div class="ss-big">
+                        <div class="ss-tile"><div class="ss-label">勝率</div><div class="ss-num">${Math.round(all.rate * 100)}<small>%</small></div><div class="ss-sub">${all.win_days}/${all.total_days}日</div></div>
+                        <div class="ss-tile"><div class="ss-label">平均差枚</div><div class="ss-num">${summaryAvgHtml(all, true)}</div></div>
+                        <div class="ss-tile"><div class="ss-label">プラス日の平均</div><div class="ss-num">${all.plusAvg != null ? '+' + Math.round(all.plusAvg) + '<small>枚</small>' : '-'}</div></div>
+                    </div>
+                    ${aimHtml ? `<div class="ss-aim">${aimHtml}</div>` : ''}
+                </div>`;
         }
 
         // G数×平均差枚の分布(スロマップの「G数×平均差枚の分布」相当)。
