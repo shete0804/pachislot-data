@@ -1114,10 +1114,11 @@
             // 一時的な通信エラー（500など）でも見本と有料の導線が消えないよう、3回まで再試行する
             let data = null;
             for (let i = 0; i < 3 && !data; i++) {
-                data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(1), target_ward: null }));
+                data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(15), target_ward: null }));
                 if (!data) await new Promise(r => setTimeout(r, 1500));
             }
-            const top = data ? rowsInPref(data)[0] : null;
+            // 平均差枚だけで選ぶと、2日だけのお店が1位になる。勝率ランキングと同じ、日数を考慮した並び(winScore)で1店を選ぶ
+            const top = data ? rowsInPref(data).sort((x, y) => winScore(y) - winScore(x))[0] : null;
             if (!top) { ctaOnly(); return; }
             const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
             target.innerHTML = `
