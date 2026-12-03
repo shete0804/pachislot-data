@@ -258,6 +258,13 @@
 
         <!-- 周年日検索タブ -->
         <div id="search" class="tab-content">
+            <div class="search-box" style="padding:1rem; margin-bottom:1rem;">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="annivNameInput">店名で探す</label>
+                    <input type="search" id="annivNameInput" placeholder="店名の一部（例: マルハン）" autocomplete="off" oninput="searchAnniversaryByName()">
+                </div>
+                <div id="annivNameResults"></div>
+            </div>
             <h2 style="margin-bottom:0.5rem;">周年日カレンダー</h2>
             <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">背景の色・数字はその日に周年日が当たる店のうち最も差枚が良かった店の実績です（特定日で探すのカレンダーと同じ配色）。日付をタップすると詳細が見られます。最大1年先の月まで移動できます。</p>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
@@ -1009,6 +1016,8 @@
                 document.getElementById(id).innerHTML = '';
             });
             document.getElementById('storeName').value = '';
+            document.getElementById('annivNameInput').value = '';
+            document.getElementById('annivNameResults').innerHTML = '';
             document.getElementById('locationStatus').textContent = '';
             // 別の県の店の詳細を開いたままにしない
             const detail = document.getElementById('storeDetail');
@@ -1521,6 +1530,43 @@
                 set.add(`${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
             }
             return set;
+        }
+
+        // 周年日タブの「店名で探す」。選択中の県の全店から、店名の一部が合う店の周年日を出す
+        // (月に関係なく、次の周年が近い順)。全角半角・大文字小文字・空白の違いは無視する。
+        const ANNIV_NAME_RESULT_MAX = 30;
+        function normalizeStoreNameKey(s) {
+            return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s　]+/g, '');
+        }
+        function searchAnniversaryByName() {
+            const out = document.getElementById('annivNameResults');
+            const key = normalizeStoreNameKey(document.getElementById('annivNameInput').value);
+            if (!key) { out.innerHTML = ''; return; }
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const daysUntil = s => {
+                const [mm, dd] = s.anniversary_date.split('-').map(Number);
+                let next = new Date(today.getFullYear(), mm - 1, dd);
+                if (next < today) next = new Date(today.getFullYear() + 1, mm - 1, dd);
+                return Math.round((next - today) / 86400000);
+            };
+            const hits = stores
+                .filter(s => s.anniversary_date && normalizeStoreNameKey(s.name).includes(key))
+                .map(s => ({ store: s, n: daysUntil(s) }))
+                .sort((a, b) => a.n - b.n);
+            if (hits.length === 0) {
+                out.innerHTML = '<p style="text-align:center;color:#999; margin-top:0.75rem;">該当なし</p>';
+                return;
+            }
+            const cards = hits.slice(0, ANNIV_NAME_RESULT_MAX).map(({ store, n }) => {
+                const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
+                return nameValueCardHtml(nameHtml, [
+                    { label: '周年日', value: store.anniversary_date.replace('-', '/') },
+                    { label: '次の周年', value: n === 0 ? '本日' : `あと${n}日` },
+                ]);
+            }).join('');
+            const more = hits.length > ANNIV_NAME_RESULT_MAX ? `<p style="text-align:center;color:#999;">ほか${hits.length - ANNIV_NAME_RESULT_MAX}店。店名をもう少し入れて絞ってください</p>` : '';
+            out.innerHTML = `<h4 style="margin:0.75rem 0 0.5rem;">${hits.length}店</h4><div class="rank-list">${cards}</div>${more}`;
         }
 
         async function searchByDate() {
