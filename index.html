@@ -1148,7 +1148,7 @@
             target.innerHTML = `
                 <div class="home-sample">
                     <div class="hs-title">${pattern} いちばん強い店</div>
-                    <a href="#" class="store-link hs-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\'")}'); return false;">${top.name}</a>
+                    <a href="#" class="store-link hs-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>
                     ${row('直近1回', diffDisplayText(latest))}
                     <div class="hs-paid">
                         <span class="premium-badge">有料版</span>
