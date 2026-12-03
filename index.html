@@ -991,6 +991,9 @@
         }
 
         async function loadStores() {
+            // 営業時間(business_hours)は列の追加(server/stores_business_hours.sql)が済むまで存在しない。
+            // 列が無いと本体の取得ごと失敗するので別リクエストにし、失敗しても営業時間が空になるだけにする。
+            const hoursReq = sb.from('stores').select('slug,business_hours').then(r => r, () => ({ data: null, error: true }));
             const { data, error } = await sb.from('stores').select('slug,name,pref,anniversary_date,event_days,ward,lat,lng,access,machine_count,lottery_info').order('name');
             if (error) {
                 console.error('店舗データの取得に失敗しました', error);
@@ -998,6 +1001,10 @@
             }
             allStores = data;
             storesBySlug = Object.fromEntries(data.map(s => [s.slug, s]));
+            const hoursRes = await hoursReq;
+            if (!hoursRes.error && Array.isArray(hoursRes.data)) {
+                hoursRes.data.forEach(h => { if (storesBySlug[h.slug]) storesBySlug[h.slug].business_hours = h.business_hours; });
+            }
             initPref();
         }
 
@@ -2223,7 +2230,9 @@
                 <div class="search-box" style="margin-top:0.75rem;">
                     <h4 style="margin-bottom:0.5rem;">ホール基本情報</h4>
                     <table class="info-table">
+                        <tr><th>営業時間</th><td id="storeHours">${escapeHtmlText(formatBusinessHours(store.business_hours)) || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>アクセス</th><td>${store.access || '<span class="muted">情報準備中</span>'}</td></tr>
+                        <tr><th>地図</th><td><a class="store-link" id="storeMapLink" href="${googleMapsUrl(store)}" target="_blank" rel="noopener noreferrer">Googleマップで開く</a></td></tr>
                         <tr><th>台数</th><td>${store.machine_count || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>抽選方法</th><td>${store.lottery_info || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>並び人数</th><td><span class="badge-soon">有料予定</span><span class="muted">近日公開予定</span></td></tr>
@@ -2309,6 +2318,23 @@
             await renderStoreRecentSummary(slug);
             await renderStoreScatter(slug);
             await refreshFavoriteButton(slug);
+        }
+
+        // Googleマップのリンク。座標がある店は座標(店の位置にピン)、無い店は「店名 県 区」で検索。
+        function googleMapsUrl(store) {
+            const q = (store.lat != null && store.lng != null)
+                ? `${store.lat},${store.lng}`
+                : [store.name, store.pref, store.ward].filter(Boolean).join(' ');
+            return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+        }
+        function escapeHtmlText(t) {
+            return t == null ? t : String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        // P-WORLDの営業時間「10:00 ～ 22:40」(全角空白あり)→「10:00～22:40」。空なら null。
+        function formatBusinessHours(raw) {
+            if (!raw) return null;
+            const t = String(raw).normalize('NFKC').replace(/\s*[~～〜]\s*/g, '～').replace(/\s+/g, ' ').trim();
+            return t || null;
         }
 
         // アクセス欄(自由記述)から最寄り駅名を取り出す。取れなければ null。
