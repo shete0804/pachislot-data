@@ -2946,12 +2946,12 @@
         // 「（過去/30日の実績）」「並び替える/か選べます」のような、言葉の途中の改行を防ぐ。
         const PHRASE_TARGETS = 'h2, h3, h4, .search-box > p, .premium-cta p, .rank-card .stat-label';
         function phraseSplit(t) {
-            const closers = '、。，．！？）」』】', openers = '（「『【';
+            const closers = '、。，．！？）」』】', openers = '（「『【', particles = 'をにがはでとのもへやかね'; // 助詞で終わるひらがなのあとだけ切る（「並び替える」「探せます」は切らない）
             const isHira = c => c >= 'ぁ' && c <= 'ゟ';
             const out = []; let cur = '';
             for (const c of t) {
                 const prev = cur[cur.length - 1];
-                if (cur && (openers.includes(c) || (isHira(prev) && !isHira(c) && !closers.includes(c) && c !== 'ー' && c.trim() !== ''))) { out.push(cur); cur = ''; }
+                if (cur && (openers.includes(c) || (isHira(prev) && particles.includes(prev) && !isHira(c) && !closers.includes(c) && c !== 'ー' && c.trim() !== ''))) { out.push(cur); cur = ''; }
                 cur += c;
                 if (closers.includes(c)) { out.push(cur); cur = ''; }
             }
