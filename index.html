@@ -415,6 +415,15 @@
 
         const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
         let currentSession = null;
+        // ログインしているだけでは有料会員ではない。マイナス実数(real_avg_diff)等の
+        // 有料データが見られるかどうかは、必ずこのisPaidで判定する(currentSessionは
+        // ログイン機能=お気に入り等にのみ使う)。DB側のpaid_check()と同じ判定。
+        let currentIsPaid = false;
+        async function refreshIsPaid() {
+            if (!currentSession) { currentIsPaid = false; return; }
+            const { data } = await sb.rpc('paid_check');
+            currentIsPaid = !!data;
+        }
 
         function openLoginModal() {
             document.getElementById('loginModal').style.display = 'flex';
@@ -450,8 +459,9 @@
             }
         }
 
-        sb.auth.onAuthStateChange((_event, session) => {
+        sb.auth.onAuthStateChange(async (_event, session) => {
             currentSession = session;
+            await refreshIsPaid();
             renderAuthBar();
             closeLoginModal();
             // ログイン/ログアウトした瞬間、既に開いている店舗詳細の表示が
@@ -646,7 +656,7 @@
         function diffStatPairs(r) {
             return [
                 { label: '平均差枚', value: r.avg_diff != null ? `<span style="color:${r.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚</span>` : '-' },
-                { label: 'プラス日の平均', value: currentSession
+                { label: 'プラス日の平均', value: currentIsPaid
                     ? (r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-')
                     : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
             ];
@@ -909,7 +919,7 @@
         }
 
         function homePaidCta(text) {
-            if (currentSession) return '';
+            if (currentIsPaid) return '';
             return `<div class="premium-cta" style="margin-top:0.75rem;"><p>${text}</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>`;
         }
 
@@ -1108,7 +1118,7 @@
                             <div class="anniv-row"><span class="anniv-label">${u.date.getMonth() + 1}/${u.date.getDate()}</span><span class="anniv-value">${(() => { const n = Math.round((u.date - today) / 86400000); return n === 0 ? '本日' : `あと${n}日`; })()}</span></div>
                             <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${recordText}</span></div>
                             <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
-                            <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span></div>
+                            <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentIsPaid ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███枚</span>'}</span></div>
                             <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
                             <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                         </div>
@@ -1147,28 +1157,6 @@
                 .order('date', { ascending: false })
                 .limit(1);
             return (data && data[0]) || null;
-        }
-
-        async function loadPaidRanking(ctaId, rowsId, selectId, rpcName, params, unit) {
-            const ctaEl = document.getElementById(ctaId);
-            const rowsEl = document.getElementById(rowsId);
-            if (!currentSession) {
-                ctaEl.innerHTML = '<p>この先はログインが必要です。</p>';
-                openLoginModal();
-                return;
-            }
-            const n = parseInt(document.getElementById(selectId).value, 10) || 6;
-            ctaEl.innerHTML = '<p>読み込み中...</p>';
-            const { data, error } = await sb.rpc(rpcName, { ...params, p_n: n });
-            if (error) {
-                ctaEl.innerHTML = '<p>読み込みに失敗しました</p>';
-                return;
-            }
-            rowsEl.innerHTML = (data || []).map(r => nameValueCardHtml(r.name, [{ label: '勝率', value: `${r.win_rate}%（${r.times}${unit}）` }])).join('')
-                || '<p style="text-align:center;color:#999;">データなし</p>';
-            ctaEl.innerHTML = '';
-            const chip = rowsEl.closest('.premium-card')?.querySelector('.cmp-chip.paid');
-            if (chip) chip.textContent = `直近${n}${unit}`;
         }
 
         // fetchAnniversaryRecordの複数年版。直近N年分の周年日の実績を新しい順に返す。
@@ -1222,7 +1210,7 @@
                         <div class="anniv-row"><span class="anniv-label">前回</span><span class="anniv-value">${record ? record.date.replace(/-/g, '/') : '-'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">差枚</span><span class="anniv-value">${diffDisplayText(record)}</span></div>
                         <div class="anniv-group">直近${BEST_ANNIVERSARY_DEFAULT_COUNT}年</div>
-                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentSession ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚'}</span></div>
+                        <div class="anniv-row"><span class="anniv-label">プラス日の平均</span><span class="anniv-value">${currentIsPaid ? plusAvgText(history) : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚'}</span></div>
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
                         <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                     </div>
@@ -1289,26 +1277,29 @@
                 return nameValueCardHtml(nameHtml, pairs);
             }).join('');
 
-            const SAMPLE_LOCKED_ROWS = 5;
-            const lockedCards = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
-            ).join('');
+            // 右側：同じ店の直近6年の周年実績（平均差枚は有料・勝率は無料）。左の並びと同じ店順。
+            const histories = await Promise.all(filtered.map(({ store }) =>
+                fetchAnniversaryHistory(store.slug, store.anniversary_date, 6)
+            ));
+            const recentCards = filtered.map(({ store }, i) => {
+                const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
+                return nameValueCardHtml(nameHtml, [
+                    { label: '直近6年 平均差枚', value: allAvgText(histories[i]) },
+                    { label: '直近6年 勝率', value: winRateText(histories[i], false, '年') },
+                ]);
+            }).join('');
 
             document.getElementById('searchResults').innerHTML = `
                 <div class="two-col">
                     <div>
-                        <h4>${rangeDays > 0 ? `${date}の前後${rangeDays}日` : date} 前回周年の平均差枚（無料・${filtered.length}店）</h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${rangeDays > 0 ? `${date}の前後${rangeDays}日` : date} 前回周年の平均差枚（${filtered.length}店）</h4>
                         <div class="rank-list">${freeCards}</div>
                     </div>
                     <div class="premium-card" id="anniversaryPremiumCard">
                         <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid">直近6回</span>
-                        <h4>勝率ランキング</h4>
-                        <div class="premium-cta" id="anniversaryPremiumCta">
-                            <p>直近1回だけでなく、過去最大6回分の周年実績の勝率を店舗ごとに比較できます。</p>
-                            <select id="anniversarySel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3年</option><option value="6" selected>直近6年</option><option value="12">直近12年</option><option value="24">直近24年</option></select><span class="btn-premium" onclick="loadPaidRanking('anniversaryPremiumCta', 'anniversaryPremiumRows', 'anniversarySel', 'get_paid_ranking_by_anniversary', { p_month: parseInt(mm, 10), p_day: parseInt(dd, 10) }, '年')">全データを見る</span>
-                        </div>
-                        <div class="rank-list" id="anniversaryPremiumRows">${lockedCards}</div>
+                        <span class="cmp-chip paid">直近6年</span>
+                        <h4>平均差枚・勝率</h4>
+                        <div class="rank-list">${recentCards}</div>
                     </div>
                 </div>
             `;
@@ -1431,7 +1422,7 @@
         }
 
         function recentAvgText(rec) {
-            if (!currentSession || rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            if (!currentIsPaid || rec === undefined) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             if (rec.avg_diff == null) return '??枚';
             const v = rec.avg_diff;
             return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
@@ -1504,7 +1495,7 @@
                             </select>
                         </div>
                         <div class="rank-list" id="calPremiumRows"></div>
-                        ${currentSession ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
+                        ${currentIsPaid ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
@@ -1587,42 +1578,45 @@
                 return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
             });
 
-            // 有料：直近6回分の集計（勝率・回数）。実データはサーバー側API（認可済み）からのみ取得する。
+            // 有料：直近N回の平均差枚・勝率（店の順番は無料側と同じ。数字は有料会員のみ）
             const RECENT_N = 6;
-            const SAMPLE_LOCKED_ROWS = 5;
+            const recentMap = await loadRecentPatternAvg(dateStr, RECENT_N);
+            revContext = { dateStr, latestRanking };
 
-            const freeRows = latestRanking.map(r => `
-                <tr>
-                    <td><a href="#" class="store-link" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a></td>
-                    <td>${diffDisplayText(r.latest)}</td>
-                </tr>
-            `).join('');
-
-            // 固定の見本行（実データからは一切計算しない。未ログイン/未課金時のプレビュー用）
-            const lockedRows = Array.from({ length: SAMPLE_LOCKED_ROWS }).map(() =>
-                nameValueCardHtml('<span class="locked-value">●●●●店</span>', [{ label: 'プラス日', value: '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' }, { label: '平均差枚', value: '<span class="locked-value">+███</span>枚' }, { label: '勝率', value: '<span class="locked-value">██</span>%' }])
-            ).join('');
-
-            let html = `
+            document.getElementById('reverseResults').innerHTML = `
                 <div class="two-col">
                     <div>
                         <h4><span class="cmp-chip free">直近1回</span>${dateStr} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
-                        <div class="rank-list">${freeRows}</div>
+                        <div class="rank-list" id="revLeftRows"></div>
                     </div>
-                    <div class="premium-card" id="premiumCard">
+                    <div class="premium-card" id="revPremiumCard">
                         <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid">直近6回</span>
-                        <h4>勝率ランキング</h4>
-                        <div class="premium-cta" id="premiumCta">
-                            <p>過去${RECENT_N}回分を比較</p>
-                            <select id="premiumSel" style="font-size:0.8rem; padding:0.25rem 0.4rem; margin-right:0.4rem;"><option value="3">直近3回</option><option value="6" selected>直近6回</option><option value="12">直近12回</option><option value="24">直近24回</option></select><span class="btn-premium" onclick="loadPaidRanking('premiumCta', 'premiumRows', 'premiumSel', 'get_paid_ranking_by_day', { p_date: '${dateStr}' }, '回')">全データを見る</span>
+                        <span class="cmp-chip paid" id="revPaidChip">直近6回</span>
+                        <h4>平均差枚・勝率</h4>
+                        <div style="margin-bottom:0.5rem;">
+                            <select id="revSel" onchange="changeRevCount(this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
+                                <option value="3">直近3回</option>
+                                <option value="6" selected>直近6回</option>
+                                <option value="12">直近12回</option>
+                                <option value="24">直近24回</option>
+                            </select>
                         </div>
-                        <div class="rank-list" id="premiumRows">${lockedRows}</div>
+                        <div class="rank-list" id="revPremiumRows"></div>
+                        ${currentIsPaid ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
+            renderPairRows(REV_IDS, latestRanking, recentMap, RECENT_N);
+        }
 
-            document.getElementById('reverseResults').innerHTML = html;
+        const REV_IDS = { left: 'revLeftRows', right: 'revPremiumRows', chip: 'revPaidChip' };
+        let revContext = null;
+
+        async function changeRevCount(value) {
+            if (!revContext) return;
+            const n = parseInt(value, 10);
+            const recentMap = await loadRecentPatternAvg(revContext.dateStr, n);
+            renderPairRows(REV_IDS, revContext.latestRanking, recentMap, n);
         }
 
         // パターン検索（「7のつく日」等そのものを対象に探す。特定の1日付には紐づかない）
@@ -1673,7 +1667,7 @@
                             </select>
                         </div>
                         <div class="rank-list" id="patPremiumRows"></div>
-                        ${currentSession ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
+                        ${currentIsPaid ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
@@ -1960,7 +1954,7 @@
                 `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
                 [
                     { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-' },
-                    { label: '平均差枚', value: currentSession ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
+                    { label: '平均差枚', value: currentIsPaid ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
                     { label: '勝率', value: `${r.win_rate}%` },
                 ]
             )).join('');
@@ -1996,7 +1990,7 @@
             const avgAll = (known.length === total) ? known.reduce((s, v) => s + v, 0) / known.length : null;
             const avgPositive = positive.length ? positive.reduce((s, v) => s + v, 0) / positive.length : null;
             const winRate = Math.round((positive.length / total) * 100);
-            const avgPositiveHtml = currentSession
+            const avgPositiveHtml = currentIsPaid
                 ? (avgPositive != null ? '+' + Math.round(avgPositive * 10) / 10 + '枚' : '-')
                 : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
 
@@ -2193,8 +2187,8 @@
             }
             html += '</tr></table></div>';
             html += '<p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">赤=マイナス扱い(データ未公開含む)、緑が濃いほどプラス幅が大きい日です</p>';
-            if (!currentSession) {
-                html += '<p style="color:#F44336; font-size:0.85rem; margin-top:0.5rem; font-weight:bold;">🔓 ログインすると、マイナスの日も実際の差枚数が見られます</p>';
+            if (!currentIsPaid) {
+                html += '<p style="color:#F44336; font-size:0.85rem; margin-top:0.5rem; font-weight:bold;">🔓 有料会員になると、マイナスの日も実際の差枚数が見られます</p>';
             }
             calEl.innerHTML = html;
         }
@@ -2231,7 +2225,7 @@
         // 平均差枚はマイナス日も含むので有料。ログイン中でも未取得の日があれば「??」にする
         // (取れている日だけで平均を出すと、プラス寄りに偏るため)。
         function allAvgText(recs) {
-            if (!currentSession) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            if (!currentIsPaid) return '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
             if (!recs.length) return '-';
             if (recs.some(r => effectiveDiff(r) == null)) return '??枚';
             const avg = recs.reduce((s, r) => s + effectiveDiff(r), 0) / recs.length;
@@ -2243,9 +2237,9 @@
         function winRateText(recs, paid, unit = '回') {
             if (!recs.length) return '-';
             const note = `<small style="display:block; font-weight:normal; font-size:0.7rem; color:#888; white-space:nowrap;">（${recs.length}${unit}）</small>`;
-            if (paid && !currentSession) return '<span class="locked-value" style="color:#1b5e20;">██</span>%' + note;
-            if (currentSession && recs.some(r => effectiveDiff(r) == null)) return '??%' + note;
-            const w = recs.filter(r => (currentSession ? effectiveDiff(r) : r.avg_diff) > 0).length;
+            if (paid && !currentIsPaid) return '<span class="locked-value" style="color:#1b5e20;">██</span>%' + note;
+            if (currentIsPaid && recs.some(r => effectiveDiff(r) == null)) return '??%' + note;
+            const w = recs.filter(r => (currentIsPaid ? effectiveDiff(r) : r.avg_diff) > 0).length;
             return `${Math.round(100 * w / recs.length)}%` + note;
         }
 
@@ -2354,8 +2348,8 @@
             // 「ここから先はログイン会員限定」という仕切り線と文言を無料枠の手前に入れる。
             let rowsHtml = '';
             shown.forEach((r, i) => {
-                if (!currentSession && i === freeCount) {
-                    rowsHtml += `<div class="best-pattern-divider">🔒 ここから先はログイン会員限定</div>`;
+                if (!currentIsPaid && i === freeCount) {
+                    rowsHtml += `<div class="best-pattern-divider">🔒 ここから先は有料会員限定</div>`;
                 }
                 // 周年日は毎年同じ月日なので「11/30」をそのまま複数回並べると、
                 // どれが今年でどれが2〜3年前かが分からず意味を持たない。年差表記にする。
@@ -2365,7 +2359,7 @@
                 const isNegative = r.rec && (r.rec.avg_diff == null || r.rec.avg_diff < 0);
                 const lockedColor = isNegative ? '#c62828' : '#1b5e20';
                 const lockedText = isNegative ? '-███' : '+██';
-                const valueHtml = (currentSession || i < freeCount)
+                const valueHtml = (currentIsPaid || i < freeCount)
                     ? diffDisplayText(r.rec)
                     : `<span class="locked-value" style="color:${lockedColor};">${lockedText}</span>枚`;
                 rowsHtml += `<span class="best-pattern-chip">${dateLabel} ${valueHtml}</span>`;
@@ -2431,7 +2425,7 @@
                         </div>
                         <div class="ps-row ps-paid">
                             <span class="ps-name">${paidLabel}</span>
-                            <span class="ps-val">${isAnniversary ? (currentSession ? plusAvgText(shownRecs) : lockedPlus) : plusAvgText(shownRecs)}</span>
+                            <span class="ps-val">${isAnniversary ? (currentIsPaid ? plusAvgText(shownRecs) : lockedPlus) : plusAvgText(shownRecs)}</span>
                             <span class="ps-val">${allAvgText(shownRecs)}</span>
                             <span class="ps-val">${winRateText(shownRecs, false, isAnniversary ? '年' : '回')}</span>
                         </div>
@@ -2535,7 +2529,7 @@
                 return;
             }
 
-            if (!currentSession) {
+            if (!currentIsPaid) {
                 const cards = data.map(r => annMatch
                     ? nameValueCardHtml(
                         '<span class="locked-value">●●●●店</span>',
@@ -2555,7 +2549,7 @@
                 panel.innerHTML = `
                     <div class="rank-list">${cards}</div>
                     <div class="premium-cta" style="margin-top:0.5rem;">
-                        <p>他店との比較・数字の確認はログイン会員限定です。</p>
+                        <p>他店との比較・数字の確認は有料会員限定です。</p>
                         <span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span>
                     </div>
                 `;
