@@ -123,6 +123,15 @@
         .btn, .btn-premium, [onclick] { cursor: pointer; }
         .btn { box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
         .ph { display: inline-block; }
+        .home-sample { border: 1px solid #eee; border-radius: 8px; padding: 0.7rem 0.8rem; margin: 0.2rem 0 0.9rem; text-align: left; }
+        .home-sample .hs-title { font-size: 0.8rem; color: #666; margin-bottom: 0.15rem; }
+        .home-sample .hs-name { display: block; font-weight: bold; margin-bottom: 0.4rem; }
+        .home-sample .hs-row { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.15rem 0; }
+        .home-sample .hs-label { flex: 0 0 8.2em; font-size: 0.8rem; color: #777; }
+        .home-sample .hs-value { font-weight: bold; }
+        .home-sample .hs-paid { position: relative; margin-top: 0.5rem; padding: 0.7rem 0.6rem 0.6rem; border: 2px solid #f0c040; border-radius: 8px; background: #fffdf3; }
+        .home-sample .hs-paid .premium-badge { position: absolute; top: -0.7rem; right: 0.6rem; }
+        .home-sample .hs-cta { display: block; margin-top: 0.5rem; text-align: center; padding: 0.55rem 0.5rem; font-size: 0.85rem; line-height: 1.4; }
         .btn:active { transform: translateY(1px); box-shadow: none; }
         /* 選ばれていない側のボタンは、灰色（無効に見える）ではなく「白地・赤枠」にして、押せると分かるようにする */
         .btn.off { background: #fff; color: #F44336; border: 2px solid #F44336; padding: calc(0.75rem - 2px) calc(1.5rem - 2px); }
@@ -1102,42 +1111,51 @@
                     : '<span style="color:#999;">該当なし</span>';
                 return `<div style="margin-bottom:0.75rem;"><div style="font-weight:bold; margin-bottom:0.3rem;">${label}（${d.getMonth() + 1}/${d.getDate()}）</div><div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${chips}</div></div>`;
             };
-            // 今日の特定日ボタンのすぐ下に、トップ1店の見本と「直近12回は有料」の導線を置く。明日はその後。
-            el.innerHTML = block(today, '今日') + '<div id="homeTodaySample"></div>' + block(addDays(today, 1), '明日');
-            renderHomeTodaySample(today);
+            // 今日・明日それぞれの特定日ボタンのすぐ下に、その日いちばん強い1店の見本を置く（有料の導線もその中）。
+            el.innerHTML = block(today, '今日') + '<div id="homeSample0"></div>' + block(addDays(today, 1), '明日') + '<div id="homeSample1"></div>';
+            renderHomeSample('homeSample0', today);
+            renderHomeSample('homeSample1', addDays(today, 1));
         }
 
-        // 無料の見本：今日（なければ明日）いちばん該当店が多いパターンの「トップ1店」だけを、
-        // 有料ボタンの下に置く。直近12回を見たくなる導線。数字の一部は currentIsPaid に応じてぼかす。
-        async function renderHomeTodaySample(today) {
-            const target = document.getElementById('homeTodaySample');
+        // 見本：その日いちばん該当店が多いパターンの「いちばん強い店」1店。
+        // 無料は「直近1回」だけ。直近6回以上の平均差枚・勝率は同じカードの中でぼかして、有料の案内を付ける。
+        async function renderHomeSample(targetId, d) {
+            const target = document.getElementById(targetId);
             if (!target) return;
-            const pickTopPattern = d => {
-                const counts = {};
-                stores.forEach(s => matchingPatternsForDate(s.event_days, d).forEach(p => {
-                    if (COMMON_PATTERNS.includes(p)) counts[p] = (counts[p] || 0) + 1;
-                }));
-                const e = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-                return e.length ? e[0][0] : null;
-            };
-            const ctaOnly = () => { target.innerHTML = homePaidCta('特定日ごとの店舗別の直近12回の実績は有料会員で見られます'); };
-            const pattern = pickTopPattern(today) || pickTopPattern(addDays(today, 1));
-            if (!pattern) { ctaOnly(); return; }
-            // 一時的な通信エラー（500など）でも見本と有料の導線が消えないよう、3回まで再試行する
+            const counts = {};
+            stores.forEach(s => matchingPatternsForDate(s.event_days, d).forEach(p => {
+                if (COMMON_PATTERNS.includes(p)) counts[p] = (counts[p] || 0) + 1;
+            }));
+            const e = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+            const pattern = e.length ? e[0][0] : null;
+            if (!pattern) return;
+            // 一時的な通信エラー（500など）でも見本が消えないよう、3回まで再試行する
             let data = null;
             for (let i = 0; i < 3 && !data; i++) {
                 data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(15), target_ward: null }));
                 if (!data) await new Promise(r => setTimeout(r, 1500));
             }
-            // 平均差枚だけで選ぶと、2日だけのお店が1位になる。勝率ランキングと同じ、日数を考慮した並び(winScore)で1店を選ぶ
+            // 平均差枚だけで選ぶと2日だけの店が1位になる。日数を考慮した勝率の並び(winScore)で1店を選ぶ
             const top = data ? enoughDays(rowsInPref(data)).sort((x, y) => winScore(y) - winScore(x))[0] : null;
-            if (!top) { ctaOnly(); return; }
-            const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
+            if (!top) return;
+            const [matched, recentMap] = await Promise.all([
+                fetchLatestMatchForStores([top.slug], (slug, dd) => matchesEventDay(pattern, dd)),
+                loadPatternRecentAvg(pattern, 6),
+            ]);
+            const latest = matched[top.slug] || null;
+            const rec = recentMap[top.slug];
+            const row = (label, value) => `<div class="hs-row"><span class="hs-label">${label}</span><span class="hs-value">${value}</span></div>`;
             target.innerHTML = `
-                <div style="margin:0.2rem 0 0.75rem;">
-                    <div style="font-weight:bold; margin-bottom:0.3rem;">${pattern} いちばん強い店</div>
-                    ${nameValueCardHtml(nameHtml, diffStatPairs(top))}
-                    ${homePaidCta('この店の直近12回の実績は有料会員で見られます')}
+                <div class="home-sample">
+                    <div class="hs-title">${pattern} いちばん強い店</div>
+                    <a href="#" class="store-link hs-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\'")}'); return false;">${top.name}</a>
+                    ${row('直近1回', diffDisplayText(latest))}
+                    <div class="hs-paid">
+                        <span class="premium-badge">有料版</span>
+                        ${row('直近6回 平均差枚', recentAvgText(rec))}
+                        ${row('直近6回 勝率', recentWinText(rec).replace(/<small[^>]*>（(\d+)回）<\/small>/, ''))}
+                        ${currentIsPaid ? '' : '<span class="btn-premium hs-cta" onclick="openLoginModal()">直近6回以上の実績を見る（有料会員）</span>'}
+                    </div>
                 </div>`;
         }
 
