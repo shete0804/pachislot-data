@@ -919,12 +919,14 @@
             const ward = document.getElementById('rankingWard').value || null;
             const el = document.getElementById('patternTop3View');
             el.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const { data, error } = await sb.rpc('get_pattern_top3', { patterns: COMMON_PATTERNS, period_days: 90, top_n: rpcTopN(15), target_ward: ward });
-            if (error) {
-                console.error('パターン別TOP3の取得に失敗しました', error);
+            // 全パターンを1回で頼むと、サーバーの時間制限(3秒)に引っかかるので、パターンごとに並べて頼む
+            const results = await Promise.all(COMMON_PATTERNS.map(p =>
+                rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [p], period_days: 90, top_n: rpcTopN(15), target_ward: ward }))));
+            if (results.every(r => r === null)) {
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
+            const data = results.flatMap(r => r || []);
             // パターンごとに、日数が少ない店を外し、勝率の並び（日数を考慮）で上位3店にする
             const byPattern = {};
             COMMON_PATTERNS.forEach(p => {
