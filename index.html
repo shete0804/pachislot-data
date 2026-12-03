@@ -870,11 +870,18 @@
             return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n);
         }
 
+        // 日数が少ない店は、順位づけの対象から外す。同じ一覧でいちばん日数が多い店の半分に満たない店は出さない
+        // （例: 4のつく日が1年で36回ある中で、2日分しかデータがない店）。
+        function enoughDays(rows) {
+            const max = Math.max(0, ...rows.map(r => r.total_days || 0));
+            return rows.filter(r => (r.total_days || 0) >= max / 2);
+        }
+
         function renderOverallRanking(sortBy) {
             document.getElementById('rankSortAvg').classList.toggle('off', sortBy !== 'avg');
             document.getElementById('rankSortWin').classList.toggle('off', sortBy !== 'win');
 
-            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
+            const sorted = [...enoughDays(overallRankingData)].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
             const top10 = sorted.slice(0, 10);
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
@@ -883,7 +890,7 @@
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・${sortBy === 'win' ? '勝率が高い順（日数が少ない店は下がります）' : '平均差枚が高い順'}。公開されていない日はマイナス扱いで勝率計算</p>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・${sortBy === 'win' ? '勝率が高い順' : '平均差枚が高い順'}。公開されていない日はマイナス扱いで勝率計算</p>
             `;
         }
 
@@ -912,16 +919,17 @@
             const ward = document.getElementById('rankingWard').value || null;
             const el = document.getElementById('patternTop3View');
             el.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const { data, error } = await sb.rpc('get_pattern_top3', { patterns: COMMON_PATTERNS, period_days: 90, top_n: rpcTopN(3), target_ward: ward });
+            const { data, error } = await sb.rpc('get_pattern_top3', { patterns: COMMON_PATTERNS, period_days: 90, top_n: rpcTopN(15), target_ward: ward });
             if (error) {
                 console.error('パターン別TOP3の取得に失敗しました', error);
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
+            // パターンごとに、日数が少ない店を外し、勝率の並び（日数を考慮）で上位3店にする
             const byPattern = {};
-            rowsInPref(data).forEach(r => {
-                const list = (byPattern[r.pattern] ||= []);
-                if (list.length < 3) list.push(r);
+            COMMON_PATTERNS.forEach(p => {
+                const rows = rowsInPref(data).filter(r => r.pattern === p);
+                byPattern[p] = enoughDays(rows).sort((x, y) => winScore(y) - winScore(x)).slice(0, 3);
             });
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
@@ -1120,7 +1128,7 @@
                 if (!data) await new Promise(r => setTimeout(r, 1500));
             }
             // 平均差枚だけで選ぶと、2日だけのお店が1位になる。勝率ランキングと同じ、日数を考慮した並び(winScore)で1店を選ぶ
-            const top = data ? rowsInPref(data).sort((x, y) => winScore(y) - winScore(x))[0] : null;
+            const top = data ? enoughDays(rowsInPref(data)).sort((x, y) => winScore(y) - winScore(x))[0] : null;
             if (!top) { ctaOnly(); return; }
             const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
             target.innerHTML = `
