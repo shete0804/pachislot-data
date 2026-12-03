@@ -2237,6 +2237,7 @@
         // ホーム・ランキングタブの「直近の優良店」は過去30日の集計がもとになっているので、
         // そこから飛んできた人が店舗ページでも同じ数字(平均差枚・プラス日の平均・勝率)を
         // 見られるようにする(一覧で見た数字が店舗ページに無いという抜けを無くす)
+        let recentCompareData = null;
         async function toggleRecentCompare() {
             const panel = document.getElementById('recentCompare');
             if (panel.dataset.open === '1') {
@@ -2251,15 +2252,29 @@
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
             }
-            const cards = rowsInPref(data, storesBySlug[storeCalendarState.slug]?.pref || currentPref).slice(0, 10).map(r => nameValueCardHtml(
-                `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
-                [
-                    { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-' },
-                    { label: '平均差枚', value: currentIsPaid ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
-                    { label: '勝率', value: `${r.win_rate}%` },
-                ]
-            )).join('');
-            panel.innerHTML = `<div class="rank-list">${cards}</div>`;
+            // 見ている店自身は比較相手に出さない。同じ県の店だけ、日数が少なすぎる店は外す
+            const selfSlug = storeCalendarState.slug;
+            const pref = storesBySlug[selfSlug]?.pref || currentPref;
+            recentCompareData = enoughDays(rowsInPref(data, pref).filter(r => r.slug !== selfSlug));
+            renderRecentCompare('win');
+        }
+
+        function renderRecentCompare(sortBy) {
+            const panel = document.getElementById('recentCompare');
+            const sorted = [...recentCompareData].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
+            const cards = sorted.slice(0, 10).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
+                { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-' },
+                { label: '平均差枚', value: currentIsPaid ? `${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚` : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
+                { label: '勝率', value: `${r.win_rate}%（${r.win_days}/${r.total_days}日）` },
+            ])).join('');
+            panel.innerHTML = `
+                <div style="display:flex; gap:0.4rem; margin-bottom:0.5rem;">
+                    <button class="btn ${sortBy === 'win' ? '' : 'off'}" style="font-size:0.8rem; padding:0.3rem 0.7rem;" onclick="renderRecentCompare('win')">勝率順</button>
+                    <button class="btn ${sortBy === 'avg' ? '' : 'off'}" style="font-size:0.8rem; padding:0.3rem 0.7rem;" onclick="renderRecentCompare('avg')">差枚順</button>
+                </div>
+                <div class="rank-list">${cards || '<p style="text-align:center;color:#999;">比較できる店がありません</p>'}</div>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・${sortBy === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>
+            `;
         }
 
         async function renderStoreRecentSummary(slug) {
@@ -2818,7 +2833,7 @@
             // get_pattern_top3はanon/authenticated両方に実行権限があるので、未ログインでも
             // 実際の店名は見せて「餌」にする(数値だけを有料要素としてぼかす)。完全なダミー
             // 店名だと「本当にデータがあるのか」が伝わらず訴求力が弱いとの指摘のため。
-            const topN = currentSession ? 10 : 3;
+            const topN = currentIsPaid ? 10 : 3;
             const annMatch = pattern.match(/^周年日\((\d+)\/(\d+)\)$/);
             // get_pattern_top3は県で絞れないので、全県ぶん多めに取って、見ている店と同じ県の行だけ残す
             const comparePref = storesBySlug[storeCalendarState.slug]?.pref || currentPref;
