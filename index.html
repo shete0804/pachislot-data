@@ -1108,11 +1108,17 @@
                 const e = Object.entries(counts).sort((a, b) => b[1] - a[1]);
                 return e.length ? e[0][0] : null;
             };
+            const ctaOnly = () => { target.innerHTML = homePaidCta('特定日ごとの店舗別の直近12回の実績は有料会員で見られます'); };
             const pattern = pickTopPattern(today) || pickTopPattern(addDays(today, 1));
-            if (!pattern) return;
-            const data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(1), target_ward: null }));
+            if (!pattern) { ctaOnly(); return; }
+            // 一時的な通信エラー（500など）でも見本と有料の導線が消えないよう、3回まで再試行する
+            let data = null;
+            for (let i = 0; i < 3 && !data; i++) {
+                data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(1), target_ward: null }));
+                if (!data) await new Promise(r => setTimeout(r, 1500));
+            }
             const top = data ? rowsInPref(data)[0] : null;
-            if (!top) return;
+            if (!top) { ctaOnly(); return; }
             const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
             target.innerHTML = `
                 <div style="margin:0.2rem 0 0.75rem;">
