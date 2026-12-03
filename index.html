@@ -168,7 +168,8 @@
         .two-col .rank-card .rank-stats { text-align: left; }
         .two-col .rank-name { display: block; white-space: normal; word-break: normal; overflow-wrap: break-word; font-size: 0.85rem; }
         .two-col .rank-card .rank-stats { flex: 1 1 auto; min-width: 0; width: 100%; text-align: left; padding-left: 0 !important; }
-        .two-col .rank-stats .stat-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 0.4rem; }
+        .two-col .rank-stats .stat-row { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: baseline; column-gap: 0.4rem; }
+        .two-col .rank-stats .stat-row .stat-label, .two-col .rank-stats .stat-row .stat-value { white-space: nowrap; }
         .two-col .rank-stats .stat-row .stat-label { font-size: 0.72rem; margin-right: 0; }
         .two-col .rank-stats .stat-row .stat-value { font-size: 0.95rem; }
         .two-col .rank-area { display: none; }
@@ -1782,8 +1783,8 @@
             const paidName = r => currentIsPaid ? link(r) : `<span class="rank-name locked-value" style="color:#757575; font-weight:bold;">${'█'.repeat(Math.min(10, Math.max(4, (r.name || '').length)))}</span>`;
             document.getElementById(ids.right).innerHTML = latestRanking.map(r =>
                 nameValueCardHtml(paidName(r), [
-                    { label: `直近${n}回 平均差枚`, value: recentAvgText(recentMap[r.slug]) },
-                    { label: `直近${n}回 勝率`, value: recentWinText(recentMap[r.slug]) },
+                    { label: '平均差枚', value: recentAvgText(recentMap[r.slug]) },
+                    { label: '勝率', value: recentWinText(recentMap[r.slug]) },
                 ])
             ).join('');
             document.getElementById(ids.chip).textContent = `直近${n}回`;
