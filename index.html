@@ -83,6 +83,14 @@
         .ss-aim-title { color: #8a6d00; font-size: 0.75rem; font-weight: bold; }
         .ss-aim-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.8rem; font-size: 0.85rem; padding: 0.2rem 0; }
         .ss-aim-item .ss-aim-name { font-weight: bold; min-width: 4.5rem; }
+        .wd-tabs { display: grid; grid-template-columns: 1.8fr repeat(7, minmax(0, 1fr)); gap: 0.25rem; margin-bottom: 0.6rem; }
+        .wd-tabs button { padding: 0.55rem 0; background: #f3f3f3; color: #333; border: 1px solid #bbb; border-radius: 6px; cursor: pointer; font-size: 0.85rem; white-space: nowrap; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+        .wd-tabs button.wd-sat { color: #1565c0; }
+        .wd-tabs button.wd-sun { color: #c62828; }
+        .wd-tabs button.active { background: #F44336; color: #fff; border-color: #F44336; font-weight: bold; box-shadow: 0 2px 6px rgba(244,67,54,0.4); }
+        .wd-stats { margin-bottom: 0.75rem; }
+        .wd-stats .ss-period { color: #888; font-size: 0.75rem; margin-bottom: 0.4rem; }
+        .wd-stats .wd-empty { color: #999; font-size: 0.85rem; text-align: center; padding: 0.5rem 0; }
         .best-pattern-chip { display: inline-block; background: #f5f5f5; border-radius: 4px; padding: 0.2rem 0.5rem; font-size: 0.8rem; white-space: nowrap; }
         .best-pattern-divider { width: 100%; border-top: 1px dashed #f0c040; margin: 0.3rem 0; padding-top: 0.3rem; font-size: 0.75rem; font-weight: bold; color: #b8860b; }
 
@@ -163,6 +171,16 @@
         /* 選ばれていない側のボタンは、灰色（無効に見える）ではなく「白地・赤枠」にして、押せると分かるようにする */
         .btn.off { background: #fff; color: #F44336; border: 2px solid #F44336; padding: calc(0.75rem - 2px) calc(1.5rem - 2px); }
         .btn.off:hover { background: #fff3f2; }
+        /* 日別ランキングの日付送り・並び替え(375pxでも横はみ出ししない) */
+        .dr-nav { display: flex; gap: 0.4rem; align-items: stretch; margin-bottom: 0.5rem; }
+        .dr-nav input[type=date] { flex: 1 1 auto; min-width: 0; padding: 0.4rem; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; text-align: center; }
+        .dr-nav2, .dr-sorts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+        .dr-sorts { display: grid; grid-template-columns: repeat(4, 1fr); }
+        .btn.dr-btn { padding: 0.5rem 0.4rem; font-size: 0.88rem; white-space: nowrap; }
+        .btn.off.dr-btn { padding: calc(0.5rem - 2px) calc(0.4rem - 2px); }
+        .dr-nav .dr-btn { flex: 0 0 auto; }
+        .dr-nav2 .dr-btn { flex: 1 1 0; }
+        .btn.dr-btn:disabled { opacity: 0.35; cursor: default; box-shadow: none; }
         .rank-card { position: relative; }
         .rank-card a.rank-name::before { content: ""; position: absolute; inset: 0; }
         .rank-card a.store-link::after { content: none; }
@@ -401,6 +419,26 @@
                 </div>
             </div>
 
+            <div class="search-box" id="dayRankingBox">
+                <h2>日別ランキング</h2>
+                <div class="dr-nav">
+                    <button class="btn off dr-btn" id="drPrev" onclick="shiftDayRanking(-1)">‹ 前日</button>
+                    <input type="date" id="drDate" min="2019-01-01" onchange="setDayRankingDate(this.value)" aria-label="日付">
+                    <button class="btn off dr-btn" id="drNext" onclick="shiftDayRanking(1)">翌日 ›</button>
+                </div>
+                <div class="dr-nav2">
+                    <button class="btn off dr-btn" id="drYearAgo" onclick="shiftDayRankingYear(-1)">1年前の同じ日</button>
+                    <button class="btn off dr-btn" id="drLatest" onclick="setDayRankingDate(dayRankingLatest)">最新の日</button>
+                </div>
+                <div class="dr-sorts" role="group" aria-label="並び替え">
+                    <button class="btn dr-btn" data-sort="avg_diff" onclick="setDayRankingSort('avg_diff')">平均差枚</button>
+                    <button class="btn off dr-btn" data-sort="avg_g" onclick="setDayRankingSort('avg_g')">平均G</button>
+                    <button class="btn off dr-btn" data-sort="total_diff" onclick="setDayRankingSort('total_diff')">総差枚</button>
+                    <button class="btn off dr-btn" data-sort="win_rate" onclick="setDayRankingSort('win_rate')">勝率</button>
+                </div>
+                <div id="dayRankingView"><p style="text-align:center;color:#999;">読み込み中...</p></div>
+            </div>
+
             <div class="search-box">
                 <h2>総合優良店TOP10（過去30日の実績）</h2>
                 <p style="color:#666; font-size:0.9rem; margin-bottom:0.75rem;">「平均差枚」「勝率」のどちらで並び替えるか選べます。</p>
@@ -528,8 +566,9 @@
                 renderStoreMonthCalendar();
             }
             if (storeHistoryState.slug) {
-                storeHistoryState = { slug: storeHistoryState.slug, offset: 0, rows: [] };
-                loadMoreStoreHistory();
+                // 曜日タブ・絞り込みの選択は保ったまま、ログイン状態に合わせたデータで取り直す
+                const sel = document.getElementById('storeHistoryFilter');
+                filterStoreHistory(sel ? sel.value : '');
             }
             if (storeCalendarState.slug) {
                 renderStoreScatter(storeCalendarState.slug);
@@ -887,8 +926,187 @@
             sel.innerHTML = `<option value="">${currentPref}全体</option>` + wards.map(w => `<option value="${w}">${w}</option>`).join('');
         }
 
+        // ---- 日別ランキング(日付送り・並び替え) ----
+        // 1日ぶんの全店の「平均差枚・平均G・総差枚・勝率」を並べる。日付は前日/翌日/1年前の同じ日で動かす。
+        // 平均差枚・平均G: public_days_view(ログイン時はpremium_days_view)。
+        // 総差枚: 同じビューの total_diff 列(列が無い間は読めない→ボタンを無効にする)。
+        // 勝率: day_win_stats(表が無い・その日の分が無い間は同様に無効)。
+        const DAY_RANKING_MIN = '2019-01-01';
+        const DAY_RANKING_PAGE = 20;
+        let dayRankingDate = null, dayRankingLatest = null, dayRankingSort = 'avg_diff';
+        let dayRankingShown = DAY_RANKING_PAGE, dayRankingToken = 0, dayRankingCur = null;
+        const dayRankingCache = {};
+        const dayRankingMissing = { win: false, total: false }; // 表/列そのものが無いと分かったら以後は問い合わせない
+        const DAY_RANKING_MISSING_CODES = ['PGRST205', '42P01', '42703', 'PGRST204'];
+
+        function dateToStr(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function strToDate(s) {
+            const [y, m, d] = s.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+        function shiftDateStr(s, days) {
+            const d = strToDate(s);
+            d.setDate(d.getDate() + days);
+            return dateToStr(d);
+        }
+        // 同じ月日の n 年後(負なら前)。2/29の翌年・前年は2/28にする
+        function shiftYearStr(s, years) {
+            const d = strToDate(s);
+            const t = new Date(d.getFullYear() + years, d.getMonth(), d.getDate());
+            if (t.getMonth() !== d.getMonth()) return dateToStr(new Date(d.getFullYear() + years, d.getMonth() + 1, 0));
+            return dateToStr(t);
+        }
+
+        function setDayRankingDate(s) {
+            if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) { syncDayRankingNav(); return; }
+            if (dayRankingLatest && s > dayRankingLatest) s = dayRankingLatest;
+            if (s < DAY_RANKING_MIN) s = DAY_RANKING_MIN;
+            dayRankingDate = s;
+            dayRankingShown = DAY_RANKING_PAGE;
+            loadDayRanking();
+        }
+        function shiftDayRanking(n) { if (dayRankingDate) setDayRankingDate(shiftDateStr(dayRankingDate, n)); }
+        function shiftDayRankingYear(n) { if (dayRankingDate) setDayRankingDate(shiftYearStr(dayRankingDate, n)); }
+        function setDayRankingSort(key) {
+            dayRankingSort = key;
+            dayRankingShown = DAY_RANKING_PAGE;
+            renderDayRanking();
+        }
+        function moreDayRanking() {
+            dayRankingShown += DAY_RANKING_PAGE;
+            renderDayRanking();
+        }
+
+        function syncDayRankingNav() {
+            const input = document.getElementById('drDate');
+            if (!input) return;
+            input.max = dayRankingLatest || '';
+            input.value = dayRankingDate || '';
+            const at = dayRankingDate;
+            document.getElementById('drPrev').disabled = !at || at <= DAY_RANKING_MIN;
+            document.getElementById('drNext').disabled = !at || !dayRankingLatest || at >= dayRankingLatest;
+            document.getElementById('drYearAgo').disabled = !at || shiftYearStr(at, -1) < DAY_RANKING_MIN;
+            document.getElementById('drLatest').disabled = !at || !dayRankingLatest || at >= dayRankingLatest;
+        }
+
+        async function fetchDayRankingRows(date) {
+            const key = date + (currentSession ? ':m' : ':g');
+            if (dayRankingCache[key]) return dayRankingCache[key];
+            const cols = currentSession ? 'slug,avg_diff,real_avg_diff,avg_g' : 'slug,avg_diff,avg_g';
+            const quiet = (promise, kind) => promise.then(res => {
+                if (res.error && DAY_RANKING_MISSING_CODES.includes(res.error.code)) dayRankingMissing[kind] = true;
+                return res.error ? { data: null } : res;
+            }, () => ({ data: null }));
+            const [daysRes, totalRes, winRes] = await Promise.all([
+                sb.from(daysViewName()).select(cols).eq('date', date),
+                dayRankingMissing.total ? { data: null } : quiet(sb.from(daysViewName()).select('slug,total_diff').eq('date', date), 'total'),
+                dayRankingMissing.win ? { data: null } : quiet(sb.from('day_win_stats').select('slug,unit_count,win_count').eq('date', date), 'win'),
+            ]);
+            if (daysRes.error) throw daysRes.error;
+            const total = Object.fromEntries((totalRes.data || []).map(r => [r.slug, r.total_diff]));
+            const win = Object.fromEntries((winRes.data || []).filter(r => r.unit_count > 0).map(r => [r.slug, r]));
+            const rows = (daysRes.data || []).map(r => ({
+                slug: r.slug,
+                avg_diff: r.avg_diff,
+                real_avg_diff: r.real_avg_diff,
+                avg_g: r.avg_g,
+                total_diff: total[r.slug] != null ? total[r.slug] : null,
+                win_rate: win[r.slug] ? win[r.slug].win_count / win[r.slug].unit_count : null,
+                win_count: win[r.slug] ? win[r.slug].win_count : null,
+                unit_count: win[r.slug] ? win[r.slug].unit_count : null,
+            }));
+            dayRankingCache[key] = rows;
+            return rows;
+        }
+
+        async function loadDayRanking() {
+            const view = document.getElementById('dayRankingView');
+            const token = ++dayRankingToken;
+            if (!dayRankingLatest) {
+                const { data } = await sb.from('public_days_view').select('date').order('date', { ascending: false }).limit(1);
+                if (token !== dayRankingToken) return;
+                dayRankingLatest = data && data[0] ? data[0].date : dateToStr(new Date());
+            }
+            if (!dayRankingDate || dayRankingDate > dayRankingLatest) dayRankingDate = dayRankingLatest;
+            syncDayRankingNav();
+            view.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+            let rows;
+            try {
+                rows = await fetchDayRankingRows(dayRankingDate);
+            } catch (e) {
+                console.error('日別ランキングの取得に失敗しました', e);
+                if (token === dayRankingToken) view.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
+                return;
+            }
+            if (token !== dayRankingToken) return;
+            dayRankingCur = rows;
+            renderDayRanking();
+        }
+
+        function renderDayRanking() {
+            const view = document.getElementById('dayRankingView');
+            if (!dayRankingCur) return;
+            const ward = document.getElementById('rankingWard').value || null;
+            const rows = rowsInPref(dayRankingCur).filter(r => !ward || storesBySlug[r.slug].ward === ward);
+
+            const value = {
+                avg_diff: r => effectiveDiff(r),
+                avg_g: r => r.avg_g,
+                total_diff: r => r.total_diff,
+                win_rate: r => r.win_rate,
+            };
+            const has = key => rows.some(r => value[key](r) != null);
+            const avail = { avg_diff: true, avg_g: true, total_diff: has('total_diff'), win_rate: has('win_rate') };
+            const sortKey = avail[dayRankingSort] ? dayRankingSort : 'avg_diff';
+            document.querySelectorAll('#dayRankingBox .dr-sorts .dr-btn').forEach(b => {
+                const k = b.dataset.sort;
+                b.disabled = !avail[k];
+                b.classList.toggle('off', k !== sortKey);
+            });
+
+            const get = value[sortKey];
+            const sorted = [...rows].sort((a, b) => {
+                const va = get(a), vb = get(b);
+                if (va == null && vb == null) return storesBySlug[a.slug].name.localeCompare(storesBySlug[b.slug].name, 'ja');
+                if (va == null) return 1;
+                if (vb == null) return -1;
+                return vb - va;
+            });
+
+            const dow = DOW_NAMES[strToDate(dayRankingDate).getDay()];
+            const head = `<p style="color:#666; font-size:0.85rem; margin-bottom:0.5rem;">${dayRankingDate.replace(/-/g, '/')}（${dow}）・${rows.length}店</p>`;
+            if (rows.length === 0) {
+                view.innerHTML = head + '<p style="text-align:center;color:#999;">この日のデータはありません</p>';
+                return;
+            }
+            const shown = sorted.slice(0, dayRankingShown);
+            const cards = shown.map((r, i) => {
+                const s = storesBySlug[r.slug];
+                const stats = [
+                    { label: '平均差枚', value: diffDisplayText(r) },
+                    { label: '平均G', value: r.avg_g != null ? `${Number(r.avg_g).toLocaleString()}G` : '-' },
+                ];
+                if (avail.total_diff) {
+                    stats.push({ label: '総差枚', value: r.total_diff != null
+                        ? `<span style="color:${r.total_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.total_diff >= 0 ? '+' : ''}${r.total_diff.toLocaleString()}枚</span>`
+                        : (currentIsPaid ? '-' : '<span class="locked-value" style="color:#c62828;">-█,███</span>枚') });
+                }
+                if (avail.win_rate) {
+                    stats.push({ label: '勝率', value: r.win_rate != null ? `${Math.round(r.win_rate * 100)}%（${r.win_count}/${r.unit_count}台）` : '-' });
+                }
+                return rankCardHtml(i + 1, r.slug, s.name, s.ward, stats);
+            }).join('');
+            const more = sorted.length > shown.length
+                ? `<p style="text-align:center; margin-top:0.75rem;"><button class="btn off" onclick="moreDayRanking()">もっと見る（残り${sorted.length - shown.length}店）</button></p>`
+                : '';
+            view.innerHTML = `${head}<div class="rank-list">${cards}</div>${more}`;
+        }
+
         async function loadRankingTab() {
             await Promise.all([
+                loadDayRanking(),
                 loadOverallRanking(),
                 loadTrendRanking(),
                 loadPatternTop3(),
@@ -2232,7 +2450,7 @@
                     <table class="info-table">
                         <tr><th>営業時間</th><td id="storeHours">${escapeHtmlText(formatBusinessHours(store.business_hours)) || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>アクセス</th><td>${store.access || '<span class="muted">情報準備中</span>'}</td></tr>
-                        <tr><th>地図</th><td><a class="store-link" id="storeMapLink" href="${googleMapsUrl(store)}" target="_blank" rel="noopener noreferrer">Googleマップで開く</a></td></tr>
+                        <tr><th>地図</th><td><a class="store-link" id="storeMapLink" href="${googleMapsUrl(store)}" target="_blank" rel="noopener noreferrer">Googleマップ</a></td></tr>
                         <tr><th>台数</th><td>${store.machine_count || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>抽選方法</th><td>${store.lottery_info || '<span class="muted">情報準備中</span>'}</td></tr>
                         <tr><th>並び人数</th><td><span class="badge-soon">有料予定</span><span class="muted">近日公開予定</span></td></tr>
@@ -2276,7 +2494,12 @@
                     <div id="storeMonthCalendar"></div>
                 </div>
 
-                <h4 id="storeHistorySection" style="margin-top:1.5rem;">直近の実績（一覧）</h4>
+                <h4 id="storeHistorySection" style="margin-top:1.5rem;">実績一覧</h4>
+                <div class="wd-tabs" id="storeWeekdayTabs">
+                    <button type="button" data-wd="" class="active" onclick="setStoreWeekdayTab(null)">全期間</button>
+                    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" data-wd="${d}" class="${d === 6 ? 'wd-sat' : d === 0 ? 'wd-sun' : ''}" onclick="setStoreWeekdayTab(${d})">${DOW_NAMES[d]}</button>`).join('')}
+                </div>
+                <div class="wd-stats" id="storeWeekdayStats"></div>
                 <div style="margin-bottom:0.75rem;">
                     <label for="storeHistoryFilter" style="display:block; font-size:1rem; font-weight:bold; margin-bottom:0.4rem;">絞り込み:</label>
                     <select id="storeHistoryFilter" onchange="filterStoreHistory(this.value)" style="width:100%; font-size:1.1rem; padding:0.6rem; border-radius:6px; border:1px solid #ccc;"></select>
@@ -2309,6 +2532,7 @@
             renderStoreNearby(store);
             await renderStoreSummary(slug);
             await loadMoreStoreHistory();
+            renderStoreWeekdayStats('');
 
             const today = new Date();
             storeCalendarState = { slug, offset: 0 };
@@ -2686,6 +2910,7 @@
                     </tbody>
                 </table></div>
                 ${trendHtml}
+                <div id="prefCompare" data-slug="${slug}"></div>
                 <div style="margin-top:0.6rem;">
                     <button class="btn" style="font-size:0.8rem; padding:0.35rem 0.7rem;" onclick="toggleRecentCompare()">他の店舗と比較する</button>
                     <div id="recentCompare" style="margin-top:0.5rem;"></div>
@@ -2693,6 +2918,84 @@
             `;
 
             renderStoreStatusBadges(winRate, total);
+            renderPrefCompare(slug, winRate, avgAll);
+        }
+
+        // 直近30日の県平均(勝率・平均差枚)。get_overall_ranking の店ごとの値を、日数で重みをつけて合算する。
+        // 平均差枚は、県内の全店・全日の実数が揃っているときだけ出す(揃っていない日を除いた平均はプラス寄りに偏る)。
+        let overall30Cache = null;
+        async function getOverall30() {
+            if (!overall30Cache) {
+                const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }));
+                if (data === null) return null;
+                overall30Cache = data;
+            }
+            return overall30Cache;
+        }
+
+        function prefAverageStats(rows) {
+            const total = rows.reduce((s, r) => s + (r.total_days || 0), 0);
+            const win = rows.reduce((s, r) => s + (r.win_days || 0), 0);
+            const sample = rows.reduce((s, r) => s + (r.sample_count || 0), 0);
+            const sum = rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0);
+            return {
+                stores: rows.length,
+                total,
+                rate: total ? Math.round((win / total) * 100) : null,
+                avg: (total && sample === total) ? sum / sample : null,
+            };
+        }
+
+        // 店舗ページの「◯◯平均との比較」。平均以上は緑、未満は赤。
+        async function renderPrefCompare(slug, storeRate, storeAvg) {
+            const el = document.getElementById('prefCompare');
+            if (!el) return;
+            el.dataset.slug = slug;
+            const data = await getOverall30();
+            const nowEl = document.getElementById('prefCompare');
+            if (!nowEl || nowEl.dataset.slug !== slug) return;
+            const pref = storesBySlug[slug]?.pref || currentPref;
+            const rows = rowsInPref(data, pref);
+            const st = prefAverageStats(rows);
+            if (data === null || st.rate == null) { nowEl.innerHTML = ''; return; }
+
+            const prefName = pref.replace(/[都府県]$/, '');
+            const color = ok => ok ? '#2e7d32' : '#c62828';
+            const fmtAvg = v => `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}枚`;
+            const rateDiff = storeRate - st.rate;
+            const rateRow = `
+                <tr>
+                    <td>勝率</td>
+                    <td style="color:${color(rateDiff >= 0)}; font-weight:bold;">${storeRate}%</td>
+                    <td>${st.rate}%</td>
+                    <td style="color:${color(rateDiff >= 0)};">${rateDiff >= 0 ? '+' : ''}${rateDiff}pt</td>
+                </tr>`;
+            let avgRow;
+            if (storeAvg != null && st.avg != null) {
+                const d = storeAvg - st.avg;
+                avgRow = `
+                <tr>
+                    <td>平均差枚</td>
+                    <td style="color:${color(d >= 0)}; font-weight:bold;">${fmtAvg(storeAvg)}</td>
+                    <td>${fmtAvg(st.avg)}</td>
+                    <td style="color:${color(d >= 0)};">${d >= 0 ? '+' : ''}${Math.round(d * 10) / 10}枚</td>
+                </tr>`;
+            } else {
+                avgRow = `
+                <tr>
+                    <td>平均差枚</td>
+                    <td style="color:#999;">${storeAvg != null ? fmtAvg(storeAvg) : '??枚'}</td>
+                    <td style="color:#999;">${st.avg != null ? fmtAvg(st.avg) : '??枚'}</td>
+                    <td style="color:#999;">-</td>
+                </tr>`;
+            }
+            nowEl.innerHTML = `
+                <h4 style="margin:0.8rem 0 0.3rem;">${prefName}平均との比較</h4>
+                <div style="overflow-x:auto;"><table class="result-table">
+                    <thead><tr><th></th><th>この店</th><th>${prefName}平均</th><th>差</th></tr></thead>
+                    <tbody>${rateRow}${avgRow}</tbody>
+                </table></div>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.3rem;">直近30日・${st.stores}店${st.total}日分の平均</p>`;
         }
 
         // ランキング・一覧から来た人が一目で分かるよう、店舗詳細の見出し部分に
@@ -3234,6 +3537,7 @@
 
         async function loadMoreStoreHistory() {
             const { slug, offset } = storeHistoryState;
+            const seq0 = storeHistoryFilterSeq;
             const moreBtn = document.getElementById('storeHistoryMoreBtn');
             if (moreBtn) moreBtn.textContent = '読み込み中...';
 
@@ -3243,6 +3547,9 @@
                 .eq('slug', slug)
                 .order('date', { ascending: false })
                 .range(offset, offset + STORE_HISTORY_PAGE_SIZE - 1);
+
+            // 読み込み中に曜日タブ等で別の絞り込みが選ばれていたら、この結果は書かない
+            if (seq0 !== storeHistoryFilterSeq || storeHistoryState.slug !== slug) return;
 
             if (error) {
                 console.error('店舗実績の取得に失敗しました', error);
@@ -3270,10 +3577,85 @@
 
         // 「絞り込み」プルダウンでパターンを選んだ時。ページングはせず該当日を全部まとめて取得する
         // (1店舗分のdaysなので全件取得しても軽い)。「すべて」に戻すと元の新着順ページングに戻す。
+        // 1店舗の全期間の日別データ(新しい順)。曜日タブの数字と絞り込みで使い回す。
+        // 見ている店と、無料/ログイン中のビューが同じ間だけ使い回す(ログイン状態が変われば取り直す)。
+        let storeAllDaysCache = { key: null, rows: null };
+        async function getStoreAllDays(slug) {
+            const key = `${slug}|${daysViewName()}`;
+            if (storeAllDaysCache.key === key) return storeAllDaysCache.rows;
+            const rows = [];
+            for (let from = 0; ; from += 1000) {
+                const res = await sb.from(daysViewName())
+                    .select(daysSelectCols())
+                    .eq('slug', slug)
+                    .order('date', { ascending: false })
+                    .range(from, from + 999);
+                if (res.error || !res.data) return null;
+                rows.push(...res.data);
+                if (res.data.length < 1000) break;
+            }
+            storeAllDaysCache = { key, rows };
+            return rows;
+        }
+
+        // 曜日タブ(全期間/月〜日)。選ぶと「絞り込み」のプルダウンも同じ曜日になり、下の一覧がその曜日だけになる。
+        function setStoreWeekdayTab(dow) {
+            const pattern = dow == null ? '' : `${DOW_NAMES[dow]}曜日`;
+            const sel = document.getElementById('storeHistoryFilter');
+            if (sel) sel.value = pattern;
+            return filterStoreHistory(pattern);
+        }
+
+        // パターン文字列→曜日(0=日〜6=土)。曜日以外(特定日など)は undefined、「すべて」('')は null
+        function weekdayOfPattern(pattern) {
+            if (!pattern) return null;
+            const m = pattern.match(/^(日|月|火|水|木|金|土)曜日$/);
+            return m ? DOW_NAMES.indexOf(m[1]) : undefined;
+        }
+
+        // 選ばれている曜日タブの色と、その曜日(全期間)の勝率・平均差枚・プラス日の平均を出す。
+        // 1つの曜日が SUMMARY_GROUP_MIN_DAYS 日に満たないときは数字を出さない(日数だけ出す)。
+        let storeWeekdayStatsSeq = 0;
+        async function renderStoreWeekdayStats(pattern) {
+            const dow = weekdayOfPattern(pattern);
+            document.querySelectorAll('#storeWeekdayTabs button').forEach(b => {
+                b.classList.toggle('active', dow !== undefined && b.dataset.wd === (dow == null ? '' : String(dow)));
+            });
+            const el = document.getElementById('storeWeekdayStats');
+            if (!el) return;
+            const slug = storeHistoryState.slug;
+            const seq = ++storeWeekdayStatsSeq;
+            if (dow === undefined) { el.innerHTML = ''; return; } // 特定日などは数字を出さない
+            const rows = await getStoreAllDays(slug);
+            if (seq !== storeWeekdayStatsSeq || storeHistoryState.slug !== slug) return;
+            if (!rows) { el.innerHTML = ''; return; }
+
+            const sub = dow == null ? rows : rows.filter(r => {
+                const [y, m, d] = r.date.split('-').map(Number);
+                return new Date(y, m - 1, d).getDay() === dow;
+            });
+            const label = dow == null ? '全期間' : `全期間の${DOW_NAMES[dow]}曜日`;
+            if (!sub.length) { el.innerHTML = '<div class="wd-empty">該当する日がありません</div>'; return; }
+            const st = summaryStats(sub);
+            const dates = sub.map(r => r.date).sort();
+            const fmt = d => d.replace(/-/g, '/');
+            const enough = st.total_days >= SUMMARY_GROUP_MIN_DAYS;
+            el.innerHTML = `
+                <div class="ss-period">${label}: ${fmt(dates[0])}〜${fmt(dates[dates.length - 1])}・${st.total_days}日分</div>
+                <div class="ss-big">
+                    <div class="ss-tile"><div class="ss-label">勝率</div><div class="ss-num">${enough ? `${Math.round(st.rate * 100)}<small>%</small>` : '-'}</div><div class="ss-sub">${st.win_days}/${st.total_days}日</div></div>
+                    <div class="ss-tile"><div class="ss-label">平均差枚</div><div class="ss-num">${enough ? summaryAvgHtml(st, true) : '-'}</div></div>
+                    <div class="ss-tile"><div class="ss-label">プラス日の平均</div><div class="ss-num">${enough && st.plusAvg != null ? '+' + Math.round(st.plusAvg) + '<small>枚</small>' : '-'}</div></div>
+                </div>`;
+        }
+
+        let storeHistoryFilterSeq = 0;
         async function filterStoreHistory(pattern) {
             const { slug } = storeHistoryState;
             const moreBtn = document.getElementById('storeHistoryMoreBtn');
             const rowsEl = document.getElementById('storeHistoryRows');
+            const seq = ++storeHistoryFilterSeq;
+            renderStoreWeekdayStats(pattern);
 
             if (!pattern) {
                 moreBtn.style.display = '';
@@ -3285,12 +3667,10 @@
             moreBtn.style.display = 'none';
             rowsEl.innerHTML = '<tr><td colspan="2">読み込み中...</td></tr>';
 
-            const { data, error } = await sb.from(daysViewName())
-                .select(daysSelectCols())
-                .eq('slug', slug)
-                .order('date', { ascending: false });
+            const data = await getStoreAllDays(slug);
+            if (seq !== storeHistoryFilterSeq || storeHistoryState.slug !== slug) return;
 
-            if (error || !data) {
+            if (!data) {
                 rowsEl.innerHTML = '<tr><td colspan="2">データの取得に失敗しました</td></tr>';
                 return;
             }
