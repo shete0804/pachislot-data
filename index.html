@@ -1779,7 +1779,7 @@
             ).join('');
             // 有料側の列：未課金のときは店名も伏せる（名前が見えると、会員にならなくても中身が分かってしまうため）。
             // 左の列と同じ並びなので、行の対応は左を見れば分かる。
-            const paidName = r => currentIsPaid ? link(r) : `<span class="rank-name locked-value" style="color:#1b5e20; font-weight:bold;">${'█'.repeat(Math.min(10, Math.max(4, (r.name || '').length)))}</span>`;
+            const paidName = r => currentIsPaid ? link(r) : `<span class="rank-name locked-value" style="color:#757575; font-weight:bold;">${'█'.repeat(Math.min(10, Math.max(4, (r.name || '').length)))}</span>`;
             document.getElementById(ids.right).innerHTML = latestRanking.map(r =>
                 nameValueCardHtml(paidName(r), [
                     { label: `直近${n}回 平均差枚`, value: recentAvgText(recentMap[r.slug]) },
