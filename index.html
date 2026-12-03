@@ -123,6 +123,11 @@
         .btn, .btn-premium, [onclick] { cursor: pointer; }
         .btn { box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
         .btn:active { transform: translateY(1px); box-shadow: none; }
+        .rank-card { position: relative; }
+        .rank-card a.rank-name::before { content: ""; position: absolute; inset: 0; }
+        .rank-card a.store-link::after { content: none; }
+        .rank-card:has(a.rank-name)::after { content: "›"; position: absolute; right: 0.6rem; top: 0.4rem; font-size: 1.4rem; color: #F44336; font-weight: bold; }
+        .rank-card:has(a.rank-name):active { background: #fff3f2; }
         .result-table th { background: #FEEAE8; font-weight: 600; }
         .premium-card { position: relative; border: 2px solid #f0c040; }
         .cmp-chip { display: table; font-weight: bold; font-size: 0.95rem; padding: 0.25rem 0.7rem; border-radius: 6px; margin-bottom: 0.4rem; }
@@ -352,8 +357,8 @@
                 <h2>総合優良店TOP10（過去30日の実績）</h2>
                 <p style="color:#666; font-size:0.9rem; margin-bottom:0.75rem;">「平均差枚」「勝率」のどちらで並び替えるか選べます。</p>
                 <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
-                    <button class="btn" id="rankSortAvg" onclick="renderOverallRanking('avg')">平均差枚順</button>
-                    <button class="btn" id="rankSortWin" onclick="renderOverallRanking('win')" style="background:#ccc;">勝率順</button>
+                    <button class="btn" id="rankSortWin" onclick="renderOverallRanking('win')">勝率順</button>
+                    <button class="btn" id="rankSortAvg" onclick="renderOverallRanking('avg')" style="background:#ccc;">差枚順</button>
                 </div>
                 <div id="overallRankingView"><p style="text-align:center;color:#999;">読み込み中...</p></div>
             </div>
@@ -788,7 +793,7 @@
         // 持つRPC結果(get_overall_ranking/get_pattern_top3)を想定。
         function diffStatPairs(r) {
             return [
-                { label: '平均差枚', value: r.avg_diff != null ? `<span style="color:${r.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff >= 0 ? '+' : ''}${r.avg_diff}枚</span>` : '-' },
+                { label: '平均差枚', value: r.avg_diff != null ? `<span style="color:${r.avg_diff >= 0 ? '#2e7d32' : '#c62828'};">${r.avg_diff >= 0 ? '+' : ''}${Math.round(r.avg_diff)}枚</span>` : '-' },
                 { label: 'プラス日の平均', value: currentIsPaid
                     ? (r.avg_diff_positive != null ? `<span style="color:#2e7d32;">+${r.avg_diff_positive}枚</span>` : '-')
                     : '<span class="locked-value" style="color:#1b5e20;">+███</span>枚' },
@@ -850,14 +855,21 @@
                 return;
             }
             overallRankingData = rowsInPref(data);
-            renderOverallRanking('avg');
+            renderOverallRanking('win');
+        }
+
+        function winScore(r) {
+            const n = r.total_days || 0;
+            if (!n) return -1;
+            const p = (r.win_days || 0) / n, z = 1.96;
+            return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n);
         }
 
         function renderOverallRanking(sortBy) {
             document.getElementById('rankSortAvg').style.background = sortBy === 'avg' ? '#F44336' : '#ccc';
             document.getElementById('rankSortWin').style.background = sortBy === 'win' ? '#F44336' : '#ccc';
 
-            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff - a.avg_diff);
+            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
             const top10 = sorted.slice(0, 10);
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
@@ -866,7 +878,7 @@
             ])).join('');
             document.getElementById('overallRankingView').innerHTML = `
                 <div class="rank-list">${rows || '<p style="text-align:center;color:#999;">データなし</p>'}</div>
-                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・平均差枚が高い順(10日分以上データのある店舗のみ対象)。公開されていない日はマイナス扱いで勝率計算</p>
+                <p style="color:#999; font-size:0.8rem; margin-top:0.5rem;">過去30日・${sortBy === 'win' ? '勝率が高い順（日数が少ない店は下がります）' : '平均差枚が高い順'}。公開されていない日はマイナス扱いで勝率計算</p>
             `;
         }
 
@@ -1075,8 +1087,8 @@
                     : '<span style="color:#999;">該当なし</span>';
                 return `<div style="margin-bottom:0.75rem;"><div style="font-weight:bold; margin-bottom:0.3rem;">${label}（${d.getMonth() + 1}/${d.getDate()}）</div><div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${chips}</div></div>`;
             };
-            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日') + homePaidCta('各店の直近12回の実績は有料会員で見られます')
-                + '<div id="homeTodaySample"></div>';
+            // 今日の特定日ボタンのすぐ下に、トップ1店の見本と「直近12回は有料」の導線を置く。明日はその後。
+            el.innerHTML = block(today, '今日') + '<div id="homeTodaySample"></div>' + block(addDays(today, 1), '明日');
             renderHomeTodaySample(today);
         }
 
@@ -1100,8 +1112,11 @@
             if (!top) return;
             const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
             target.innerHTML = `
-                <div style="margin-top:0.9rem; font-weight:bold;">${pattern} いちばん強い店（見本）</div>
-                ${nameValueCardHtml(nameHtml, diffStatPairs(top))}`;
+                <div style="margin:0.2rem 0 0.75rem;">
+                    <div style="font-weight:bold; margin-bottom:0.3rem;">${pattern} いちばん強い店</div>
+                    ${nameValueCardHtml(nameHtml, diffStatPairs(top))}
+                    ${homePaidCta('この店の直近12回の実績は有料会員で見られます')}
+                </div>`;
         }
 
         async function showHomeDigest() {
@@ -1162,7 +1177,7 @@
             document.getElementById('homeRankSortWin').style.background = sortBy === 'win' ? '#F44336' : '#ccc';
             document.getElementById('homeRankSortAvg').style.background = sortBy === 'avg' ? '#F44336' : '#ccc';
 
-            const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? b.win_rate - a.win_rate : b.avg_diff - a.avg_diff);
+            const sorted = [...homeRankingData].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
             const top5 = sorted.slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                 ...diffStatPairs(r),
