@@ -122,6 +122,7 @@
         .mini-calendar td[onclick]:active { transform: scale(0.96); }
         .btn, .btn-premium, [onclick] { cursor: pointer; }
         .btn { box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .ph { display: inline-block; }
         .btn:active { transform: translateY(1px); box-shadow: none; }
         /* 選ばれていない側のボタンは、灰色（無効に見える）ではなく「白地・赤枠」にして、押せると分かるようにする */
         .btn.off { background: #fff; color: #F44336; border: 2px solid #F44336; padding: calc(0.75rem - 2px) calc(1.5rem - 2px); }
@@ -2940,6 +2941,46 @@
             }
         }
 
+
+        // 見出し・説明文の改行を、文節の切れ目（ひらがなから漢字・カタカナ・英数字・かぎ括弧に変わるところ、読点・句点・閉じ括弧のあと）にする。
+        // 「（過去/30日の実績）」「並び替える/か選べます」のような、言葉の途中の改行を防ぐ。
+        const PHRASE_TARGETS = 'h2, h3, h4, .search-box > p, .premium-cta p, .rank-card .stat-label';
+        function phraseSplit(t) {
+            const closers = '、。，．！？）」』】', openers = '（「『【';
+            const isHira = c => c >= 'ぁ' && c <= 'ゟ';
+            const out = []; let cur = '';
+            for (const c of t) {
+                const prev = cur[cur.length - 1];
+                if (cur && (openers.includes(c) || (isHira(prev) && !isHira(c) && !closers.includes(c) && c !== 'ー' && c.trim() !== ''))) { out.push(cur); cur = ''; }
+                cur += c;
+                if (closers.includes(c)) { out.push(cur); cur = ''; }
+            }
+            if (cur) out.push(cur);
+            return out;
+        }
+        function phrasify(root) {
+            root.querySelectorAll(PHRASE_TARGETS).forEach(el => {
+                if (el.dataset.noPhrase) return;
+                [...el.childNodes].forEach(n => {
+                    if (n.nodeType !== 3 || n.parentNode.classList.contains('ph')) return;
+                    const text = n.nodeValue;
+                    if (text.trim().length < 8 || !/[぀-ヿ一-鿿]/.test(text)) return;
+                    const frag = document.createDocumentFragment();
+                    phraseSplit(text).forEach(chunk => {
+                        if (chunk.length > 12) { frag.appendChild(document.createTextNode(chunk)); return; }
+                        const sp = document.createElement('span');
+                        sp.className = 'ph'; sp.textContent = chunk; frag.appendChild(sp);
+                    });
+                    el.replaceChild(frag, n);
+                });
+            });
+        }
+        let phraseTimer = null;
+        new MutationObserver(() => {
+            clearTimeout(phraseTimer);
+            phraseTimer = setTimeout(() => phrasify(document.body), 50);
+        }).observe(document.body, { childList: true, subtree: true });
+        phrasify(document.body);
     </script>
 </body>
 </html>
