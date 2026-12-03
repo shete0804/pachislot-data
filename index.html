@@ -109,7 +109,18 @@
             .rank-card { flex-wrap: wrap; }
             .rank-card .rank-stats { flex-basis: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; margin-top: 0.3rem; padding-left: 2.55rem; }
             .rank-card .rank-stats .stat-row { white-space: normal; }
+            /* 周年日カード：店名の長さで2段組と1段組が混ざってズレるので、スマホは必ず「店名が上・数字が全幅」にそろえる */
+            .rank-card .rank-main { flex: 1 1 100%; }
+            .rank-card .anniv-stats { flex: 1 1 100%; margin-top: 0.2rem; }
         }
+        /* タップできる所は、見た目で分かるようにする（店名リンク・カレンダーの日・チップ） */
+        a.store-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+        a.store-link::after { content: " ›"; font-weight: bold; text-decoration: none; display: inline-block; }
+        .mini-calendar td[onclick] { cursor: pointer; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.18); border-radius: 6px; }
+        .mini-calendar td[onclick]:active { transform: scale(0.96); }
+        .btn, .btn-premium, [onclick] { cursor: pointer; }
+        .btn { box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .btn:active { transform: translateY(1px); box-shadow: none; }
         .result-table th { background: #FEEAE8; font-weight: 600; }
         .premium-card { position: relative; border: 2px solid #f0c040; }
         .cmp-chip { display: table; font-weight: bold; font-size: 0.95rem; padding: 0.25rem 0.7rem; border-radius: 6px; margin-bottom: 0.4rem; }
@@ -158,7 +169,10 @@
 <body>
     <header>
         <h1>パチスロ周年日検索</h1>
-        <p>東京のパチスロ店舗の周年イベント日を検索</p>
+        <p><span id="prefLead">東京</span>のパチスロ店舗の周年イベント日を検索</p>
+        <div id="prefSelectWrap" style="display:none; margin-top:0.75rem;">
+            <select id="prefSelect" aria-label="都道府県" onchange="changePref(this.value)" style="padding:0.4rem 0.8rem; border-radius:4px; border:none; font-size:0.95rem; max-width:100%;"></select>
+        </div>
         <div id="authBar" style="margin-top:1rem; font-size:0.9rem;"></div>
     </header>
 
@@ -283,23 +297,11 @@
             <div id="byDate" class="subtab-content active">
                 <div class="search-box">
                     <h2>特定日カレンダー</h2>
-                    <p style="color:#666; font-size:0.9rem; margin-bottom:1rem;">背景の色・数字は「1のつく日」などの特定日パターンに該当する店舗数です。日付をクリックすると、パターンの内訳と具体的な店舗のランキングが見られます。</p>
-                    <div class="form-group">
-                        <label>月を選択</label>
-                        <select id="monthSelect" onchange="showCalendar()">
-                            <option value="1">1月</option>
-                            <option value="2">2月</option>
-                            <option value="3">3月</option>
-                            <option value="4">4月</option>
-                            <option value="5">5月</option>
-                            <option value="6">6月</option>
-                            <option value="7">7月</option>
-                            <option value="8">8月</option>
-                            <option value="9">9月</option>
-                            <option value="10">10月</option>
-                            <option value="11" selected>11月</option>
-                            <option value="12">12月</option>
-                        </select>
+                    <p style="color:#666; font-size:0.85rem; margin-bottom:0.75rem;">色は「1のつく日」などの特定日に当たる店の数です（濃いほど多い）。日付をタップすると、その日の内訳と店のランキングが見られます。</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                        <button id="patternPrevBtn" onclick="changePatternCalendarMonth(-1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">← 前月</button>
+                        <span id="patternCalendarLabel" style="font-weight:bold;"></span>
+                        <button id="patternNextBtn" onclick="changePatternCalendarMonth(1)" style="background:none; border:1px solid #ccc; padding:0.3rem 0.8rem; border-radius:4px; cursor:pointer;">次月 →</button>
                     </div>
                 </div>
                 <div id="calendarView" class="results"></div>
@@ -488,8 +490,108 @@
         let events = [];
         // 店舗マスタ（周年日を含む）。Supabaseから取得する（匿名キーでの公開列read専用）。
         // events（public_events.json）には周年日が無いため、周年系の判定には必ずこちらを使う。
+        // allStoresは全県ぶん、storesは「いま選んでいる県」だけ。画面の一覧・検索・カレンダーは
+        // すべてstoresを見る(県を切り替えるとstoresが入れ替わる)。storesBySlugは全県ぶん
+        // (お気に入りや店舗詳細は、選択中でない県の店でも開けるように)。
+        let allStores = [];
         let stores = [];
         let storesBySlug = {};
+
+        // 県ごとの設定。areaCentersは地図ピンの「区・市の目安位置」(住所の実座標が無い店の代替)で、
+        // キーは区・市名。地図の初期位置(center/zoom)も県ごと。ここに無い県(茨城・栃木・群馬など)は
+        // 店舗の座標の平均から初期位置を決め、実座標の無い店はピンを立てない。
+        const DEFAULT_PREF = '東京都';
+        const PREF_ORDER = ['東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県'];
+        const PREF_CONFIG = {
+            '東京都': {
+                center: [35.69, 139.75], zoom: 11,
+                areaCenters: {
+                    '千代田区': [35.6938, 139.7536], '中央区': [35.6704, 139.7720], '港区': [35.6581, 139.7516],
+                    '新宿区': [35.6938, 139.7036], '文京区': [35.7080, 139.7524], '台東区': [35.7128, 139.7800],
+                    '墨田区': [35.7107, 139.8014], '江東区': [35.6726, 139.8169], '品川区': [35.6092, 139.7303],
+                    '目黒区': [35.6414, 139.6983], '大田区': [35.5614, 139.7161], '世田谷区': [35.6464, 139.6530],
+                    '渋谷区': [35.6628, 139.6983], '中野区': [35.7074, 139.6639], '杉並区': [35.6996, 139.6364],
+                    '豊島区': [35.7260, 139.7159], '北区': [35.7527, 139.7338], '荒川区': [35.7362, 139.7832],
+                    '板橋区': [35.7513, 139.7093], '練馬区': [35.7357, 139.6516], '足立区': [35.7751, 139.8045],
+                    '葛飾区': [35.7434, 139.8470], '江戸川区': [35.7067, 139.8683],
+                    '八王子市': [35.6657, 139.3390], '町田市': [35.5460, 139.4380], '立川市': [35.6938, 139.4137],
+                    '日野市': [35.6714, 139.3953], '調布市': [35.6520, 139.5411], '府中市': [35.6690, 139.4775],
+                    '武蔵野市': [35.7181, 139.5661], '西東京市': [35.7257, 139.5382], '清瀬市': [35.7849, 139.5207],
+                    '東村山市': [35.7555, 139.4699], '小金井市': [35.6997, 139.5027], '小平市': [35.7279, 139.4779],
+                    '多摩市': [35.6368, 139.4463], '昭島市': [35.7059, 139.3542], '青梅市': [35.7879, 139.2757],
+                },
+            },
+            '神奈川県': {
+                center: [35.45, 139.45], zoom: 10,
+                areaCenters: {
+                    '横浜市': [35.4437, 139.6380], '川崎市': [35.5309, 139.7030], '相模原市': [35.5714, 139.3733],
+                    '横須賀市': [35.2813, 139.6722], '藤沢市': [35.3390, 139.4900], '平塚市': [35.3350, 139.3500],
+                    '茅ヶ崎市': [35.3330, 139.4030], '小田原市': [35.2645, 139.1520], '厚木市': [35.4430, 139.3620],
+                    '大和市': [35.4900, 139.4600], '海老名市': [35.4470, 139.3910], '鎌倉市': [35.3190, 139.5470],
+                    '秦野市': [35.3740, 139.2210], '伊勢原市': [35.3980, 139.3160], '座間市': [35.4890, 139.4080],
+                    '綾瀬市': [35.4350, 139.4290], '逗子市': [35.2950, 139.5800], '三浦市': [35.1450, 139.6220],
+                    '南足柄市': [35.3180, 139.1050],
+                },
+            },
+            '埼玉県': {
+                center: [35.9, 139.55], zoom: 10,
+                areaCenters: {
+                    'さいたま市': [35.8617, 139.6455], '川口市': [35.8077, 139.7241], '川越市': [35.9251, 139.4858],
+                    '所沢市': [35.7990, 139.4690], '越谷市': [35.8910, 139.7907], '草加市': [35.8254, 139.8054],
+                    '春日部市': [35.9750, 139.7524], '熊谷市': [36.1473, 139.3886], '上尾市': [35.9774, 139.5933],
+                    '新座市': [35.7940, 139.5654], '久喜市': [36.0623, 139.6667], '狭山市': [35.8530, 139.4120],
+                    '深谷市': [36.1980, 139.2810], '入間市': [35.8358, 139.3910], '三郷市': [35.8310, 139.8710],
+                    '朝霞市': [35.7970, 139.5930], '戸田市': [35.8175, 139.6778], '蕨市': [35.8262, 139.6791],
+                    '本庄市': [36.2437, 139.1903], '行田市': [36.1379, 139.4549], '加須市': [36.1310, 139.6020],
+                    '鴻巣市': [36.0653, 139.5224],
+                },
+            },
+            '千葉県': {
+                center: [35.6, 140.1], zoom: 10,
+                areaCenters: {
+                    '千葉市': [35.6074, 140.1065], '船橋市': [35.6947, 139.9826], '松戸市': [35.7877, 139.9030],
+                    '市川市': [35.7219, 139.9310], '柏市': [35.8676, 139.9756], '市原市': [35.4983, 140.1155],
+                    '木更津市': [35.3760, 139.9170], '成田市': [35.7760, 140.3180], '習志野市': [35.6810, 140.0230],
+                    '浦安市': [35.6531, 139.9020], '佐倉市': [35.7240, 140.2240], '八千代市': [35.7230, 140.1000],
+                    '流山市': [35.8560, 139.9030], '野田市': [35.9560, 139.8750], '我孫子市': [35.8650, 140.0290],
+                    '東金市': [35.5600, 140.3670], '茂原市': [35.4290, 140.2900], '館山市': [34.9960, 139.8700],
+                    '銚子市': [35.7340, 140.8270], '鎌ケ谷市': [35.7760, 140.0010], '四街道市': [35.6650, 140.1690],
+                    '君津市': [35.3310, 139.9030], '袖ケ浦市': [35.4300, 139.9540],
+                },
+            },
+        };
+
+        let currentPref = DEFAULT_PREF;
+
+        function prefShortName(pref) {
+            return pref.replace(/(都|府|県)$/, '');
+        }
+
+        // 「神奈川」「神奈川県」どちらで来ても県名に揃える(URLの?pref=用)
+        function normalizePref(text) {
+            if (!text) return null;
+            const t = String(text).trim();
+            return [...new Set([...PREF_ORDER, ...allStores.map(s => s.pref).filter(Boolean)])]
+                .find(p => p === t || prefShortName(p) === t) || null;
+        }
+
+        function availablePrefs() {
+            const present = new Set(allStores.map(s => s.pref).filter(Boolean));
+            const known = PREF_ORDER.filter(p => present.has(p));
+            const others = [...present].filter(p => !PREF_ORDER.includes(p)).sort((a, b) => a.localeCompare(b, 'ja'));
+            return [...known, ...others];
+        }
+
+        // 選択中の県の店舗ぶんの行だけを残す(RPCが県で絞れない間の、クライアント側の絞り込み)。
+        // slugを持つ行が対象。県が分からない店の行は残さない。
+        function rowsInPref(rows, pref = currentPref) {
+            return (rows || []).filter(r => storesBySlug[r.slug] && storesBySlug[r.slug].pref === pref);
+        }
+
+        // RPCは県で絞れないので、県が複数ある間は上位N件の取りこぼしを避けるため多めに取る
+        function rpcTopN(n) {
+            return n * Math.max(1, availablePrefs().length);
+        }
 
         // 店舗の「特定日」パターン（event_days列。例: 「7のつく日」「第1土曜日」「月と日がゾロ目の日」）
         // が、指定した日付に実際に当てはまるかどうかを判定する。
@@ -541,9 +643,13 @@
             // (プラスの日は必ずavg_diffとして公開される)。マイナスと分かっているので、
             // 表示されている数字と同じ「マイナス=赤」の配色を保ったまま赤ぼかしにする
             // (緑ぼかしは「プラス日の平均」のようにプラスと分かっている値の時だけ使う)。
-            // real_avg_diffが未選択(=未ログイン)なら「分かってるけど有料」の赤ぼかし、
-            // 選択済みなのにnull(=ログイン済みだがまだ復元できてない)なら「??」にする。
-            if (rec.real_avg_diff === undefined) {
+            // 有料会員でなければ(未ログイン/ログイン済みだが未課金のどちらも)「分かってるけど
+            // 有料」の赤ぼかし。real_avg_diffの有無(undefined/null)ではなくcurrentIsPaidで
+            // 判定する。premium_days_viewはログインしていれば列自体は取得できてしまうため、
+            // real_avg_diff === undefinedだけで見分けるとログイン済み未課金が「??」という
+            // 別の表示になってしまっていた(未ログインと同じぼかしにすべき)。
+            // 有料会員なのにnull(=まだ復元できてない)なら「??」にする。
+            if (!currentIsPaid) {
                 return '<span class="locked-value" style="color:#c62828;">-███</span>枚';
             }
             return '<span style="color:#999;">??枚</span>';
@@ -589,35 +695,45 @@
             return matched;
         }
 
-        // 区・市ごとのおおよその中心座標（ジオコーディングはせず、固定値で近似）
-        const WARD_CENTROIDS = {
-            '千代田区': [35.6938, 139.7536], '中央区': [35.6704, 139.7720], '港区': [35.6581, 139.7516],
-            '新宿区': [35.6938, 139.7036], '文京区': [35.7080, 139.7524], '台東区': [35.7128, 139.7800],
-            '墨田区': [35.7107, 139.8014], '江東区': [35.6726, 139.8169], '品川区': [35.6092, 139.7303],
-            '目黒区': [35.6414, 139.6983], '大田区': [35.5614, 139.7161], '世田谷区': [35.6464, 139.6530],
-            '渋谷区': [35.6628, 139.6983], '中野区': [35.7074, 139.6639], '杉並区': [35.6996, 139.6364],
-            '豊島区': [35.7260, 139.7159], '北区': [35.7527, 139.7338], '荒川区': [35.7362, 139.7832],
-            '板橋区': [35.7513, 139.7093], '練馬区': [35.7357, 139.6516], '足立区': [35.7751, 139.8045],
-            '葛飾区': [35.7434, 139.8470], '江戸川区': [35.7067, 139.8683],
-            '八王子市': [35.6657, 139.3390], '町田市': [35.5460, 139.4380], '立川市': [35.6938, 139.4137],
-            '日野市': [35.6714, 139.3953], '調布市': [35.6520, 139.5411], '府中市': [35.6690, 139.4775],
-            '武蔵野市': [35.7181, 139.5661], '西東京市': [35.7257, 139.5382], '清瀬市': [35.7849, 139.5207],
-            '東村山市': [35.7555, 139.4699], '小金井市': [35.6997, 139.5027], '小平市': [35.7279, 139.4779],
-            '多摩市': [35.6368, 139.4463], '昭島市': [35.7059, 139.3542], '青梅市': [35.7879, 139.2757],
-        };
-
         let storeMap = null;
+        let storeMapLayer = null;
+        let storeMapDirty = false;
 
-        function ensureStoreMap() {
-            if (storeMap) {
-                storeMap.invalidateSize();
-                return;
+        // 区・市名から目安座標を引く。完全一致→「横浜市港北区」→「横浜市」のように
+        // 先頭の市(〜市)に丸めて再検索、の順。
+        function areaCenterFor(pref, ward) {
+            const centers = (PREF_CONFIG[pref] || {}).areaCenters || {};
+            if (!ward) return null;
+            if (centers[ward]) return centers[ward];
+            const city = ward.match(/^.+?市/);
+            return city && centers[city[0]] ? centers[city[0]] : null;
+        }
+
+        // 初期位置: 県の設定があればそれ、無ければ(茨城など)店舗の実座標の平均、それも無ければ東京。
+        function prefMapView(pref) {
+            const cfg = PREF_CONFIG[pref];
+            if (cfg) return { center: cfg.center, zoom: cfg.zoom };
+            const pts = allStores.filter(s => s.pref === pref && s.lat != null && s.lng != null);
+            if (pts.length) {
+                return {
+                    center: [pts.reduce((a, s) => a + s.lat, 0) / pts.length, pts.reduce((a, s) => a + s.lng, 0) / pts.length],
+                    zoom: 10,
+                };
             }
-            storeMap = L.map('storeMap').setView([35.69, 139.75], 11);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap contributors',
-                maxZoom: 18,
-            }).addTo(storeMap);
+            return { center: PREF_CONFIG[DEFAULT_PREF].center, zoom: PREF_CONFIG[DEFAULT_PREF].zoom };
+        }
+
+        function renderStoreMapMarkers() {
+            if (!storeMap) return;
+            storeMapDirty = false;
+            if (storeMapLayer) storeMapLayer.clearLayers();
+            else storeMapLayer = L.layerGroup().addTo(storeMap);
+            if (myLocationMarker) {
+                storeMap.removeLayer(myLocationMarker);
+                myLocationMarker = null;
+            }
+            const view = prefMapView(currentPref);
+            storeMap.setView(view.center, view.zoom);
 
             stores.forEach(s => {
                 let pos;
@@ -625,16 +741,31 @@
                     // p-world.co.jpの番地まで含む住所をジオコーディングした実座標
                     pos = [s.lat, s.lng];
                 } else {
-                    const c = WARD_CENTROIDS[s.ward];
+                    const c = areaCenterFor(s.pref, s.ward);
                     if (!c) return;
                     // 実座標が無い店舗だけ、区・市中心+ランダムずらしで近似表示（目安）
                     const jitter = () => (Math.random() - 0.5) * 0.015;
                     pos = [c[0] + jitter(), c[1] + jitter()];
                 }
-                const marker = L.marker(pos).addTo(storeMap);
+                const marker = L.marker(pos).addTo(storeMapLayer);
                 const approxNote = (s.lat == null || s.lng == null) ? '<br><span style="color:#999;font-size:0.8rem;">※区・市の目安位置です</span>' : '';
                 marker.bindPopup(`<a href="#" onclick="showStoreDetail('${s.slug.replace(/'/g, "\\'")}'); return false;">${s.name}</a><br>${s.ward || ''}${approxNote}`);
             });
+        }
+
+        function ensureStoreMap() {
+            if (storeMap) {
+                storeMap.invalidateSize();
+                // 県を切り替えた後に初めて開いたとき、大きさが確定してからピンと位置を作り直す
+                if (storeMapDirty) renderStoreMapMarkers();
+                return;
+            }
+            storeMap = L.map('storeMap');
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 18,
+            }).addTo(storeMap);
+            renderStoreMapMarkers();
         }
 
         // ランキングタブ（日付に依存しない、全体の優良店ランキング）
@@ -696,7 +827,7 @@
         function populateRankingWardSelect() {
             const wards = [...new Set(stores.map(s => s.ward).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
             const sel = document.getElementById('rankingWard');
-            sel.innerHTML = '<option value="">東京都全体</option>' + wards.map(w => `<option value="${w}">${w}</option>`).join('');
+            sel.innerHTML = `<option value="">${currentPref}全体</option>` + wards.map(w => `<option value="${w}">${w}</option>`).join('');
         }
 
         async function loadRankingTab() {
@@ -716,7 +847,7 @@
                 document.getElementById('overallRankingView').innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
-            overallRankingData = data || [];
+            overallRankingData = rowsInPref(data);
             renderOverallRanking('avg');
         }
 
@@ -747,7 +878,7 @@
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
-            const top5 = (data || []).slice(0, 5);
+            const top5 = rowsInPref(data).slice(0, 5);
             const rows = top5.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                 { label: '直近7日平均', value: `${r.avg_short >= 0 ? '+' : ''}${r.avg_short}枚（${r.sample_count}日分）` },
                 { label: '30日比', value: (r.diff >= 0 ? '+' : '') + r.diff },
@@ -762,15 +893,16 @@
             const ward = document.getElementById('rankingWard').value || null;
             const el = document.getElementById('patternTop3View');
             el.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const { data, error } = await sb.rpc('get_pattern_top3', { patterns: COMMON_PATTERNS, period_days: 90, top_n: 3, target_ward: ward });
+            const { data, error } = await sb.rpc('get_pattern_top3', { patterns: COMMON_PATTERNS, period_days: 90, top_n: rpcTopN(3), target_ward: ward });
             if (error) {
                 console.error('パターン別TOP3の取得に失敗しました', error);
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
             const byPattern = {};
-            (data || []).forEach(r => {
-                (byPattern[r.pattern] ||= []).push(r);
+            rowsInPref(data).forEach(r => {
+                const list = (byPattern[r.pattern] ||= []);
+                if (list.length < 3) list.push(r);
             });
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
@@ -790,8 +922,71 @@
                 console.error('店舗データの取得に失敗しました', error);
                 return;
             }
-            stores = data;
+            allStores = data;
             storesBySlug = Object.fromEntries(data.map(s => [s.slug, s]));
+            initPref();
+        }
+
+        // 初期の県: URLの?pref=(「神奈川」でも「神奈川県」でも可) → 前回選んだ県 → 東京都。
+        // データに店舗がある県だけが選べる。
+        function initPref() {
+            const prefs = availablePrefs();
+            let wanted = null;
+            try { wanted = normalizePref(new URLSearchParams(location.search).get('pref')); } catch (e) { /* 無視 */ }
+            if (!wanted) {
+                try { wanted = normalizePref(localStorage.getItem('pref')); } catch (e) { /* 無視 */ }
+            }
+            currentPref = prefs.includes(wanted) ? wanted : (prefs.includes(DEFAULT_PREF) ? DEFAULT_PREF : (prefs[0] || DEFAULT_PREF));
+            stores = allStores.filter(s => s.pref === currentPref);
+            renderPrefChrome();
+        }
+
+        // 県セレクタ・タイトル・見出しの県名を、選択中の県に合わせる。
+        // 県が1つしかない間はセレクタを出さない(東京だけの今の公開状態を変えない)。
+        function renderPrefChrome() {
+            const prefs = availablePrefs();
+            const wrap = document.getElementById('prefSelectWrap');
+            const sel = document.getElementById('prefSelect');
+            sel.innerHTML = prefs.map(p => `<option value="${p}"${p === currentPref ? ' selected' : ''}>${p}</option>`).join('');
+            wrap.style.display = prefs.length > 1 ? 'block' : 'none';
+            document.getElementById('prefLead').textContent = prefShortName(currentPref);
+            document.title = `パチスロ周年日検索 - ${prefShortName(currentPref)}`;
+        }
+
+        // 県を切り替える。一覧・カレンダー・ランキング・地図は、storesが入れ替わるのに合わせて
+        // すべて作り直す。前の県の検索結果は残さない。
+        function changePref(pref) {
+            if (!availablePrefs().includes(pref) || pref === currentPref) return;
+            currentPref = pref;
+            stores = allStores.filter(s => s.pref === currentPref);
+            try { localStorage.setItem('pref', pref); } catch (e) { /* 無視 */ }
+            try {
+                const url = new URL(location.href);
+                url.searchParams.set('pref', prefShortName(pref));
+                history.replaceState(null, '', url);
+            } catch (e) { /* file://などでは無視 */ }
+            renderPrefChrome();
+
+            ['searchResults', 'reverseResults', 'patternResults', 'calendarDayDetail', 'upcomingDayDetail'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+            document.getElementById('storeName').value = '';
+            document.getElementById('locationStatus').textContent = '';
+            // 別の県の店の詳細を開いたままにしない
+            const detail = document.getElementById('storeDetail');
+            if (detail.classList.contains('active')) backToTabFromBreadcrumb('home');
+
+            populatePatternSelect();
+            showUpcomingAnniversaries();
+            showCalendar();
+            showStores();
+            showHomeDigest();
+            storeMapDirty = true;
+            if (document.getElementById('stores').classList.contains('active')) ensureStoreMap();
+            if (rankingLoaded) {
+                populateRankingWardSelect();
+                loadRankingTab();
+            }
         }
 
         window.addEventListener('scroll', () => {
@@ -878,7 +1073,33 @@
                     : '<span style="color:#999;">該当なし</span>';
                 return `<div style="margin-bottom:0.75rem;"><div style="font-weight:bold; margin-bottom:0.3rem;">${label}（${d.getMonth() + 1}/${d.getDate()}）</div><div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${chips}</div></div>`;
             };
-            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日') + homePaidCta('各店の直近12回の実績は有料会員で見られます');
+            el.innerHTML = block(today, '今日') + block(addDays(today, 1), '明日') + homePaidCta('各店の直近12回の実績は有料会員で見られます')
+                + '<div id="homeTodaySample"></div>';
+            renderHomeTodaySample(today);
+        }
+
+        // 無料の見本：今日（なければ明日）いちばん該当店が多いパターンの「トップ1店」だけを、
+        // 有料ボタンの下に置く。直近12回を見たくなる導線。数字の一部は currentIsPaid に応じてぼかす。
+        async function renderHomeTodaySample(today) {
+            const target = document.getElementById('homeTodaySample');
+            if (!target) return;
+            const pickTopPattern = d => {
+                const counts = {};
+                stores.forEach(s => matchingPatternsForDate(s.event_days, d).forEach(p => {
+                    if (COMMON_PATTERNS.includes(p)) counts[p] = (counts[p] || 0) + 1;
+                }));
+                const e = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+                return e.length ? e[0][0] : null;
+            };
+            const pattern = pickTopPattern(today) || pickTopPattern(addDays(today, 1));
+            if (!pattern) return;
+            const data = await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(1), target_ward: null }));
+            const top = data ? rowsInPref(data)[0] : null;
+            if (!top) return;
+            const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${top.slug.replace(/'/g, "\\'")}'); return false;">${top.name}</a>`;
+            target.innerHTML = `
+                <div style="margin-top:0.9rem; font-weight:bold;">${pattern} いちばん強い店（見本）</div>
+                ${nameValueCardHtml(nameHtml, diffStatPairs(top))}`;
         }
 
         async function showHomeDigest() {
@@ -931,7 +1152,7 @@
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
-            homeRankingData = data || [];
+            homeRankingData = rowsInPref(data);
             renderHomeRanking('win');
         }
 
@@ -1104,7 +1325,10 @@
 
             // --- カードの一覧（日付が近い順）。古い横長カード(wide-card)は店舗名が長いと
             // 見にくかったため、ランキングタブと同じカード形式(rank-card)に統一する ---
-            const cardsHtml = upcoming.map(u => {
+            // 並び順：日付が近い順。同じ日の中では前回の差枚が多い店が上（記録なしは最後）
+            const lastDiffOf = u => { const r = recordBySlug[u.store.slug]; const v = r ? effectiveDiff(r) : null; return v == null ? -Infinity : v; };
+            const upcomingSorted = [...upcoming].sort((a, b) => (a.day - b.day) || (lastDiffOf(b) - lastDiffOf(a)));
+            const cardsHtml = upcomingSorted.map(u => {
                 const record = recordBySlug[u.store.slug];
                 const history = historyBySlug[u.store.slug] || [];
                 const recordText = diffDisplayText(record);
@@ -1199,6 +1423,10 @@
                 return { store: u.store, record, history };
             }));
 
+            // 並び順：前回の差枚が多い店が上（狙う店を決めるときに一番知りたい数字。記録なしは最後）
+            const lastDiff = r => { const v = r ? effectiveDiff(r) : null; return v == null ? -Infinity : v; };
+            rows.sort((a, b) => lastDiff(b.record) - lastDiff(a.record));
+
             const cardsHtml = rows.map(({ store, record, history }) => {
                 return `
                 <div class="rank-card">
@@ -1220,7 +1448,7 @@
 
             detailEl.innerHTML = `
                 <div class="search-box" style="margin-top:1rem;">
-                    <h4>${dayStores[0].date.getMonth() + 1}/${dayStores[0].date.getDate()} の周年店舗</h4>
+                    <h4>${dayStores[0].date.getMonth() + 1}/${dayStores[0].date.getDate()} の周年店舗（前回の差枚が多い順）</h4>
                     <div class="rank-list">${cardsHtml}</div>
                 </div>
             `;
@@ -1326,15 +1554,35 @@
             return byDay;
         }
 
+        // 周年日カレンダーと同じ操作（← 前月 / 次月 →）。今月から12か月先まで移動できる。
+        let patternCalendarState = { year: 0, month: 0 };
+        async function changePatternCalendarMonth(delta) {
+            let { year, month } = patternCalendarState;
+            month += delta;
+            if (month < 1) { month = 12; year -= 1; }
+            if (month > 12) { month = 1; year += 1; }
+            const idx = upcomingMonthIndex(year, month);
+            if (idx < 0 || idx > 11) return;
+            patternCalendarState = { year, month };
+            await showCalendar();
+        }
+
         async function showCalendar() {
-            const month = document.getElementById('monthSelect').value;
-            const monthNum = parseInt(month, 10);
+            const now = new Date();
+            if (!patternCalendarState.year) {
+                patternCalendarState = { year: now.getFullYear(), month: now.getMonth() + 1 };
+            }
+            const monthNum = patternCalendarState.month;
+            document.getElementById('patternCalendarLabel').textContent = `${patternCalendarState.year}年${monthNum}月`;
+            const pIdx = upcomingMonthIndex(patternCalendarState.year, monthNum);
+            document.getElementById('patternPrevBtn').disabled = pIdx <= 0;
+            document.getElementById('patternNextBtn').disabled = pIdx >= 11;
 
             document.getElementById('calendarView').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
             document.getElementById('calendarDayDetail').innerHTML = '';
 
             const today = new Date();
-            const yearForPatterns = today.getFullYear();
+            const yearForPatterns = patternCalendarState.year;
             const byDay = computeMonthPatternCounts(monthNum, yearForPatterns);
             const maxCount = Math.max(0, ...Object.values(byDay).map(d => d.storeCount));
 
@@ -1348,31 +1596,24 @@
                 return { bg: '#1b5e20', fg: '#fff' };
             }
 
-            let html = '<table style="width:100%; table-layout:fixed; border-collapse: collapse;">';
-            html += '<tr>' + ['日', '月', '火', '水', '木', '金', '土'].map(d => `<th style="padding:0.3rem 0.1rem; border:1px solid #ddd; font-size:0.8rem;">${d}</th>`).join('') + '</tr>';
-
+            // 周年日カレンダーと同じ見た目（mini-calendar：日付・店数）。タップできる日は枠付き。
             const firstDay = new Date(yearForPatterns, monthNum - 1, 1).getDay();
             const daysInMonth = new Date(yearForPatterns, monthNum, 0).getDate();
-
-            let day = 1;
-            for (let w = 0; w < 6; w++) {
-                html += '<tr>';
-                for (let d = 0; d < 7; d++) {
-                    if ((w === 0 && d < firstDay) || day > daysInMonth) {
-                        html += '<td style="padding:0.3rem 0.1rem; border:1px solid #ddd; background:#f9f9f9;"></td>';
-                    } else {
-                        const info = byDay[day];
-                        const c = cellColor(info.storeCount);
-                        html += `<td style="padding:0.3rem 0.1rem; border:1px solid #ddd; background:${c.bg}; color:${c.fg}; vertical-align:top; text-align:center; cursor:pointer; overflow:hidden;" onclick="showCalendarDayRanking(${monthNum}, ${day})">
-                            <div style="font-weight:bold; font-size:0.85rem;">${day}</div>
-                            ${info.storeCount ? `<div style="font-size:0.65rem; white-space:nowrap;">${info.storeCount}店</div>` : ''}
-                        </td>`;
-                        day++;
-                    }
-                }
-                html += '</tr>';
+            let html = '<table class="mini-calendar"><tr>' + ['日', '月', '火', '水', '木', '金', '土'].map(d => `<th>${d}</th>`).join('') + '</tr><tr>';
+            for (let i = 0; i < firstDay; i++) html += '<td></td>';
+            let col = firstDay;
+            for (let day = 1; day <= daysInMonth; day++) {
+                const info = byDay[day];
+                const c = cellColor(info.storeCount);
+                const isToday = new Date(yearForPatterns, monthNum - 1, day).getTime() === new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+                html += `<td class="${isToday ? 'today' : ''}" style="background:${c.bg}; color:${c.fg}; cursor:pointer;" onclick="showCalendarDayRanking(${monthNum}, ${day})">
+                    <div class="day-num">${day}</div>
+                    ${info.storeCount ? `<div class="day-count">${info.storeCount}店</div>` : ''}
+                </td>`;
+                col++;
+                if (col % 7 === 0 && day < daysInMonth) html += '</tr><tr>';
             }
-            html += '</table><p style="color:#999; font-size:0.85rem; margin-top:0.5rem;">数字は「1のつく日」など何らかの特定日パターンに該当する店舗数です。日付をクリックするとパターンの内訳と店舗ランキングが見られます<br>緑が濃いほど該当店舗数が多い日、灰色は該当なしです</p>';
+            html += '</tr></table>';
 
             document.getElementById('calendarView').innerHTML = html;
         }
@@ -1429,7 +1670,7 @@
         }
 
         async function showCalendarDayRanking(monthNum, day) {
-            const dateObj = new Date(new Date().getFullYear(), monthNum - 1, day);
+            const dateObj = new Date(patternCalendarState.year || new Date().getFullYear(), monthNum - 1, day);
             const dateStr = `${dateObj.getFullYear()}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             const detailEl = document.getElementById('calendarDayDetail');
             detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
@@ -1950,7 +2191,7 @@
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
             }
-            const cards = data.slice(0, 10).map(r => nameValueCardHtml(
+            const cards = rowsInPref(data, storesBySlug[storeCalendarState.slug]?.pref || currentPref).slice(0, 10).map(r => nameValueCardHtml(
                 `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`,
                 [
                     { label: 'プラス日の平均', value: r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-' },
@@ -2457,7 +2698,9 @@
             const selfSlug = storeCalendarState.slug;
             const [mm, dd] = mmdd.split('-').map(Number);
             const mmddSet = rangeDays > 0 ? dateRangeMMDDSet(mm, dd, rangeDays) : new Set([mmdd]);
-            const candidates = stores.filter(s => s.anniversary_date && mmddSet.has(s.anniversary_date) && s.slug !== selfSlug);
+            // 比較相手は、見ている店と同じ県の店だけ(選択中の県ではなく、その店の県)
+            const selfPref = storesBySlug[selfSlug]?.pref || currentPref;
+            const candidates = allStores.filter(s => s.pref === selfPref && s.anniversary_date && mmddSet.has(s.anniversary_date) && s.slug !== selfSlug);
             if (candidates.length === 0) return [];
             const slugs = candidates.map(s => s.slug);
             const { data, error } = await sb.from(daysViewName()).select(`slug,${daysSelectCols()}`).in('slug', slugs);
@@ -2517,9 +2760,12 @@
             // 店名だと「本当にデータがあるのか」が伝わらず訴求力が弱いとの指摘のため。
             const topN = currentSession ? 10 : 3;
             const annMatch = pattern.match(/^周年日\((\d+)\/(\d+)\)$/);
+            // get_pattern_top3は県で絞れないので、全県ぶん多めに取って、見ている店と同じ県の行だけ残す
+            const comparePref = storesBySlug[storeCalendarState.slug]?.pref || currentPref;
+            const rpcData = annMatch ? null : await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: rpcTopN(topN), target_ward: null }));
             const data = annMatch
                 ? await fetchAnniversaryCompareTop(`${annMatch[1].padStart(2, '0')}-${annMatch[2].padStart(2, '0')}`, topN, rangeDays || 0)
-                : await rpcWithRetry(() => sb.rpc('get_pattern_top3', { patterns: [pattern], period_days: 365, top_n: topN, target_ward: null }));
+                : (rpcData === null ? null : rowsInPref(rpcData, comparePref).slice(0, topN));
             if (data === null) {
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
