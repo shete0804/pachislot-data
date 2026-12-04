@@ -2963,7 +2963,7 @@
         }
 
         // 直近30日の県平均(勝率・平均差枚)。get_overall_ranking の店ごとの値を、日数で重みをつけて合算する。
-        // 平均差枚は、県内の全店・全日の実数が揃っているときだけ出す(揃っていない日を除いた平均はプラス寄りに偏る)。
+        // 平均差枚は、店ごとの平均差枚(avg_diff)を、実数のある日数(sample_count)で重みをつけて合算する。
         let overall30Cache = null;
         async function getOverall30() {
             if (!overall30Cache) {
@@ -2983,7 +2983,7 @@
                 stores: rows.length,
                 total,
                 rate: total ? Math.round((win / total) * 100) : null,
-                avg: (total && sample === total) ? sum / sample : null,
+                avg: sample ? sum / sample : null,
             };
         }
 
@@ -3011,22 +3011,34 @@
                     <td>${st.rate}%</td>
                     <td style="color:${color(rateDiff >= 0)};">${rateDiff >= 0 ? '+' : ''}${rateDiff}pt</td>
                 </tr>`;
+            // 平均差枚は、他の欄(ランキング・直近の優良店)と同じく get_overall_ranking(30日)の値を使う。
+            // 自店もこの結果の自店の行から取る(店舗ページ側の全日実数に依存しない)。
+            const selfRow = (data || []).find(r => r.slug === slug);
+            const storeAvgRpc = selfRow && selfRow.sample_count > 0 ? Number(selfRow.avg_diff) : null;
             let avgRow;
-            if (storeAvg != null && st.avg != null) {
-                const d = storeAvg - st.avg;
-                avgRow = `
+            if (storeAvgRpc != null && st.avg != null) {
+                const d = storeAvgRpc - st.avg;
+                const blur = v => `<span class="locked-value">+██</span>枚`;
+                // 未課金は色・符号から正負が分からないよう、色もつけない
+                avgRow = currentIsPaid ? `
                 <tr>
                     <td>平均差枚</td>
-                    <td style="color:${color(d >= 0)}; font-weight:bold;">${fmtAvg(storeAvg)}</td>
+                    <td style="color:${color(d >= 0)}; font-weight:bold;">${fmtAvg(storeAvgRpc)}</td>
                     <td>${fmtAvg(st.avg)}</td>
                     <td style="color:${color(d >= 0)};">${d >= 0 ? '+' : ''}${Math.round(d * 10) / 10}枚</td>
+                </tr>` : `
+                <tr>
+                    <td>平均差枚</td>
+                    <td style="font-weight:bold;">${blur()}</td>
+                    <td>${blur()}</td>
+                    <td>${blur()}</td>
                 </tr>`;
             } else {
                 avgRow = `
                 <tr>
                     <td>平均差枚</td>
-                    <td style="color:#999;">${storeAvg != null ? fmtAvg(storeAvg) : '??枚'}</td>
-                    <td style="color:#999;">${st.avg != null ? fmtAvg(st.avg) : '??枚'}</td>
+                    <td style="color:#999;">-</td>
+                    <td style="color:#999;">${st.avg != null ? (currentIsPaid ? fmtAvg(st.avg) : '<span class="locked-value">+██</span>枚') : '-'}</td>
                     <td style="color:#999;">-</td>
                 </tr>`;
             }
