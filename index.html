@@ -2129,81 +2129,155 @@
             return `<span style="color:${v >= 0 ? '#2e7d32' : '#c62828'};">${v >= 0 ? '+' : ''}${v}枚</span>`;
         }
 
-        async function showCalendarDayRanking(monthNum, day) {
-            const dateObj = new Date(patternCalendarState.year || new Date().getFullYear(), monthNum - 1, day);
-            const dateStr = `${dateObj.getFullYear()}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            const detailEl = document.getElementById('calendarDayDetail');
-            detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            // カレンダーの下に結果が出るだけだと、タップした位置によっては画面外で
-            // 何も起きたように見えないため、タップした瞬間にすぐ結果欄までスクロールする
-            detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // ---- 日付を決めて探す ----
+        // 行く日を決めたユーザー向け。その日に当たるパターン(Nのつく日・毎月N日・曜日・ゾロ目・周年日)を
+        // 全部まとめて、1つのランキングにする。同じ店が複数に当たっても1店として並べる。
+        // 有料会員: パターンに当たる直近N回と周年日の勝率をまとめた「強さ」順。
+        // 未課金: 数字が見える範囲(直近1回の差枚)の順。
+        const dateRankCtx = {};
 
-            // 日付逆引きと同じロジック：その日に実際にevent_daysパターンが当てはまる店舗だけを対象にする
-            const matchingStores = stores.filter(s => matchesEventDay(s.event_days, dateObj));
-            if (matchingStores.length === 0) {
-                detailEl.innerHTML = '<p style="text-align:center;color:#999;">該当店舗なし</p>';
-                return;
-            }
-
-            // 「どのパターンが何件か」の内訳(B案)。同じ店が複数パターンに該当する日もあるため、
-            // 件数はパターンごと・店舗の重複ありでカウントする。
-            const patternCounts = {};
-            matchingStores.forEach(s => {
-                matchingPatternsForDate(s.event_days, dateObj).forEach(p => {
-                    patternCounts[p] = (patternCounts[p] || 0) + 1;
-                });
+        function dateCandidates(dateObj) {
+            const mmdd = `${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+            const out = [];
+            stores.forEach(s => {
+                const patterns = matchingPatternsForDate(s.event_days, dateObj);
+                const anniv = !!s.anniversary_date && s.anniversary_date === mmdd;
+                if (patterns.length || anniv) out.push({ slug: s.slug, name: s.name, ward: s.ward || '', patterns, anniv });
             });
-            const patternBreakdownHtml = Object.entries(patternCounts)
-                .sort((a, b) => b[1] - a[1])
-                .map(([p, n]) => `<span class="best-pattern-chip">${p} ${n}件</span>`)
-                .join(' ');
+            return out;
+        }
 
-            const matched = await fetchLatestMatchForStores(
-                matchingStores.map(s => s.slug),
-                (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)
-            );
-            const latestRanking = matchingStores.map(s => ({
-                slug: s.slug, name: s.name, latest: matched[s.slug] || null,
-            })).sort((a, b) => {
+        async function buildDateRows(dateObj, dateStr, n) {
+            const cands = dateCandidates(dateObj);
+            if (cands.length === 0) return [];
+            const mmdd = dateStr.slice(5);
+            const withPat = cands.filter(c => c.patterns.length);
+            const [matched, recentMap, annivHist] = await Promise.all([
+                fetchLatestMatchForStores(withPat.map(c => c.slug), (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)),
+                currentIsPaid && withPat.length ? loadRecentPatternAvg(dateStr, n) : Promise.resolve({}),
+                Promise.all(cands.filter(c => c.anniv).map(async c => [c.slug, await fetchAnniversaryHistory(c.slug, mmdd, Math.min(n, 8))])),
+            ]);
+            const annivMap = Object.fromEntries(annivHist);
+            const rows = cands.map(c => {
+                const annivRecs = annivMap[c.slug] || [];
+                const latest = matched[c.slug] || (annivRecs.length ? annivRecs[0] : null);
+                const recent = c.patterns.length ? recentMap[c.slug] : undefined;
+                let score = null;
+                if (currentIsPaid) {
+                    let wins = 0, total = 0;
+                    if (recent && recent.win_rate != null) { total += recent.times; wins += Math.round(recent.win_rate * recent.times / 100); }
+                    annivRecs.forEach(r => { const v = effectiveDiff(r); if (v != null) { total++; if (v > 0) wins++; } });
+                    score = winScore({ total_days: total, win_days: wins });
+                }
+                return { ...c, latest, recent, annivRecs, score };
+            });
+            const latestVal = r => effectiveDiff(r.latest) ?? -Infinity;
+            rows.sort((a, b) => {
+                if (currentIsPaid && a.score !== b.score) return b.score - a.score;
                 if (!a.latest && !b.latest) return 0;
                 if (!a.latest) return 1;
                 if (!b.latest) return -1;
-                return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
+                return latestVal(b) - latestVal(a);
             });
+            return rows;
+        }
 
-            const recentMap = await loadRecentPatternAvg(dateStr, 6);
-            calDayContext = { dateStr, latestRanking };
-            detailEl.innerHTML = `
+        function dateChipsHtml(r) {
+            const chips = r.patterns.map(p => `<span class="best-pattern-chip">${p}</span>`);
+            if (r.anniv) chips.push('<span class="best-pattern-chip" style="background:#fff3e0; color:#e65100; font-weight:bold;">周年日</span>');
+            return `<div style="margin-top:0.2rem; display:flex; flex-wrap:wrap; gap:0.25rem;">${chips.join('')}</div>`;
+        }
+
+        function dateRankCardHtml(rank, nameHtml, r, pairs) {
+            const statsHtml = pairs.map(p => `<div class="stat-row"><span class="stat-label">${p.label}</span><span class="stat-value">${p.value}</span></div>`).join('');
+            return `
+                <div class="rank-card">
+                    <div class="rank-main">
+                        <div style="display:flex; gap:0.4rem; align-items:baseline; padding-right:1rem;"><b style="color:#e53935;">${rank}</b><span style="min-width:0; flex:1;">${nameHtml}</span></div>
+                        ${r.ward ? `<span class="rank-area">${r.ward}</span>` : ''}${dateChipsHtml(r)}
+                    </div>
+                    <div class="rank-stats">${statsHtml}</div>
+                </div>`;
+        }
+
+        function renderDateRows(elId, rows, n) {
+            const link = r => `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`;
+            document.getElementById(elId + 'Left').innerHTML = rows.map((r, i) =>
+                dateRankCardHtml(i + 1, link(r), r, [{ label: '直近1回', value: diffDisplayText(r.latest) }])
+            ).join('');
+            const paidName = r => currentIsPaid ? link(r) : `<span class="rank-name locked-value" style="color:#757575; font-weight:bold;">${'█'.repeat(Math.min(7, Math.max(4, (r.name || '').length)))}</span>`;
+            document.getElementById(elId + 'Right').innerHTML = rows.map((r, i) => {
+                const pairs = r.patterns.length
+                    ? [{ label: '平均差枚', value: recentAvgText(r.recent) }, { label: '勝率', value: recentWinText(r.recent) }]
+                    : [];
+                if (r.anniv) pairs.push({ label: '周年 勝率', value: winRateText(r.annivRecs, false, '年') });
+                return dateRankCardHtml(i + 1, paidName(r), r, pairs);
+            }).join('');
+            document.getElementById(elId + 'Chip').textContent = `直近${n}回`;
+        }
+
+        async function showDateRanking(outEl, dateStr, label, n = 6) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            outEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
+            const rows = await buildDateRows(dateObj, dateStr, n);
+            if (rows.length === 0) {
+                outEl.innerHTML = '<p style="text-align:center;color:#999;">該当店舗なし</p>';
+                return;
+            }
+            dateRankCtx[outEl.id] = { dateObj, dateStr, label };
+            const counts = {};
+            rows.forEach(r => {
+                r.patterns.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+                if (r.anniv) counts['周年日'] = (counts['周年日'] || 0) + 1;
+            });
+            const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1])
+                .map(([p, c]) => `<span class="best-pattern-chip">${p} ${c}件</span>`).join(' ');
+            const id = outEl.id;
+            outEl.innerHTML = `
                 <div class="search-box" style="margin-top:1rem;">
-                    <h4 style="margin-bottom:0.5rem;">${monthNum}月${day}日に該当するパターンの内訳</h4>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${patternBreakdownHtml}</div>
+                    <h4 style="margin-bottom:0.5rem;">${label}に当たるパターン</h4>
+                    <div style="display:flex; flex-wrap:wrap; gap:0.4rem;">${breakdown}</div>
                 </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>狙い日 ${monthNum}/${day} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
-                        <div class="rank-list" id="calLeftRows"></div>
+                        <h4><span class="cmp-chip free">直近1回</span>${label} ${currentIsPaid ? '強い順（勝率）' : '差枚の多い順'}<span style="white-space:nowrap;">（${rows.length}店）</span></h4>
+                        <div class="rank-list" id="${id}Left"></div>
                     </div>
-                    <div class="premium-card" id="calPremiumCard">
+                    <div class="premium-card">
                         <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid" id="calPaidChip">直近6回</span>
+                        <span class="cmp-chip paid" id="${id}Chip">直近${n}回</span>
                         <h4>平均差枚・勝率</h4>
                         <div style="margin-bottom:0.5rem;">
-                            <select id="calSel" onchange="changeCalCount(this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
-                                <option value="3">直近3回</option>
-                                <option value="6" selected>直近6回</option>
-                                <option value="12">直近12回</option>
-                                <option value="24">直近24回</option>
+                            <select onchange="changeDateCount('${id}', this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
+                                ${[3, 6, 12, 24].map(v => `<option value="${v}"${v === n ? ' selected' : ''}>直近${v}回</option>`).join('')}
                             </select>
                         </div>
-                        <div class="rank-list" id="calPremiumRows"></div>
+                        <div class="rank-list" id="${id}Right"></div>
                         ${currentIsPaid ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
                     </div>
                 </div>
             `;
-            renderCalRows(latestRanking, recentMap, 6);
+            renderDateRows(id, rows, n);
         }
 
-        let calDayContext = null;
+        async function changeDateCount(elId, value) {
+            const ctx = dateRankCtx[elId];
+            if (!ctx) return;
+            const n = parseInt(value, 10);
+            const rows = await buildDateRows(ctx.dateObj, ctx.dateStr, n);
+            renderDateRows(elId, rows, n);
+        }
+
+        async function showCalendarDayRanking(monthNum, day) {
+            const year = patternCalendarState.year || new Date().getFullYear();
+            const dateStr = `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const detailEl = document.getElementById('calendarDayDetail');
+            // カレンダーの下に結果が出るだけだと、タップした位置によっては画面外で
+            // 何も起きたように見えないため、タップした瞬間にすぐ結果欄までスクロールする
+            detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            await showDateRanking(detailEl, dateStr, `${monthNum}月${day}日`);
+        }
 
         function renderPairRows(ids, latestRanking, recentMap, n) {
             const link = r => `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\'")}'); return false;">${r.name}</a>`;
@@ -2222,20 +2296,8 @@
             document.getElementById(ids.chip).textContent = `直近${n}回`;
         }
 
-        const CAL_IDS = { left: 'calLeftRows', right: 'calPremiumRows', chip: 'calPaidChip' };
         const PAT_IDS = { left: 'patLeftRows', right: 'patPremiumRows', chip: 'patPaidChip' };
         let patContext = null;
-
-        function renderCalRows(latestRanking, recentMap, n) {
-            renderPairRows(CAL_IDS, latestRanking, recentMap, n);
-        }
-
-        async function changeCalCount(value) {
-            if (!calDayContext) return;
-            const n = parseInt(value, 10);
-            const recentMap = await loadRecentPatternAvg(calDayContext.dateStr, n);
-            renderCalRows(calDayContext.latestRanking, recentMap, n);
-        }
 
         async function loadPatternRecentAvg(pattern, n) {
             const map = {};
@@ -2254,73 +2316,8 @@
         async function reverseSearch() {
             const dateStr = document.getElementById('reverseDate').value;
             if (!dateStr) return;
-            const [y, m, d] = dateStr.split('-').map(Number);
-            const dateObj = new Date(y, m - 1, d);
-
-            // この日付が実際に各店の「特定日」パターン（event_days。例: 7のつく日、第1土曜日等）
-            // に当てはまる店舗だけを対象にする（単に実績記録がその日付にあるだけの店は含めない）
-            const matchingStores = stores.filter(s => matchesEventDay(s.event_days, dateObj));
-
-            if (matchingStores.length === 0) {
-                document.getElementById('reverseResults').innerHTML = '<p style="text-align:center;color:#999;">該当なし</p>';
-                return;
-            }
-
-            document.getElementById('reverseResults').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-
-            // 無料：該当する店舗の「直近1回」（＝自店のパターンに実際に当てはまる過去の記録の中で最新のもの）
-            const matched = await fetchLatestMatchForStores(
-                matchingStores.map(s => s.slug),
-                (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)
-            );
-            const latestRanking = matchingStores.map(s => ({
-                slug: s.slug, name: s.name, latest: matched[s.slug] || null,
-            })).sort((a, b) => {
-                if (!a.latest && !b.latest) return 0;
-                if (!a.latest) return 1;
-                if (!b.latest) return -1;
-                return (effectiveDiff(b.latest) ?? -Infinity) - (effectiveDiff(a.latest) ?? -Infinity);
-            });
-
-            // 有料：直近N回の平均差枚・勝率（店の順番は無料側と同じ。数字は有料会員のみ）
-            const RECENT_N = 6;
-            const recentMap = await loadRecentPatternAvg(dateStr, RECENT_N);
-            revContext = { dateStr, latestRanking };
-
-            document.getElementById('reverseResults').innerHTML = `
-                <div class="two-col">
-                    <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${dateStr} 平均差枚<span style="white-space:nowrap;">（${latestRanking.length}店）</span></h4>
-                        <div class="rank-list" id="revLeftRows"></div>
-                    </div>
-                    <div class="premium-card" id="revPremiumCard">
-                        <span class="premium-badge">有料版</span>
-                        <span class="cmp-chip paid" id="revPaidChip">直近6回</span>
-                        <h4>平均差枚・勝率</h4>
-                        <div style="margin-bottom:0.5rem;">
-                            <select id="revSel" onchange="changeRevCount(this.value)" style="font-size:0.85rem; padding:0.3rem 0.5rem;">
-                                <option value="3">直近3回</option>
-                                <option value="6" selected>直近6回</option>
-                                <option value="12">直近12回</option>
-                                <option value="24">直近24回</option>
-                            </select>
-                        </div>
-                        <div class="rank-list" id="revPremiumRows"></div>
-                        ${currentIsPaid ? '' : '<div class="premium-cta" style="margin-top:0.5rem;"><p>平均差枚は有料会員で見られます</p><span class="btn-premium" onclick="openLoginModal()">有料会員について見る</span></div>'}
-                    </div>
-                </div>
-            `;
-            renderPairRows(REV_IDS, latestRanking, recentMap, RECENT_N);
-        }
-
-        const REV_IDS = { left: 'revLeftRows', right: 'revPremiumRows', chip: 'revPaidChip' };
-        let revContext = null;
-
-        async function changeRevCount(value) {
-            if (!revContext) return;
-            const n = parseInt(value, 10);
-            const recentMap = await loadRecentPatternAvg(revContext.dateStr, n);
-            renderPairRows(REV_IDS, revContext.latestRanking, recentMap, n);
+            const [, m, d] = dateStr.split('-').map(Number);
+            await showDateRanking(document.getElementById('reverseResults'), dateStr, `${m}月${d}日`);
         }
 
         // パターン検索（「7のつく日」等そのものを対象に探す。特定の1日付には紐づかない）
