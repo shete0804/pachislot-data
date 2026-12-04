@@ -2926,9 +2926,15 @@
             const shortRows = data.filter(r => r.date >= sevenStr);
             const knownShort = shortRows.map(r => effectiveDiff(r)).filter(v => v != null);
             const avgShort = (knownShort.length === shortRows.length && shortRows.length > 0) ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
-            const avgShortText = avgShort != null
-                ? `<strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>`
-                : '<strong style="color:#999;">??枚</strong>';
+            const lockedAvgHtml = '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            const avgShortText = !currentIsPaid
+                ? `<strong>${lockedAvgHtml}</strong>`
+                : avgShort != null
+                    ? `<strong style="color:${avgShort >= 0 ? '#2e7d32' : '#c62828'};">${avgShort >= 0 ? '+' : ''}${Math.round(avgShort * 10) / 10}枚</strong>`
+                    : '<strong style="color:#999;">??枚</strong>';
+            const avgAllCellHtml = !currentIsPaid
+                ? lockedAvgHtml
+                : avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '??枚';
             const trendCompareText = (avgShort != null && avgAll != null)
                 ? ` ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong>`
                 : '';
@@ -2941,7 +2947,7 @@
                     <thead><tr><th>平均差枚</th><th>プラス日の平均</th><th>勝率</th></tr></thead>
                     <tbody>
                         <tr>
-                            <td style="color:${avgAll != null ? (avgAll >= 0 ? '#2e7d32' : '#c62828') : '#999'};">${avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '??枚'}</td>
+                            <td style="color:${(!currentIsPaid || avgAll == null) ? '#999' : (avgAll >= 0 ? '#2e7d32' : '#c62828')};">${avgAllCellHtml}</td>
                             <td>${avgPositiveHtml}</td>
                             <td>${winRate}%（${positive.length}/${total}日）</td>
                         </tr>
