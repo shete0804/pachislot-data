@@ -431,3 +431,7 @@ h2.chip-title { font-size: 12px; }
 #kishu-month td:not(:last-child) { white-space: nowrap; }
 @media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 @media (min-width: 768px) { .chips--conds { max-width: 720px; } }
+.chips--rate { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+.chips--rate button { padding: 2px 6px; white-space: normal; overflow-wrap: anywhere; }
+.rate-total { margin: 0 0 6px; font-weight: bold; }
+@media (min-width: 768px) { .chips--rate { max-width: 720px; } }

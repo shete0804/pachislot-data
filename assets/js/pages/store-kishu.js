@@ -38,7 +38,40 @@ export function kishuMonthCard(data) {
   return card('data', 'kishu-month', '📅 機種別の月間累計', content + paywallBox('すべての機種の月間累計を見る'));
 }
 
-const dummy = () => table(HEAD, [0, 1, 2].map(() => [locked('+███', '枚'), '███G', '██台', '████████']));
+export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
+
+const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
+const rateText = (rate) => `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
+const gText = (g) => `${g.toLocaleString('ja-JP')}G`;
+
+function rateBody(machine) {
+  const [rate, g] = machine.total;
+  const rows = machine.days.map(([date, r, games, units]) => [
+    `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`, rateText(r), gText(games), `${units}台`,
+  ]);
+  return `<h3 class="data-sub">${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
+    machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
+}
+
+// 集計は build_report.py が台数の多い3機種だけ作る。全機種と長い期間は有料
+export function kishuRateCard(data, index = 0, period = FREE_DAYS) {
+  const periods = PERIODS.map((n) => `<button type="button" data-rate-period="${n}" aria-pressed="${n === period}">${
+    n === FREE_DAYS ? '' : '🔒'}${n}日</button>`).join('');
+  let content;
+  if (period !== FREE_DAYS) {
+    content = table(RATE_HEAD, [0, 1, 2].map(() => ['██/██', locked('███', '%'), '███G', '██台']))
+      + paywallBox('90日・180日・365日の出率の推移を見る');
+  } else {
+    const machines = (data || []).map((m, i) => `<button type="button" data-rate-machine="${i}" aria-pressed="${
+      i === index}">${escapeHtml(m.name)}</button>`).join('');
+    content = (data?.length
+      ? `<div class="chips chips--rate">${machines}</div>${rateBody(data[index])}`
+      : '<p class="state">直近30日の台ごとのデータがありません</p>') + paywallBox('すべての機種の出率の推移を見る');
+  }
+  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<div class="chips chips--period">${periods}</div>${content}`);
+}
+
+const dummy = () => table(HEAD,[0, 1, 2].map(() => [locked('+███', '枚'), '███G', '██台', '████████']));
 
 function body(top, cond) {
   const name = cond === 'z' ? 'ゾロ目(11・22日)' : `${cond}のつく日`;

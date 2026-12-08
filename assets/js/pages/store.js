@@ -18,7 +18,9 @@ import {
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
-import { fetchKishuMonth, fetchKishuTop, kishuDayCard, kishuMonthCard } from './store-kishu.js';
+import {
+  fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard,
+} from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
 
@@ -179,7 +181,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -189,6 +191,7 @@ async function load(box) {
     fetchDist(number),
     fetchKishuTop(number),
     fetchKishuMonth(number),
+    fetchKishuRate(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -205,6 +208,8 @@ async function load(box) {
   let weeksBack = 0;
   let kishuCond;
   let kishuPeriod;
+  let rateMachine = 0;
+  let ratePeriod;
 
   // 店舗情報と周年日のカード(ページに書いてある分)は、まとめタブの表の下へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
@@ -213,7 +218,7 @@ async function load(box) {
   }) + tabBar() + panels({
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
     aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
-    kishu: kishuDayCard(kishuTop) + kishuMonthCard(kishuMonth) +machineCard(best.machines),
+    kishu: kishuDayCard(kishuTop) + kishuMonthCard(kishuMonth) + kishuRateCard(kishuRate) + machineCard(best.machines),
     daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: [
       trendCard(days),
@@ -233,8 +238,13 @@ async function load(box) {
     const button = event.target.closest('button');
     if (!button) return;
     const { tab, weeks, compare, sort, period, dist: distPeriod, kishuCond: cond, kishuPeriod: span } = button.dataset;
+    const { rateMachine: machine, ratePeriod: rateSpan } = button.dataset;
     if (tab) {
       selectTab(box, tab);
+    } else if (machine || rateSpan) {
+      rateMachine = machine ? Number(machine) : rateMachine;
+      ratePeriod = rateSpan ? Number(rateSpan) : ratePeriod;
+      box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod);
     } else if (cond || span) {
       kishuCond = cond || kishuCond;
       kishuPeriod = span ? Number(span) : kishuPeriod;
