@@ -18,6 +18,7 @@ import {
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
+import { fetchKishuTop, kishuDayCard } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
 
 const RECENT_DAYS = 30;
@@ -177,7 +178,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -185,6 +186,7 @@ async function load(box) {
     loadRanking().catch(() => []),
     fetchReport(number),
     fetchDist(number),
+    fetchKishuTop(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -199,6 +201,8 @@ async function load(box) {
   const best = bestCounts(report);
   const entries = patternEntries(store, days, annivValues);
   let weeksBack = 0;
+  let kishuCond;
+  let kishuPeriod;
 
   // 店舗情報と周年日のカード(ページに書いてある分)は、まとめタブの表の下へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
@@ -207,7 +211,7 @@ async function load(box) {
   }) + tabBar() + panels({
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
     aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
-    kishu: machineCard(best.machines),
+    kishu: kishuDayCard(kishuTop) + machineCard(best.machines),
     daiban: tailCard(best.tails) + lockedUnitTotalCard(),
     trend: [
       trendCard(days),
@@ -226,9 +230,13 @@ async function load(box) {
   box.onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    const { tab, weeks, compare, sort, period, dist: distPeriod } = button.dataset;
+    const { tab, weeks, compare, sort, period, dist: distPeriod, kishuCond: cond, kishuPeriod: span } = button.dataset;
     if (tab) {
       selectTab(box, tab);
+    } else if (cond || span) {
+      kishuCond = cond || kishuCond;
+      kishuPeriod = span ? Number(span) : kishuPeriod;
+      box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod);
     } else if (period) {
       box.querySelector('#trend-dates').outerHTML = trendCard(days, Number(period));
     } else if (distPeriod) {

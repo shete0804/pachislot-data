@@ -424,3 +424,8 @@ h2.chip-title { font-size: 12px; }
 .unit-bar b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
 .unit-bar.is-minus b { background: #d32f2f; }
 .data-table .unit-past { white-space: normal; }
+
+/* 機種タブ: 末尾の数字10個とゾロ目 */
+.chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
+#kishu-days td:last-child { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 768px) { .chips--conds { max-width: 720px; } }
