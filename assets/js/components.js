@@ -17,9 +17,20 @@ function lastNumberHtml(label, rec) {
   return `<div class="card__figure">${diffNumberHtml(rec.avg_diff)} <span class="pill pill--data">${escapeHtml(label)} ${slashDate(rec.date)}</span></div>`;
 }
 
+// 会員に出す直近の実績。値が欠けた日があるときは、偏るので数字を出さない
+function recentHtml(recs, unit) {
+  if (!recs.length) return '';
+  const values = recs.map((r) => r.avg_diff);
+  const full = !values.includes(null);
+  const avg = full ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : null;
+  const avgHtml = full ? `<span class="${avg >= 0 ? 'plus' : 'minus'}">${signedMai(avg)}</span>` : '-';
+  const rate = full ? `${Math.round((values.filter((v) => v > 0).length / values.length) * 100)}%` : '-';
+  return `<div class="card__recent">直近${recs.length}${unit} 平均 ${avgHtml}・勝率 ${rate}</div>`;
+}
+
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, paid, href }
 // href が無いカードは「タップで店の詳細」を出さない。paid は黄色枠の中身(省くと直近6年・6回、null は枠なし)。
-// figure を渡すと、前回の数字の代わりにそれを出す。
+// figure を渡すと、前回の数字の代わりにそれを出す。recent(会員の直近の記録)があれば黄色枠の代わりに実績を出す。
 export function storeCard(card) {
   const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
   const unit = card.kind === 'anniv' ? '年' : '回';
@@ -31,7 +42,8 @@ export function storeCard(card) {
       ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
       ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}
     </div>
-    ${card.paid === null ? '' : paywallBox(card.paid || `直近6${unit} 平均 ${mask('+███')}枚・勝率 ${mask('██')}%`)}
+    ${card.recent ? recentHtml(card.recent, unit)
+    : card.paid === null ? '' : paywallBox(card.paid || `直近6${unit} 平均 ${mask('+███')}枚・勝率 ${mask('██')}%`)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
   </article>`;
 }

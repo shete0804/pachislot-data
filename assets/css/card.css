@@ -440,3 +440,5 @@ h2.chip-title { font-size: 12px; }
 /* マイページのログイン */
 .login-form input { box-sizing: border-box; width: 100%; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
 .login-email { overflow-wrap: anywhere; font-weight: bold; }
+/* 会員のカードの直近の実績 */
+.card__recent { padding: 8px 12px; font-weight: 700; text-align: center; }

@@ -1,10 +1,12 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
+import { member } from './auth.js';
 import { moreList, storeCard } from './components.js';
 import { isAnniversary, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
 
 const V2_URL = new URL('../../', import.meta.url);
+const RECENT = 6; // 会員のカードに出す回数(周年は年数)
 
 // 記録のうち、店ごとにいちばん新しい1件(wanted はその店が見たい日付の集まり)
 function latestBySlug(rows, wanted) {
@@ -31,9 +33,12 @@ async function loadDay(pref, date) {
 // targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
 export async function rankByLast(targets) {
   const wanted = new Map(targets.map((t) => [t.store.slug, new Set(t.pastDates)]));
+  // 会員は直近6回分も同じ読み込みで取る。特定日は今日より前の6回(周年は pastDates が全年)
+  const recentDates = new Map(member ? targets.map((t) => [t.store.slug,
+    t.anniv ? t.pastDates : pastPatternDates(t.patterns, new Date(), RECENT)]) : []);
   const query = (group) => fetchDays(
     group.map((t) => t.store.slug),
-    [...new Set(group.flatMap((t) => [...wanted.get(t.store.slug)]))],
+    [...new Set(group.flatMap((t) => [...t.pastDates, ...(recentDates.get(t.store.slug) || [])]))],
   );
   const rows = (await Promise.all([query(targets.filter((t) => t.anniv)), query(targets.filter((t) => !t.anniv))])).flat();
   const latest = latestBySlug(rows, wanted);
@@ -45,6 +50,13 @@ export async function rankByLast(targets) {
     return rec.avg_diff ?? -Number.MAX_SAFE_INTEGER;
   };
   targets.forEach((t) => { t.last = latest.get(t.store.slug); });
+  if (member) {
+    targets.forEach((t) => {
+      const dates = new Set(recentDates.get(t.store.slug));
+      t.recent = rows.filter((r) => r.slug === t.store.slug && dates.has(r.date))
+        .sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
+    });
+  }
   return targets.sort((a, b) => (key(b) === key(a) ? Number(b.anniv) - Number(a.anniv) : key(b) - key(a)));
 }
 
@@ -75,6 +87,7 @@ function toCard(t, index, ranked, pref, date, numbers) {
     rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}で第${index + 1}位(${ranked}店中)` : '',
     lastLabel: t.anniv ? '前回周年' : '前回',
     last: t.last,
+    recent: t.recent,
   };
 }
 

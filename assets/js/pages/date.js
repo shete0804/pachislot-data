@@ -143,6 +143,7 @@ function toCard(t, index, ranked, pref, condition, numbers) {
     rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}の${condition.title}で第${index + 1}位(${ranked}店中)` : '',
     lastLabel: t.anniv ? '前回周年' : '前回',
     last: t.last,
+    recent: t.recent,
   };
 }
 
