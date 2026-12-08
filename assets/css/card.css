@@ -427,5 +427,7 @@ h2.chip-title { font-size: 12px; }
 
 /* 機種タブ: 末尾の数字10個とゾロ目 */
 .chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
-#kishu-days td:last-child { white-space: normal; overflow-wrap: anywhere; }
+#kishu-days td:last-child, #kishu-month td:last-child { white-space: normal; overflow-wrap: anywhere; }
+#kishu-month td:not(:last-child) { white-space: nowrap; }
+@media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 @media (min-width: 768px) { .chips--conds { max-width: 720px; } }

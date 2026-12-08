@@ -9,14 +9,33 @@ const PERIODS = [FREE_DAYS, 90, 180, 365];
 const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n)]), ['z', 'ゾロ目']];
 const HEAD = ['平均差枚', '平均G', '延べ台数', '機種'];
 
-export async function fetchKishuTop(number) {
+async function fetchJson(dir, number) {
   try {
-    const response = await fetch(new URL(`../../kishu_top/${number}.json`, import.meta.url));
+    const response = await fetch(new URL(`../../${dir}/${number}.json`, import.meta.url));
     return response.ok ? await response.json() : null;
   } catch (error) {
     console.error(error);
     return null;
   }
+}
+
+export const fetchKishuTop = (number) => fetchJson('kishu_top', number);
+export const fetchKishuMonth = (number) => fetchJson('kishu_month', number);
+
+const MONTH_HEAD = ['総差枚', '1台1日', '平均G', '勝率', '機種'];
+
+// 集計は build_report.py が上位3機種だけ作る。全機種は有料
+export function kishuMonthCard(data) {
+  const rows = (data?.rows || []).map(([machine, total, per, g, rate, units]) => [
+    colored(total), colored(per), g == null ? '-' : `${g.toLocaleString('ja-JP')}G`, `${rate}%`,
+    `${escapeHtml(machine)}（${units}台）`,
+  ]);
+  let content = '<p class="state">今月の台ごとのデータがありません</p>';
+  if (data) {
+    content = `<h3 class="data-sub">${Number(data.month.slice(5))}月の総差枚が多い順（${data.days}日分）</h3>${
+      rows.length ? table(MONTH_HEAD, rows) : '<p class="state">総差枚がプラスの機種はありません</p>'}`;
+  }
+  return card('data', 'kishu-month', '📅 機種別の月間累計', content + paywallBox('すべての機種の月間累計を見る'));
 }
 
 const dummy = () => table(HEAD, [0, 1, 2].map(() => [locked('+███', '枚'), '███G', '██台', '████████']));

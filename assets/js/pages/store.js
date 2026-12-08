@@ -18,7 +18,7 @@ import {
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
-import { fetchKishuTop, kishuDayCard } from './store-kishu.js';
+import { fetchKishuMonth, fetchKishuTop, kishuDayCard, kishuMonthCard } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
 
@@ -179,7 +179,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -188,6 +188,7 @@ async function load(box) {
     fetchReport(number),
     fetchDist(number),
     fetchKishuTop(number),
+    fetchKishuMonth(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -212,7 +213,7 @@ async function load(box) {
   }) + tabBar() + panels({
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
     aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
-    kishu: kishuDayCard(kishuTop) + machineCard(best.machines),
+    kishu: kishuDayCard(kishuTop) + kishuMonthCard(kishuMonth) +machineCard(best.machines),
     daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: [
       trendCard(days),
