@@ -429,6 +429,7 @@ h2.chip-title { font-size: 12px; }
 .chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
 #kishu-days td:last-child, #kishu-month td:last-child { white-space: normal; overflow-wrap: anywhere; }
 #kishu-month td:not(:last-child) { white-space: nowrap; }
+#kishu-month th:first-child { width: 23%; } /* 総差枚は6桁(+221,530枚)まで出る */
 @media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 @media (min-width: 768px) { .chips--conds { max-width: 720px; } }
 .chips--rate { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
