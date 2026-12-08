@@ -76,7 +76,7 @@ const PATTERNS = [
 async function loadPattern(text) {
   const load = async (days) => ({
     days,
-    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: days, top_n: 5000 }, 'slug,total_days,win_days'),
+    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: days, top_n: 5000, target_pref: pref() }, 'slug,total_days,win_days'),
   });
   try {
     return await load(90);
@@ -86,7 +86,9 @@ async function loadPattern(text) {
   }
 }
 
-const loadOverall = () => once('overall', () => fetchRanking('get_overall_ranking', { period_days: 30 }, 'slug,total_days,win_days'));
+// 県で絞って取る(全県いっぺんだと時間切れになる)
+const pref = () => document.getElementById('pref').value;
+const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, 'slug,total_days,win_days'));
 
 // 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位。
 // 日別(daily)は renderDay で出す
@@ -114,7 +116,7 @@ const TABS = [
     key: 'trend',
     label: '直近好調',
     view: () => ({
-      load: async () => ({ rows: await once('trend', () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30 }, 'slug')) }),
+      load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug')) }),
       order: (rows) => rows,
       top: 5,
       title: '直近好調の店',
@@ -128,7 +130,7 @@ const TABS = [
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
-      load: () => once(pattern.key, () => loadPattern(pattern.text)),
+      load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text)),
       order: byWin,
       top: 3,
       title: `${pattern.title}の強い店`,
