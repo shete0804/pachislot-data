@@ -5,10 +5,12 @@ import { average, card, colored, table } from './store-parts.js';
 
 export const MACHINE_HEAD = ['平均差枚', '平均G', '勝率', '機種'];
 
-// 平均差枚が高い順。差枚が無い台は平均差枚と勝率に入れない。
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
+export const hasNoDiff = (units) => units.every((u) => Math.abs(u.diff ?? 0) <= 1);
+
+// 平均差枚が高い順。差枚が無い台は平均差枚と勝率に入れない
 export function byMachine(units) {
-  const noDiff = units.every((u) => Math.abs(u.diff ?? 0) <= 1);
+  const noDiff = hasNoDiff(units);
   const groups = new Map();
   for (const u of units) {
     if (!groups.has(u.machine)) groups.set(u.machine, []);

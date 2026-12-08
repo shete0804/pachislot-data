@@ -5,6 +5,7 @@ import { fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
 import { mask, paywallBox } from '../paywall.js';
 import { MACHINE_HEAD } from './store-day-machines.js';
+import { UNIT_HEAD } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
 import { card, daysAgo, dayValue, locked, table, toDate } from './store-parts.js';
 
@@ -93,7 +94,7 @@ async function load(app, number) {
     if (recent) {
       parts.push(
         paidCard('machines', '🎰 機種別の表', MACHINE_HEAD, '機種別の表を見る'),
-        paidCard('units', '🔢 台番ごとの表', ['機種', '台番', '差枚', 'G数'], '台番ごとの表を見る'),
+        paidCard('units', '🔢 台番ごとの表', UNIT_HEAD, '台番ごとの表を見る'),
       );
     }
     parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
