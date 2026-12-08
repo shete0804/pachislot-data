@@ -28,11 +28,11 @@ const tiles = (values) => `<dl class="dist-rates">${RATES
   .map(([label], i) => `<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>`;
 const list = (rows, extra = '') => `<ul class="trend-bars${extra}">${rows}</ul>`;
 
-function body(dist) {
+function body(dist, period) {
   const max = Math.max(...dist.bins);
   return `${tiles(RATES.map(([, key]) => percent(dist[key], dist.units)))}
     ${list(dist.bins.map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n}台</small>`)).join(''))}
-    <p class="data-note">直近30日の${dist.days}日分・延べ${dist.units.toLocaleString('ja-JP')}台</p>`;
+    <p class="data-note">直近${period}日の${dist.days}日分・延べ${dist.units.toLocaleString('ja-JP')}台</p>`;
 }
 
 // 有料の期間。実際の数字は使わない
@@ -40,10 +40,12 @@ const dummy = () => `${tiles(RATES.map(() => locked('██', '%', '')))}
   ${list(BINS.map((label, i) => row(label, i < 6, 20 + ((i * 29) % 70), locked('██', '%', ''))).join(''), ' trend-bars--dummy')}
   ${paywallBox('90日・180日・365日の分布を見る')}`;
 
-export function distCard(dist, period = FREE_DAYS) {
+// full は会員向けの置き場の中身(会員だけ)。あれば全期間を出す
+export function distCard(dist, period = FREE_DAYS, full = null) {
   const chips = PERIODS.map((n) => `<button type="button" data-dist="${n}" aria-pressed="${n === period}">${
-    n === FREE_DAYS ? '' : '🔒'}${n}日</button>`).join('');
-  const content = period !== FREE_DAYS ? dummy()
-    : dist ? body(dist) : '<p class="state">直近30日の台ごとのデータがありません</p>';
+    n === FREE_DAYS || full ? '' : '🔒'}${n}日</button>`).join('');
+  const shown = full ? full.dist[period] : dist;
+  const content = period !== FREE_DAYS && !full ? dummy()
+    : shown ? body(shown, period) : `<p class="state">直近${period}日の台ごとのデータがありません</p>`;
   return card('data', 'diff-dist', '📈 差枚の分布', `<div class="chips chips--period">${chips}</div>${content}`);
 }

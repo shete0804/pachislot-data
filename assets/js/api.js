@@ -130,12 +130,12 @@ export async function fetchStoreDays(slug) {
   }
 }
 
-// 会員向けの優秀機種・末尾の全期間 {日付: 文}。非公開の Storage(server/member_storage.sql)にあり、
+// 会員向けの中身。非公開の Storage(server/member_storage.sql)にあり、
 // 会員でない人は読みに行かない。置き場がまだ無いときは null
-export async function fetchMemberReport(number) {
+async function memberFile(path) {
   if (!member) return null;
   try {
-    const { data, error } = await (await client()).storage.from('member').download(`report/${number}.json`);
+    const { data, error } = await (await client()).storage.from('member').download(path);
     if (error) throw error;
     return JSON.parse(await data.text());
   } catch (error) {
@@ -143,6 +143,11 @@ export async function fetchMemberReport(number) {
     return null;
   }
 }
+
+// 優秀機種・末尾の全期間 {日付: 文}
+export const fetchMemberReport = (number) => memberFile(`report/${number}.json`);
+// 長い期間の差枚の分布と全機種の表(形は upload_member_report.py)
+export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
 export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });

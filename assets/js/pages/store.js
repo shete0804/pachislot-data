@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberReport, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberKishu, fetchMemberReport, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { fullAverage, maiHtml } from '../components.js';
@@ -191,18 +191,23 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount] = await Promise.all([
+  let hasOlder = false;
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
     // 県平均が読めなくても、ほかの表は出す
     loadRanking().catch(() => []),
-    Promise.all([fetchReport(number), fetchMemberReport(number)]).then(([free, older]) => withMemberReport(free, older)),
+    Promise.all([fetchReport(number), fetchMemberReport(number)]).then(([free, older]) => {
+      hasOlder = Boolean(older);
+      return withMemberReport(free, older);
+    }),
     fetchDist(number),
     fetchKishuTop(number),
     fetchKishuMonth(number),
     fetchKishuRate(number),
     fetchAnnivCount(number),
+    fetchMemberKishu(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -234,11 +239,12 @@ async function load(box) {
       lockedAnnivCard(annivCount),
       ...entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)),
     ].join(''),
-    kishu: kishuDayCard(kishuTop) + kishuMonthCard(kishuMonth) + kishuRateCard(kishuRate) + machineCard(best.machines),
+    kishu: kishuDayCard(kishuTop, undefined, undefined, full) + kishuMonthCard(kishuMonth, full)
+      + kishuRateCard(kishuRate, undefined, undefined, full) + machineCard(best.machines, hasOlder ? report : null),
     daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: [
       trendCard(days),
-      distCard(dist),
+      distCard(dist, undefined, full),
       recentCard(days),
       prefCard(store.pref || '', slug, stores, ranking, storeRate, recent),
       recent.length ? compareCard() : '',
@@ -260,15 +266,15 @@ async function load(box) {
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
       ratePeriod = rateSpan ? Number(rateSpan) : ratePeriod;
-      box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod);
+      box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
     } else if (cond || span) {
       kishuCond = cond || kishuCond;
       kishuPeriod = span ? Number(span) : kishuPeriod;
-      box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod);
+      box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod, full);
     } else if (period) {
       box.querySelector('#trend-dates').outerHTML = trendCard(days, Number(period));
     } else if (distPeriod) {
-      box.querySelector('#diff-dist').outerHTML = distCard(dist, Number(distPeriod));
+      box.querySelector('#diff-dist').outerHTML = distCard(dist, Number(distPeriod), full);
     } else if (weeks) {
       weeksBack = Math.max(0, weeksBack + Number(weeks));
       box.querySelector('#five-weeks').outerHTML = calendarCard(days, weeksBack);
@@ -282,6 +288,11 @@ async function load(box) {
     }
   };
   box.onchange = (event) => {
+    if (event.target.matches('.rate-select')) {
+      rateMachine = Number(event.target.value);
+      box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
+      return;
+    }
     const select = event.target.closest('.count-select');
     if (!select) return;
     const entry = entries[Number(select.dataset.id)];
