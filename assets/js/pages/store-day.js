@@ -4,6 +4,7 @@
 import { fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
 import { mask, paywallBox } from '../paywall.js';
+import { MACHINE_HEAD } from './store-day-machines.js';
 import { fetchReport } from './store-more.js';
 import { card, daysAgo, dayValue, locked, table, toDate } from './store-parts.js';
 
@@ -48,7 +49,7 @@ function bestCard(best, recent) {
 }
 
 function paidCard(id, title, head, text) {
-  const dummy = head.map((h, i) => mask(i === 0 ? '●●●●' : h.includes('差枚') ? '+███' : '███'));
+  const dummy = head.map((h, i) => mask(h === '機種' ? '●●●●' : h.includes('差枚') ? '+███' : '███'));
   return card('data', id, title, paywallBox(`${table(head, [dummy, dummy, dummy])}${text}`));
 }
 
@@ -91,7 +92,7 @@ async function load(app, number) {
     // 台番号のデータが残っているのは直近30日だけ
     if (recent) {
       parts.push(
-        paidCard('machines', '🎰 機種別の表', ['機種', '平均差枚', '平均G', '勝率'], '機種別の表を見る'),
+        paidCard('machines', '🎰 機種別の表', MACHINE_HEAD, '機種別の表を見る'),
         paidCard('units', '🔢 台番ごとの表', ['機種', '台番', '差枚', 'G数'], '台番ごとの表を見る'),
       );
     }
