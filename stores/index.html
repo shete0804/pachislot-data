@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>店を探す | パチスロ周年日検索</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/nav.css">
+<link rel="stylesheet" href="../assets/css/card.css">
+<link rel="stylesheet" href="../assets/css/paywall.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header__in">
+    <a class="site-logo" href="../">パチスロ周年日検索</a>
+    <select class="pref-select" id="pref" aria-label="都道府県">
+      <option value="東京都">東京都</option>
+      <option value="神奈川県">神奈川県</option>
+      <option value="埼玉県">埼玉県</option>
+      <option value="千葉県">千葉県</option>
+      <option value="茨城県">茨城県</option>
+      <option value="栃木県">栃木県</option>
+      <option value="群馬県">群馬県</option>
+      <option value="京都府">京都府</option>
+      <option value="滋賀県">滋賀県</option>
+      <option value="大阪府">大阪府</option>
+      <option value="奈良県">奈良県</option>
+      <option value="兵庫県">兵庫県</option>
+      <option value="和歌山県">和歌山県</option>
+    </select>
+    <label class="search-jump" for="q"><span aria-hidden="true">🔍</span><span class="visually-hidden">検索</span></label>
+  </div>
+</header>
+<nav class="global-nav" aria-label="メニュー">
+  <a href="../"><span class="global-nav__icon" aria-hidden="true">🏠</span><span>今日・明日</span></a>
+  <a href="../date/"><span class="global-nav__icon" aria-hidden="true">📅</span><span>日付条件で探す</span></a>
+  <a href="../stores/" aria-current="page"><span class="global-nav__icon" aria-hidden="true">🏪</span><span>店を探す</span></a>
+  <a href="../ranking/"><span class="global-nav__icon" aria-hidden="true">🏆</span><span>ランキング</span></a>
+  <a href="../my/"><span class="global-nav__icon" aria-hidden="true">👤</span><span>マイページ</span></a>
+</nav>
+<form class="search-bar" role="search" action="../stores/" method="get">
+  <input type="search" id="q" name="q" placeholder="🔍 店名・市区・機種名" aria-label="店名・市区・機種名で検索" autocomplete="off" enterkeyhint="search">
+</form>
+<main id="app">
+  <h1 class="page-title">店を探す</h1>
+</main>
+<script type="module" src="../assets/js/nav.js"></script>
+<script type="module" src="../assets/js/pages/stores.js"></script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+// 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
+import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
+import { moreList, storeCard } from './components.js';
+import { isAnniversary, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
+import { dayLabel, escapeHtml } from './format.js';
+
+const V2_URL = new URL('../../', import.meta.url);
+
+// 記録のうち、店ごとにいちばん新しい1件(wanted はその店が見たい日付の集まり)
+function latestBySlug(rows, wanted) {
+  const out = new Map();
+  for (const row of rows) {
+    if (!wanted.get(row.slug)?.has(row.date)) continue;
+    if (!out.has(row.slug) || out.get(row.slug).date < row.date) out.set(row.slug, row);
+  }
+  return out;
+}
+
+async function loadDay(pref, date) {
+  const stores = await fetchStores(pref);
+  const targets = stores
+    .map((s) => ({ store: s, patterns: matchingPatterns(s.event_days, date), anniv: isAnniversary(s, date) }))
+    .filter((t) => t.anniv || t.patterns.length);
+
+  // 周年の店は前回の周年日、特定日だけの店は直近の同じ特定日を見る
+  const annivDates = pastAnniversaryDates(date);
+  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, date); });
+  return rankByLast(targets);
+}
+
+// targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
+export async function rankByLast(targets) {
+  const wanted = new Map(targets.map((t) => [t.store.slug, new Set(t.pastDates)]));
+  const query = (group) => fetchDays(
+    group.map((t) => t.store.slug),
+    [...new Set(group.flatMap((t) => [...wanted.get(t.store.slug)]))],
+  );
+  const rows = (await Promise.all([query(targets.filter((t) => t.anniv)), query(targets.filter((t) => !t.anniv))])).flat();
+  const latest = latestBySlug(rows, wanted);
+
+  // プラス(多い順) → 非公開=マイナス → 記録なし。同じ組の中は周年が先
+  const key = (t) => {
+    const rec = latest.get(t.store.slug);
+    if (!rec) return -Infinity;
+    return rec.avg_diff ?? -Number.MAX_SAFE_INTEGER;
+  };
+  targets.forEach((t) => { t.last = latest.get(t.store.slug); });
+  return targets.sort((a, b) => (key(b) === key(a) ? Number(b.anniv) - Number(a.anniv) : key(b) - key(a)));
+}
+
+// 今日から7日先まで(今のサイトの「今週の周年」と同じ範囲)が周年の店。1店は1回だけ出る
+async function loadWeek(pref, from) {
+  const stores = await fetchStores(pref);
+  const targets = [];
+  for (let offset = 0; offset <= 7; offset++) {
+    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
+    const pastDates = pastAnniversaryDates(date);
+    stores.filter((s) => isAnniversary(s, date)).forEach((store) => targets.push({
+      store, date, pastDates, anniv: true, patterns: matchingPatterns(store.event_days, date),
+    }));
+  }
+  return rankByLast(targets);
+}
+
+function toCard(t, index, ranked, pref, date, numbers) {
+  const number = numbers[t.store.slug];
+  return {
+    href: number ? new URL(`s/${number}/`, V2_URL).href : '',
+    kind: t.anniv ? 'anniv' : 'event',
+    title: t.anniv ? `${dayLabel(date)} 周年` : t.patterns.join('・'),
+    chips: t.anniv ? t.patterns : [],
+    name: t.store.name,
+    area: t.store.ward,
+    // 非公開(マイナス)の店どうしは順番が分からないので、札はプラスの店だけ
+    rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}で第${index + 1}位(${ranked}店中)` : '',
+    lastLabel: t.anniv ? '前回周年' : '前回',
+    last: t.last,
+  };
+}
+
+// list の中身を描く関数を返す。後から呼んだ分が勝つ
+// load で対象の店を読み、heading で見出し、empty で0店のときの文を作る
+function storeList(list, { load, heading, empty }) {
+  const storeNumbers = fetchStoreNumbers();
+  let seq = 0;
+  return async function render(pref, date) {
+    const mine = ++seq;
+    list.innerHTML = '<p class="state">読み込み中...</p>';
+    let targets;
+    try {
+      targets = await load(pref, date);
+    } catch (error) {
+      console.error(error);
+      if (mine !== seq) return;
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
+      document.getElementById('retry').addEventListener('click', () => render(pref, date));
+      return;
+    }
+    const numbers = await storeNumbers;
+    if (mine !== seq) return; // 読み込み中に日や県を切り替えた
+
+    if (!targets.length) {
+      list.innerHTML = `<p class="state">${empty(escapeHtml(pref), date)}</p>`;
+      return;
+    }
+    const ranked = targets.filter((t) => t.last).length;
+    list.innerHTML = heading(escapeHtml(pref), date, targets);
+    // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
+    moreList(list, targets.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers)), storeCard);
+  };
+}
+
+export const dayList = (list) => storeList(list, {
+  load: loadDay,
+  heading: (pref, date, targets) => `<h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
+      <p class="list-sub">${pref} ${targets.length}店(周年 ${targets.filter((t) => t.anniv).length}店)・前回の差枚が多い順</p>`,
+  empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
+});
+
+export const weekList = (list) => storeList(list, {
+  load: loadWeek,
+  heading: (pref, date, targets) => `<h2 class="list-title">今週の周年</h2>
+      <p class="list-sub">${pref} ${targets.length}店・前回の差枚が多い順</p>`,
+  empty: (pref) => `${pref}に今週が周年の店はありません`,
+});

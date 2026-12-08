@@ -1,0 +1,66 @@
+/* 色・余白・文字 */
+:root {
+  --ink: #222;
+  --sub: #666;
+  --line: #ddd;
+  --bg: #fff;
+  --soft: #f4f4f4;
+  --accent: #d63031;   /* ヘッダー・今いるページ */
+  --anniv-bg: #ffe3e3; --anniv-ink: #8b1a1a;   /* 周年=赤 */
+  --event-bg: #e1efff; --event-ink: #0c447c;   /* 特定日=青 */
+  --data-bg: #e6f4d8;  --data-ink: #27500a;    /* 分析=緑 */
+  --rank-bg: #ffb347;  --rank-ink: #5a3200;    /* 順位の札=オレンジ */
+  --pay-bg: #fff6dc;   --pay-line: #f0a500; --pay-ink: #6b4500;  /* 有料=黄色 */
+  --plus: #1e8e3e;
+  --minus: #d63031;
+  --link: #1a73e8;
+  --page-max: 720px;
+  --header-h: 52px;
+  --nav-h: 60px;
+}
+
+/* PC: カードを横に並べるので中身の幅を広げる */
+@media (min-width: 768px) {
+  :root { --page-max: 1200px; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+a { color: var(--link); }
+
+img, svg { max-width: 100%; }
+
+main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 12px 24px;
+}
+
+.page-title {
+  margin: 8px 0 12px;
+  font-size: 18px;
+}
+
+.plus { color: var(--plus); }
+.minus { color: var(--minus); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

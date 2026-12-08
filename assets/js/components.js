@@ -1,0 +1,54 @@
+// アノスロ型の店カード・順位札・もっと見る
+import { escapeHtml, signedMai, slashDate } from './format.js';
+import { mask, paywallBox } from './paywall.js';
+
+export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
+
+// 差枚の大きな数字。公開の値が null の日は非公開(マイナス)なので赤のぼかし。
+export const diffNumberHtml = (avgDiff) => (avgDiff == null
+  ? `<span class="big-num minus">-${mask('███')}枚</span>`
+  : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>`);
+
+// 前回1回分の数字
+function lastNumberHtml(label, rec) {
+  if (!rec) return `<div class="card__figure"><span class="pill">${escapeHtml(label)}の記録なし</span></div>`;
+  return `<div class="card__figure">${diffNumberHtml(rec.avg_diff)} <span class="pill pill--data">${escapeHtml(label)} ${slashDate(rec.date)}</span></div>`;
+}
+
+// card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, paid, href }
+// href が無いカードは「タップで店の詳細」を出さない。paid は黄色枠の中身(省くと直近6年・6回、null は枠なし)。
+// figure を渡すと、前回の数字の代わりにそれを出す。
+export function storeCard(card) {
+  const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
+  const unit = card.kind === 'anniv' ? '年' : '回';
+  return `<article class="card${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
+    <div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}</div>
+    <div class="card__body">
+      ${card.rank ? rankBadge(card.rank) : ''}
+      <div class="card__name">${escapeHtml(card.name)}</div>
+      ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
+      ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}
+    </div>
+    ${card.paid === null ? '' : paywallBox(card.paid || `直近6${unit} 平均 ${mask('+███')}枚・勝率 ${mask('██')}%`)}
+    ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
+  </article>`;
+}
+
+// 最初の step 件を出し、「もっと見る」で step 件ずつ足す
+export function moreList(root, items, render, step = 10) {
+  const list = document.createElement('div');
+  list.className = 'card-grid';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'more-button';
+  let shown = 0;
+  const grow = () => {
+    list.insertAdjacentHTML('beforeend', items.slice(shown, shown + step).map(render).join(''));
+    shown = Math.min(items.length, shown + step);
+    button.textContent = `もっと見る(残り${items.length - shown}店)`;
+    button.hidden = shown >= items.length;
+  };
+  button.addEventListener('click', grow);
+  root.append(list, button);
+  grow();
+}

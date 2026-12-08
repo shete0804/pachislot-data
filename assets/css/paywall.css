@@ -1,0 +1,26 @@
+/* 有料の黄色枠。枠全体が押せる */
+.paywall {
+  position: relative;
+  z-index: 1; /* カード全体のリンクより上 */
+  display: block;
+  margin: 6px 10px;
+  padding: 10px 28px 10px 10px;
+  border: 3px solid var(--pay-line);
+  border-radius: 10px;
+  background: var(--pay-bg);
+  color: var(--pay-ink);
+  font-size: 12px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.paywall::before { content: "🔒 有料限定"; margin-right: 8px; }
+.paywall::after {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+}
+
+/* 会員でない人に出すダミー値。本物の数字は入れない */
+.paywall__mask { letter-spacing: -1px; }

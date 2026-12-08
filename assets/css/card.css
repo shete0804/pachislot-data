@@ -1,0 +1,317 @@
+/* アノスロ型のカード部品: 太い黒枠の角丸カード+色の帯 */
+.card {
+  position: relative;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.card__band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  background: var(--soft);
+  font-weight: bold;
+}
+.card__band--anniv { background: var(--anniv-bg); color: var(--anniv-ink); }
+.card__band--event { background: var(--event-bg); color: var(--event-ink); }
+.card__band--data  { background: var(--data-bg);  color: var(--data-ink); }
+
+.card__body { padding: 8px 10px; }
+
+.card__name { margin-top: 4px; font-size: 16px; font-weight: bold; }
+
+.big-num { font-size: 24px; font-weight: bold; }
+
+.pill {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 11px;
+  font-weight: bold;
+}
+.pill--rank { background: var(--rank-bg); color: var(--rank-ink); }
+.pill--data { background: var(--data-bg); color: var(--data-ink); }
+
+/* カード下の「タップで〜 →」。カード全体が押せる */
+.card__go {
+  display: block;
+  padding: 8px 10px 10px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.card__go::after { content: " →"; }
+.card--link .card__go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.tile { padding: 7px; border-radius: 10px; background: var(--soft); }
+.tile small { display: block; color: var(--sub); font-size: 11px; }
+
+.more-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.more-button::after { content: " ↓"; }
+.more-button[hidden] { display: none; }
+#retry::after { content: none; }
+
+.card__band--pay { background: var(--pay-bg); color: var(--pay-ink); }
+.card__area { color: var(--sub); font-size: 12px; }
+.card__figure { margin-top: 4px; }
+
+/* 入口の中の小タブ */
+.sub-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.sub-tabs button {
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.sub-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.sub-tabs button span { display: inline-block; }
+
+.list-title { margin: 0; font-size: 17px; }
+.list-sub { margin: 0 0 10px; color: var(--sub); font-size: 12px; }
+.state { color: var(--sub); text-align: center; }
+.member-list { margin: 0; padding-left: 1.2em; }
+
+/* 店ページの項目表 */
+.info-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.info-table th,
+.info-table td { padding: 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.info-table tr:first-child > * { border-top: 0; }
+.info-table th { width: 5.5em; color: var(--sub); font-size: 12px; font-weight: normal; }
+.pill--event { background: var(--event-bg); color: var(--event-ink); }
+.map-link { display: inline-block; padding: 6px 0 2px; font-weight: bold; }
+
+/* 日ページの前日・翌日と、①の「ほかの日」 */
+.day-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.day-nav a,
+.day-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  color: var(--link);
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+}
+.day-link { margin: 0 0 12px; }
+.day-link[hidden] { display: none; }
+
+/* ①の小タブは4つ。狭い画面でも「カレンダー」が折れないように */
+.sub-tabs--four button { padding: 2px 0; line-height: 1.25; white-space: nowrap; }
+.sub-tabs--four button span { display: inline-block; }
+@media (max-width: 359px) {
+  .sub-tabs--four button { font-size: 12px; }
+}
+@media (max-width: 479px) {
+  .sub-tabs--four button span { display: block; }
+}
+
+/* ①のカレンダー。日のマスはどれも押せる(黒枠) */
+.cal-nav { align-items: center; margin-bottom: 8px; }
+.cal-nav__title { margin: 0; font-size: 17px; text-align: center; }
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 12px;
+}
+.cal__dow { color: var(--sub); font-size: 11px; font-weight: bold; text-align: center; }
+.cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 2px 0;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cal__day--today { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.cal__anniv {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--anniv-bg);
+  color: var(--anniv-ink);
+  font-size: 10px;
+  font-weight: bold;
+}
+.cal__all { color: var(--link); font-size: 10px; }
+
+/* ②の条件の選択(月・日・曜日)。店が無い条件は点線で押せない */
+.chip-title { margin: 0 0 4px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.chips--week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.chips--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chips button {
+  min-height: 44px;
+  padding: 2px 0;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chips button small { display: block; color: var(--sub); font-size: 10px; font-weight: normal; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.chips button[aria-pressed="true"] small { color: #fff; }
+.chips button:disabled { border: 1px dashed var(--line); color: #aaa; cursor: default; }
+.chips button:disabled small { color: #aaa; }
+
+/* ③の県・市区の選択と、一覧の絞り込み */
+h2.chip-title { font-size: 12px; }
+.chips--pref { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips--ward { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.chips--ward button { white-space: normal; }
+.filter {
+  width: 100%;
+  height: 40px;
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと iPhone が入力時に拡大する */
+  scroll-margin-top: calc(var(--header-h) + 12px);
+}
+.all-button::after { content: " →"; }
+.back-button {
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--link);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .filter { scroll-margin-top: calc(var(--header-h) + 56px); }
+}
+
+#member { scroll-margin-top: calc(var(--header-h) + 12px); }
+@media (min-width: 768px) {
+  #member { scroll-margin-top: calc(var(--header-h) + 56px); }
+}
+
+/* ④の市区の選択と、日別の日付送り */
+.ward-pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.ward-pick select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと iPhone が拡大する */
+}
+.date-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; margin: 0 0 6px; }
+.date-nav--two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.date-nav button,
+.date-nav input {
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.date-nav button { padding: 0 10px; color: var(--link); font-weight: bold; white-space: nowrap; cursor: pointer; }
+.date-nav input { width: 100%; min-width: 0; padding: 0 6px; font-size: 16px; }
+.date-nav button:disabled { border: 1px dashed var(--line); color: #aaa; cursor: default; }
+
+/* PC: カードと店の行は2列(1100px 以上は3列)。ボタンや入力欄は横に伸ばしすぎない */
+@media (min-width: 768px) {
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  /* 同じ行のカードは高さがそろうので、「タップで〜」は下端に寄せる */
+  .card-grid > .card { display: flex; flex-direction: column; }
+  .card-grid > .card > .card__go { margin-top: auto; }
+
+  /* 店ページは項目のカードを2列 */
+  main:has(> .card[data-card]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-content: start;
+    align-items: start;
+  }
+  main:has(> .card[data-card]) > .page-title { grid-column: 1 / -1; }
+
+  .sub-tabs, .day-nav, .day-link, .ward-pick, .date-nav, .filter, .chips--week, .chips--two, .all-button, .cal, #member { max-width: 720px; }
+  .chips:not([class*="chips--"]) { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .chips--pref { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .more-button:not(.all-button) { max-width: 480px; margin-inline: auto; }
+}
+@media (min-width: 1100px) {
+  .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
