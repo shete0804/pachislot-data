@@ -1,12 +1,13 @@
 // 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・日別レポート・他の店との比較・近くの店
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 import { fetchDays, fetchRanking } from '../api.js';
+import { member } from '../auth.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, slashDate, toISODate, toMMDD } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
-  average, card, daysAgo, dayValue, eventPatterns, locked, lockedMai, table, toDate, value,
+  average, card, daysAgo, dayValue, eventPatterns, locked, lockedMai, memberAvg, table, toDate, upsell, value,
 } from './store-parts.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -24,6 +25,7 @@ function stats(recs) {
     win_days: pos.length,
     rate: recs.length ? pos.length / recs.length : 0,
     plusAvg: pos.length ? average(pos) : null,
+    recs,
   };
 }
 
@@ -41,7 +43,7 @@ function statTiles(st, enough = true) {
   const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   return `<div class="stat-tiles">
     ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `${st.win_days}/${st.total_days}日`)}
-    ${tile('平均差枚', enough ? locked('+██', '枚') : '-')}
+    ${tile('平均差枚', enough ? memberAvg(st.recs) : '-')}
     ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '-')}
   </div>`;
 }
@@ -71,10 +73,10 @@ export function yearCard(days) {
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     groups.map((g) => [`<b>${g.label}</b>`,
-      `${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}/${g.st.total_days}日）</small>`, lockedMai()]))}` : '');
+      `${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}/${g.st.total_days}日）</small>`, memberAvg(g.st.recs)]))}` : '');
   return card('data', 'year', '🗓️ この店の数字（直近1年）', `<p class="data-note">${period(rows)}</p>${statTiles(all)}
     <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>
-    ${paywallBox('平均差枚を見る')}`);
+    ${upsell('平均差枚を見る')}`);
 }
 
 // ---- G数×平均差枚の分布(直近90日) ----
@@ -112,7 +114,7 @@ export function scatterCard(days) {
       ${dots}
     </svg>
     <p class="data-note">緑=プラス・赤=マイナス${hidden ? '・ぼかし=非公開の日' : ''}（${points.length}日分）</p>
-    ${hidden ? paywallBox('非公開の日の位置を見る') : ''}`);
+    ${hidden ? upsell('非公開の日の位置を見る') : ''}`);
 }
 
 // ---- 直近5週間のカレンダー ----
@@ -132,7 +134,7 @@ export function calendarCard(days, offset) {
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
     cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b><span>${v != null
-      ? `${v >= 0 ? '+' : ''}${v}` : locked('-███', '', '')}</span></div>`);
+      ? `${v >= 0 ? '+' : ''}${v}` : member ? '-' : locked('-███', '', '')}</span></div>`);
   }
   return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
     <div class="date-nav date-nav--two">
@@ -142,7 +144,7 @@ export function calendarCard(days, offset) {
     <p class="heat-label">${md(from)}〜${md(end)}</p>
     <div class="heat-grid">${DOW.map((n) => `<div class="cal__dow">${n}</div>`).join('')}${cells.join('')}</div>
     <p class="data-note">赤=マイナス(非公開を含む)・緑が濃いほどプラスが大きい日</p>
-    ${paywallBox('マイナスの日の差枚を見る')}`);
+    ${upsell('マイナスの日の差枚を見る')}`);
 }
 
 // ---- 日別レポート(全期間)。行を押すと店×日のページへ ----

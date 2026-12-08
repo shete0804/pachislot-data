@@ -1,13 +1,15 @@
 // アノスロ型の店カード・順位札・もっと見る
+import { member } from './auth.js';
 import { escapeHtml, signedMai, slashDate } from './format.js';
 import { mask, paywallBox } from './paywall.js';
 
 export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
 
 // 差枚の大きな数字。公開の値が null の日は非公開(マイナス)なので赤のぼかし。
-export const diffNumberHtml = (avgDiff) => (avgDiff == null
-  ? `<span class="big-num minus">-${mask('███')}枚</span>`
-  : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>`);
+export const diffNumberHtml = (avgDiff) => {
+  if (avgDiff != null) return `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>`;
+  return member ? '<span class="big-num">-</span>' : `<span class="big-num minus">-${mask('███')}枚</span>`;
+};
 
 // 前回1回分の数字
 function lastNumberHtml(label, rec) {

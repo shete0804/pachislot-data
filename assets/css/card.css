@@ -436,3 +436,7 @@ h2.chip-title { font-size: 12px; }
 .chips--rate button { padding: 2px 6px; white-space: normal; overflow-wrap: anywhere; }
 .rate-total { margin: 0 0 6px; font-weight: bold; }
 @media (min-width: 768px) { .chips--rate { max-width: 720px; } }
+
+/* マイページのログイン */
+.login-form input { box-sizing: border-box; width: 100%; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
+.login-email { overflow-wrap: anywhere; font-weight: bold; }

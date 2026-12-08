@@ -1,14 +1,25 @@
 // 店ページの出玉データで共通に使う部品
+import { member } from '../auth.js';
 import { signedMai, toISODate } from '../format.js';
+import { paywallBox } from '../paywall.js';
 
 export const locked = (dummy, unit, sign = 'plus') => `<span class="locked ${sign}">${dummy}</span>${unit}`;
 export const lockedMai = () => locked('+███', '枚');
 export const round1 = (v) => Math.round(v * 10) / 10;
 export const value = (r) => r.avg_diff ?? r.real_avg_diff ?? null;
 export const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
+// 会員に中身が出る黄色枠。会員には枠を出さない
+export const upsell = (text) => (member ? '' : paywallBox(text));
 export const colored = (v) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
-// 非公開の日はマイナス
-export const dayValue = (r) => (value(r) == null ? locked('-███', '枚', 'minus') : colored(value(r)));
+// 非公開の日はマイナス。会員で値が無い日は、まだ取れていない日
+export const hiddenValue = () => (member ? '-' : locked('-███', '枚', 'minus'));
+export const dayValue = (r) => (value(r) == null ? hiddenValue() : colored(value(r)));
+// 平均差枚(有料)。1日でも値が欠けていたら、偏るので出さない
+export function memberAvg(recs) {
+  if (!member) return lockedMai();
+  const values = recs.map(value);
+  return !values.length || values.includes(null) ? '-' : colored(round1(average(values)));
+}
 
 export const toDate = (iso) => {
   const [y, m, d] = iso.split('-').map(Number);

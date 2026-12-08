@@ -7,6 +7,7 @@ import { fetchDayAll, fetchDays, fetchLatestDate, fetchRanking, fetchStoreNumber
 import { diffNumberHtml, moreList, storeCard } from '../components.js';
 import { pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
+import { member } from '../auth.js';
 import { mask } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import { loadIndex } from '../search.js';
@@ -230,7 +231,8 @@ function syncDayNav() {
 // 日別の1店ぶん。並べ替えている数字を大きく、もう一方を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
   const g = row.avg_g == null ? '-' : `${row.avg_g.toLocaleString('ja-JP')}G`;
-  const diff = row.avg_diff == null ? `-${mask('███')}枚` : signedMai(row.avg_diff);
+  const hidden = member ? '-' : `-${mask('███')}枚`;
+  const diff = row.avg_diff == null ? hidden : signedMai(row.avg_diff);
   const figure = option.key === 'g'
     ? `<span class="big-num">${g}</span> <span class="pill">平均差枚 ${diff}</span>`
     : `${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span>`;
@@ -241,7 +243,7 @@ function dayCard({ row, store, rank }, option, numbers) {
     name: store.name,
     area: store.ward,
     figure: `<div class="card__figure">${figure}</div>`,
-    paid: row.avg_diff == null ? `この日の実差枚 ${mask('-███')}枚` : null,
+    paid: row.avg_diff == null && !member ? `この日の実差枚 ${mask('-███')}枚` : null,
   });
 }
 

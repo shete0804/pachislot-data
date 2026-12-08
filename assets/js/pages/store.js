@@ -1,14 +1,14 @@
 // 店ページの出玉データ。数字はページに埋め込まず、開くたびに Supabase から読む。
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
-// ログインはまだ無いので、いつも会員でない表示。有料の所はダミー値をぼかして出す。
+// 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
   fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
+import { member } from '../auth.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, signedMai, dayLabel } from '../format.js';
-import { paywallBox } from '../paywall.js';
 import {
-  average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, round1, table, toDate, value,
+  average, card, colored, daysAgo, dayValue, eventPatterns, hiddenValue, locked, lockedMai, memberAvg, round1, table, toDate, upsell, value,
 } from './store-parts.js';
 import {
   bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
@@ -34,7 +34,7 @@ function plusAvg(recs) {
   return pos.length ? signedMai(round1(average(pos))) : '-';
 }
 
-// 会員でない人の勝率: 公開されているプラスの日 ÷ 日数
+// 勝率: プラスの日 ÷ 日数(非公開の日はマイナスなので、会員でなくても同じ値になる)
 function winRate(recs, unit) {
   if (!recs.length) return '-';
   const wins = recs.filter((r) => r.avg_diff > 0).length;
@@ -48,12 +48,12 @@ function recentCard(days) {
   const short = rows.filter((r) => r.date >= daysAgo(TREND_DAYS));
   const known = short.filter((r) => value(r) != null).length;
   const summary = table(['平均差枚', 'プラス日の平均', '勝率'], [
-    [lockedMai(), lockedMai(), `${Math.round((wins / rows.length) * 100)}%<small>（${wins}/${rows.length}日）</small>`],
+    [memberAvg(rows), member ? plusAvg(rows) : lockedMai(), `${Math.round((wins / rows.length) * 100)}%<small>（${wins}/${rows.length}日）</small>`],
   ]);
-  const trend = short.length ? `<p class="data-note">直近7日平均 ${lockedMai()}（${known}日分）</p>` : '';
+  const trend = short.length ? `<p class="data-note">直近7日平均 ${memberAvg(short)}（${known}日分）</p>` : '';
   const daily = `<h3 class="data-sub">日別（新しい順）</h3>${table(['日付', '平均差枚'],
     rows.map((r) => [dayLabel(toDate(r.date)), dayValue(r)]))}`;
-  return card('data', 'recent', '📊 直近30日', summary + trend + paywallBox('平均差枚を見る') + daily);
+  return card('data', 'recent', '📊 直近30日', summary + trend + upsell('平均差枚を見る') + daily);
 }
 
 // 県の店の直近30日を日数で重みをつけて合算する。金額の列は読まない
@@ -88,8 +88,8 @@ function patternCard(entry, count) {
   const shown = recs.slice(0, count);
   const freeRecs = recs.slice(0, free);
   const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], [
-    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), lockedMai(), winRate(freeRecs, unit)],
-    [`直近${shown.length}${unit}`, anniv ? lockedMai() : plusAvg(shown), lockedMai(), winRate(shown, unit)],
+    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), memberAvg(freeRecs), winRate(freeRecs, unit)],
+    [`直近${shown.length}${unit}`, anniv && !member ? lockedMai() : plusAvg(shown), memberAvg(shown), winRate(shown, unit)],
   ]);
   const thisYear = new Date().getFullYear();
   const list = shown.map((r, i) => {
@@ -97,8 +97,8 @@ function patternCard(entry, count) {
     const ago = thisYear - date.getFullYear();
     const when = !anniv ? `${date.getMonth() + 1}/${date.getDate()}` : ago <= 0 ? '今年' : ago === 1 ? '前年' : `${ago}年前`;
     const negative = r.avg_diff == null || r.avg_diff < 0;
-    const text = i < free ? (value(r) == null ? locked('-███', '枚', 'minus') : colored(value(r)))
-      : negative ? locked('-███', '枚', 'minus') : locked('+██', '枚');
+    const text = member || i < free ? dayValue(r)
+      : negative ? hiddenValue() : locked('+██', '枚');
     return `<li><span>${when}</span> ${text}</li>`;
   }).join('');
   const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
@@ -107,7 +107,7 @@ function patternCard(entry, count) {
     ? '周年日が近い(前後7日)ホールと比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
     `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${select}`,
-    `${summary}<ul class="day-chips">${list}</ul>${recs.length > free ? paywallBox('過去の差枚と平均差枚を見る') : ''}${compare}`);
+    `${summary}<ul class="day-chips">${list}</ul>${recs.length > free ? upsell('過去の差枚と平均差枚を見る') : ''}${compare}`);
 }
 
 // 周年日を先頭に、特定日は差枚の平均が高い順(classic.html と同じ並び)

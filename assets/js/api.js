@@ -1,17 +1,21 @@
-// Supabase の読み取りだけ。URL と publishable(anon) キーは今のサイト(index.html)と同じ。
-// 有料の列(real_avg_diff)や premium_days_view はここでは読まない。
-// ログイン状態は持たない(いつも anon)。会員判定は auth.js を作るときに足す。
+// Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
+// 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
+import { accessToken, member } from './auth.js';
+
+// URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
 
 const PAGE_ROWS = 1000; // 1回の応答で返る行数の上限
 const SLUGS_PER_REQUEST = 50; // 店名は日本語でURLが長くなるので分ける
 
-async function select(table, params) {
+async function select(table, params, token) {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${new URLSearchParams(params)}`;
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+      const headers = { apikey: SUPABASE_KEY };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(url, { headers });
       if (!res.ok) throw new Error(`${table}: ${res.status}`);
       return await res.json();
     } catch (error) {
@@ -19,6 +23,13 @@ async function select(table, params) {
       await new Promise((resolve) => setTimeout(resolve, 800));
     }
   }
+}
+
+// 日別データ。会員はマイナスの日の実数を avg_diff に入れて返すので、画面側は同じ計算でよい
+async function selectDays(params) {
+  if (!member) return select('public_days_view', params);
+  const rows = await select('premium_days_view', { ...params, select: `${params.select},real_avg_diff` }, await accessToken());
+  return rows.map(({ real_avg_diff: real, ...row }) => ({ ...row, avg_diff: row.avg_diff ?? real }));
 }
 
 // in.(...) の値。店名にカンマやかっこがあっても壊れないように引用符で囲む
@@ -78,7 +89,7 @@ export async function fetchLatestDate() {
 export async function fetchDayAll(date) {
   const rows = [];
   for (;;) {
-    const part = await select('public_days_view', {
+    const part = await selectDays({
       select: 'slug,avg_diff,avg_g', date: `eq.${date}`, order: 'slug', limit: PAGE_ROWS, offset: rows.length,
     });
     rows.push(...part);
@@ -92,7 +103,7 @@ export async function fetchDays(slugs, dates) {
   const size = Math.max(1, Math.min(SLUGS_PER_REQUEST, Math.floor(PAGE_ROWS / dates.length)));
   const requests = [];
   for (let i = 0; i < slugs.length; i += size) {
-    requests.push(select('public_days_view', {
+    requests.push(selectDays({
       select: 'slug,date,avg_diff',
       slug: inList(slugs.slice(i, i + size)),
       date: inList(dates),
@@ -111,7 +122,7 @@ export async function fetchStore(slug) {
 export async function fetchStoreDays(slug) {
   const rows = [];
   for (;;) {
-    const part = await select('public_days_view', {
+    const part = await selectDays({
       select: 'date,avg_diff,avg_g', slug: `eq.${slug}`, order: 'date.desc', limit: PAGE_ROWS, offset: rows.length,
     });
     rows.push(...part);
