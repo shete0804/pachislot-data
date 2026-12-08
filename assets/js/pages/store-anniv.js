@@ -8,6 +8,7 @@ import { unitTails } from './store-tail-matrix.js';
 import { card, colored, locked, table } from './store-parts.js';
 
 const MIN_UNITS = 3;
+const FIRST_MACHINES = 10;
 const TITLE = '🎯 周年日の機種・末尾';
 const MACHINE_HEAD = ['平均差枚', '勝率', '回数', '機種'];
 const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
@@ -47,9 +48,12 @@ export function annivStats(days) {
 export function annivCard(days) {
   const { machines, tails } = annivStats(days);
   const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
+  const machineRows = machines.map((r) => [colored(r.avg), `${r.rate}%`, `${r.times}回`, escapeHtml(r.name)]);
+  const rest = machineRows.slice(FIRST_MACHINES);
   return card('anniv', 'anniv-machines', TITLE,
-    part('機種(平均差枚が高い順)', MACHINE_HEAD, machines.map((r) => [
-      colored(r.avg), `${r.rate}%`, `${r.times}回`, escapeHtml(r.name)]))
+    part('機種(平均差枚が高い順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
+    + (rest.length
+      ? `<details><summary class="more-button">もっと見る(残り${rest.length}機種)</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
     + part('台番末尾(平均差枚が高い順)', TAIL_HEAD, tails.map((r) => [
       r.name === 'z' ? 'ゾロ目' : r.name, colored(r.avg), `${r.rate}%`]))
     || '<p class="state">周年日のデータがありません</p>');
