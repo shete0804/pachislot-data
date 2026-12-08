@@ -86,6 +86,33 @@ export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'uni
     : '<p class="state">台番ごとのデータがありません</p>'));
 }
 
+// host の中にカードを描き、期間・数字・順番・機種の切替をつなぐ(host には1回だけ呼ぶ)
+export function mountUnitTotals(host, days) {
+  const state = { period: 30, metric: 'diff', order: 'unit', machine: '' };
+  const draw = () => {
+    // 選んだ機種が今の期間の一覧に無ければ「すべて」に戻す
+    if (state.machine && !unitTotals(days, state.period).some((u) => u.current.machine === state.machine)) {
+      state.machine = '';
+    }
+    host.innerHTML = unitTotalCard(days, state);
+  };
+  host.addEventListener('click', (e) => {
+    const button = e.target.closest('.chips--units button');
+    if (!button) return;
+    const { unitsPeriod, unitsMetric, unitsOrder } = button.dataset;
+    if (unitsPeriod) state.period = Number(unitsPeriod);
+    if (unitsMetric) state.metric = unitsMetric;
+    if (unitsOrder) state.order = unitsOrder;
+    draw();
+  });
+  host.addEventListener('change', (e) => {
+    if (!e.target.matches('.unit-machine')) return;
+    state.machine = e.target.value;
+    draw();
+  });
+  draw();
+}
+
 // 会員でない人の表示。台番も数字も実データを使わない
 export const lockedUnitTotalCard = () => card('data', 'unit-totals', TITLE,
   table(['台番', METRICS.diff, '機種'], [1, 2, 3].map(() => [
