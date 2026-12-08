@@ -348,6 +348,11 @@ h2.chip-title { font-size: 12px; }
 .heat--4 { background: #1b5e20; color: #fff; }
 .chips--wd { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .history-rows { margin-bottom: 8px; }
+.history-rows tbody tr { cursor: pointer; }
+.history-rows tbody tr:active { background: var(--soft); }
+.history-rows td { height: 40px; }
+.history-rows th:first-child { width: 44%; }
+.history-rows a { display: block; padding: 8px 0; font-weight: 700; white-space: nowrap; }
 #store-data .more-button { margin: 8px 0 0; }
 #store-data .more-button[hidden] { display: none; }
 #store-data [data-compare]::after { content: none; }

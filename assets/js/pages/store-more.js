@@ -1,8 +1,8 @@
-// 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・実績一覧・他の店との比較・近くの店
+// 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・日別レポート・他の店との比較・近くの店
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 import { fetchDays, fetchRanking } from '../api.js';
 import { matchingPatterns } from '../events.js';
-import { escapeHtml, toISODate, toMMDD } from '../format.js';
+import { escapeHtml, slashDate, toISODate, toMMDD } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
@@ -134,7 +134,7 @@ export function calendarCard(days, offset) {
     ${paywallBox('マイナスの日の差枚を見る')}`);
 }
 
-// ---- 実績一覧 ----
+// ---- 日別レポート(全期間)。行を押すと店×日のページへ ----
 const PAGE = 30;
 const weekdayOf = (pattern) => {
   if (!pattern) return null;
@@ -146,7 +146,7 @@ export function historyCard(store) {
   const own = eventPatterns(store);
   const options = (list) => list.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
   const tabs = [null, ...WEEK_FROM_MONDAY].map((d) => `<button type="button" data-wd="${d ?? ''}">${d == null ? '全期間' : DOW[d]}</button>`).join('');
-  return card('data', 'history', '📋 実績一覧', `
+  return card('data', 'history', '📋 日別レポート（新しい順）', `
     <div class="chips chips--wd">${tabs}</div>
     <div class="history-stats"></div>
     <label class="ward-pick"><span>絞り込み</span><select class="history-filter">
@@ -158,7 +158,16 @@ export function historyCard(store) {
     <button type="button" class="more-button history-more">もっと見る</button>`);
 }
 
-export function bindHistory(root, days) {
+// ぼかしの範囲は classic.html の実績一覧と同じ(非公開の日の差枚だけ)
+function reportTable(rows, number) {
+  return table(['日付', '平均差枚', '平均G'], rows.map((r) => [
+    `<a href="../../day/?s=${number}&d=${r.date}">${slashDate(r.date)}(${DOW[toDate(r.date).getDay()]}) ›</a>`,
+    dayValue(r),
+    r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
+  ]));
+}
+
+export function bindHistory(root, days, number) {
   const select = root.querySelector('.history-filter');
   const more = root.querySelector('.history-more');
   let shown = PAGE;
@@ -178,7 +187,7 @@ export function bindHistory(root, days) {
     root.querySelector('.history-stats').innerHTML = summary;
     const list = pattern ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
-      ? table(['日付', '平均差枚'], list.map((r) => [r.date, dayValue(r)]))
+      ? reportTable(list, number)
       : '<p class="state">該当する日がありません</p>';
     more.hidden = Boolean(pattern) || shown >= days.length;
   };
@@ -191,6 +200,10 @@ export function bindHistory(root, days) {
   root.querySelector('.chips--wd').addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (button) choose(button.dataset.wd === '' ? '' : `${DOW[Number(button.dataset.wd)]}曜日`);
+  });
+  // 日付の文字だけでなく、行のどこを押しても移る
+  root.querySelector('.history-rows').addEventListener('click', (event) => {
+    if (!event.target.closest('a')) event.target.closest('tbody tr')?.querySelector('a').click();
   });
   more.addEventListener('click', () => {
     shown += PAGE;

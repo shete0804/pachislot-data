@@ -192,14 +192,14 @@ async function load(box) {
     `<h2 class="data-title">出玉データ<small>${slashDate(days[0].date)}まで</small></h2>`,
     yearCard(days),
     recentCard(days),
+    historyCard(store),
     prefCard(store.pref || '', slug, stores, ranking, storeRate),
     recent.length ? compareCard() : '',
     ...entries.map((e) => patternCard(e, e.anniv ? 6 : 12)),
     scatterCard(days),
     calendarCard(days, weeksBack),
-    historyCard(store),
   ].join('');
-  bindHistory(box.querySelector('#history'), days);
+  bindHistory(box.querySelector('#history'), days, number);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
   box.onclick = async (event) => {
