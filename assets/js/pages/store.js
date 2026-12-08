@@ -16,6 +16,7 @@ import {
 import {
   bestCounts, machineCard, panels, selectTab, summaryTiles, tabBar, tailCard,
 } from './store-summary.js';
+import { trendCard } from './store-trend.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -206,6 +207,7 @@ async function load(box) {
     kishu: machineCard(best.machines),
     daiban: tailCard(best.tails),
     trend: [
+      trendCard(days),
       recentCard(days),
       prefCard(store.pref || '', slug, stores, ranking, storeRate),
       recent.length ? compareCard() : '',
@@ -220,9 +222,11 @@ async function load(box) {
   box.onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    const { tab, weeks, compare, sort } = button.dataset;
+    const { tab, weeks, compare, sort, period } = button.dataset;
     if (tab) {
       selectTab(box, tab);
+    } else if (period) {
+      box.querySelector('#trend-dates').outerHTML = trendCard(days, Number(period));
     } else if (weeks) {
       weeksBack = Math.max(0, weeksBack + Number(weeks));
       box.querySelector('#five-weeks').outerHTML = calendarCard(days, weeksBack);
