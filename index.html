@@ -223,10 +223,10 @@
         .two-col .rank-card .rank-stats { text-align: left; }
         .two-col .rank-name { display: block; white-space: normal; word-break: normal; overflow-wrap: break-word; font-size: 0.85rem; }
         .two-col .rank-card .rank-stats { flex: 1 1 auto; min-width: 0; width: 100%; text-align: left; padding-left: 0 !important; }
-        .two-col .rank-stats .stat-row { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: baseline; column-gap: 0.4rem; }
+        .two-col .rank-stats .stat-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 0.4rem; }
         .two-col .rank-stats .stat-row .stat-label, .two-col .rank-stats .stat-row .stat-value { white-space: nowrap; }
         .two-col .rank-stats .stat-row .stat-label { font-size: 0.72rem; margin-right: 0; }
-        .two-col .rank-stats .stat-row .stat-value { font-size: 0.95rem; }
+        .two-col .rank-stats .stat-row .stat-value { font-size: 0.95rem; margin-left: auto; }
         .two-col .rank-area { display: none; }
         .two-col h4 { font-size: 0.85rem; }
         .two-col .premium-card { padding: 0 0.6rem 0.6rem; }
@@ -1157,9 +1157,13 @@
         async function loadOverallRanking() {
             const ward = document.getElementById('rankingWard').value || null;
             document.getElementById('overallRankingView').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const { data, error } = await sb.rpc('get_overall_ranking', { period_days: 30, target_ward: ward });
-            if (error) {
-                console.error('総合ランキングの取得に失敗しました', error);
+            // 全体は1000行を超えるので getOverall30(最後まで読む)を使う。エリア指定は1000行に届かない
+            const data = ward
+                ? await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: ward }))
+                : await getOverall30();
+            // 読み込み中にエリアを切り替えたら、古い結果は描かない
+            if (ward !== (document.getElementById('rankingWard').value || null)) return;
+            if (data === null) {
                 document.getElementById('overallRankingView').innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
@@ -1249,11 +1253,22 @@
             }).join('');
         }
 
+        // APIは1回で最大1000行しか返さないので、1000行ずつ最後まで読む
+        async function fetchAllPages(makeQuery) {
+            const rows = [];
+            for (let from = 0; ; from += 1000) {
+                const { data, error } = await makeQuery().range(from, from + 999);
+                if (error) return { data: null, error };
+                rows.push(...data);
+                if (data.length < 1000) return { data: rows, error: null };
+            }
+        }
+
         async function loadStores() {
             // 営業時間(business_hours)は列の追加(server/stores_business_hours.sql)が済むまで存在しない。
             // 列が無いと本体の取得ごと失敗するので別リクエストにし、失敗しても営業時間が空になるだけにする。
-            const hoursReq = sb.from('stores').select('slug,business_hours').then(r => r, () => ({ data: null, error: true }));
-            const { data, error } = await sb.from('stores').select('slug,name,pref,anniversary_date,event_days,ward,lat,lng,access,machine_count,lottery_info').order('name');
+            const hoursReq = fetchAllPages(() => sb.from('stores').select('slug,business_hours').order('slug')).catch(() => ({ data: null, error: true }));
+            const { data, error } = await fetchAllPages(() => sb.from('stores').select('slug,name,pref,anniversary_date,event_days,ward,lat,lng,access,machine_count,lottery_info').order('name').order('slug'));
             if (error) {
                 console.error('店舗データの取得に失敗しました', error);
                 return;
@@ -1511,8 +1526,8 @@
         let homeRankingData = [];
         async function loadHomeRanking() {
             const el = document.getElementById('homeRanking');
-            const { data, error } = await sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null });
-            if (error) {
+            const data = await getOverall30();
+            if (data === null) {
                 el.innerHTML = '<p style="text-align:center;color:#999;">データの取得に失敗しました</p>';
                 return;
             }
@@ -2088,20 +2103,30 @@
             const cutoff = new Date();
             cutoff.setDate(cutoff.getDate() - lookbackDays);
             const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
-            const { data, error } = await sb.from(daysViewName())
-                .select(`slug,${daysSelectCols()}`)
-                .in('slug', slugs)
-                .gte('date', cutoffStr)
-                .order('date', { ascending: false })
-                .limit(5000);
-            if (error || !data) return {};
+            // APIは1回で最大1000行。新しい日から読み、見つかった店を外しながら古い日へ進む
             const found = {};
-            for (const row of data) {
-                if (found[row.slug]) continue;
-                const [y, m, d] = row.date.split('-').map(Number);
-                if (isMatchForSlug(row.slug, new Date(y, m - 1, d))) {
-                    found[row.slug] = row;
+            let rest = slugs;
+            let upper = null;
+            while (rest.length) {
+                let query = sb.from(daysViewName())
+                    .select(`slug,${daysSelectCols()}`)
+                    .in('slug', rest)
+                    .gte('date', cutoffStr);
+                if (upper) query = query.lte('date', upper);
+                const { data, error } = await query.order('date', { ascending: false }).limit(1000);
+                if (error || !data) break;
+                for (const row of data) {
+                    if (found[row.slug]) continue;
+                    const [y, m, d] = row.date.split('-').map(Number);
+                    if (isMatchForSlug(row.slug, new Date(y, m - 1, d))) {
+                        found[row.slug] = row;
+                    }
                 }
+                if (data.length < 1000) break;
+                const last = data[data.length - 1].date;
+                if (last === upper) break;
+                upper = last;
+                rest = rest.filter(s => !found[s]);
             }
             return found;
         }
@@ -2855,7 +2880,7 @@
             }
             panel.dataset.open = '1';
             panel.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }));
+            const data = await getOverall30();
             if (data === null) {
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
@@ -2967,13 +2992,30 @@
 
         // 直近30日の県平均(勝率・平均差枚)。get_overall_ranking の店ごとの値を、日数で重みをつけて合算する。
         // 平均差枚は、店ごとの平均差枚(avg_diff)を、実数のある日数(sample_count)で重みをつけて合算する。
+        // ホーム・ランキングの総合・店舗ページで同じ結果を使う。同時に呼ばれても読むのは1回。
         let overall30Cache = null;
+        let overall30Promise = null;
         async function getOverall30() {
-            if (!overall30Cache) {
-                const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }));
-                if (data === null) return null;
-                overall30Cache = data;
+            if (overall30Cache) return overall30Cache;
+            if (!overall30Promise) overall30Promise = fetchOverall30();
+            return overall30Promise;
+        }
+
+        async function fetchOverall30() {
+            // 全国の店は1000を超えるので、1000行ずつ最後まで読む
+            const rows = [];
+            for (let from = 0; ; from += 1000) {
+                const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }).order('slug').range(from, from + 999));
+                // 途中で失敗したら、一部の店だけで順位や県平均を出さない。次の呼び出しで読み直す
+                if (data === null) {
+                    overall30Promise = null;
+                    return null;
+                }
+                rows.push(...data);
+                if (data.length < 1000) break;
             }
+            // 同じ勝率の店の並びが変わらないよう、RPCの返す順(平均差枚の高い順)に戻す
+            overall30Cache = rows.sort((a, b) => b.avg_diff - a.avg_diff);
             return overall30Cache;
         }
 
@@ -3483,8 +3525,17 @@
             const candidates = allStores.filter(s => s.pref === selfPref && s.anniversary_date && mmddSet.has(s.anniversary_date) && s.slug !== selfSlug);
             if (candidates.length === 0) return [];
             const slugs = candidates.map(s => s.slug);
-            const { data, error } = await sb.from(daysViewName()).select(`slug,${daysSelectCols()}`).in('slug', slugs);
-            if (error || !data) return [];
+            // 全期間を読むとAPIの1000行上限で切れるので、周年日にあたる日付だけを最後まで読む
+            const dates = [];
+            for (let y = new Date().getFullYear() + 1; y >= EARLIEST_DATA_YEAR; y--) {
+                mmddSet.forEach(md => {
+                    const [m, d] = md.split('-').map(Number);
+                    if (new Date(y, m - 1, d).getMonth() === m - 1) dates.push(`${y}-${md}`);
+                });
+            }
+            const { data, error } = await fetchAllPages(() => sb.from(daysViewName()).select(`slug,${daysSelectCols()}`)
+                .in('slug', slugs).in('date', dates).order('date', { ascending: false }).order('slug'));
+            if (error) return [];
 
             const annBySlug = Object.fromEntries(candidates.map(s => [s.slug, s.anniversary_date]));
             const bySlug = {};
