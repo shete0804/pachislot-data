@@ -5,14 +5,17 @@ import {
   fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { matchingPatterns } from '../events.js';
-import { escapeHtml, signedMai, slashDate, dayLabel } from '../format.js';
+import { escapeHtml, signedMai, dayLabel } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import {
   average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, round1, table, toDate, value,
 } from './store-parts.js';
 import {
-  bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
+  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
+import {
+  bestCounts, machineCard, panels, selectTab, summaryTiles, tabBar, tailCard,
+} from './store-summary.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -180,34 +183,47 @@ async function load(box) {
     fetchReport(number),
   ]);
   if (!days.length) {
+    // データが無い店は、店舗情報を上のままにする
+    app.insertBefore(box, bottom());
     box.innerHTML = '<p class="state">この店の出玉データはまだありません</p>';
     await showNearby(box, slug, numbers);
     return;
   }
   const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
-  const storeRate = recent.length ? Math.round((recent.filter((r) => value(r) > 0).length / recent.length) * 100) : null;
+  const wins = recent.filter((r) => value(r) > 0).length;
+  const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
+  const best = bestCounts(report);
   const entries = patternEntries(store, days, annivValues);
   let weeksBack = 0;
 
-  box.innerHTML = [
-    `<h2 class="data-title">出玉データ<small>${slashDate(days[0].date)}まで</small></h2>`,
-    yearCard(days),
-    recentCard(days),
-    historyCard(store),
-    prefCard(store.pref || '', slug, stores, ranking, storeRate),
-    recent.length ? compareCard() : '',
-    ...entries.map((e) => patternCard(e, e.anniv ? 6 : 12)),
-    scatterCard(days),
-    calendarCard(days, weeksBack),
-  ].join('');
+  // 店舗情報と周年日のカード(ページに書いてある分)は、まとめタブの表の下へ移す
+  const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
+  box.innerHTML = summaryTiles({
+    store, winRate: storeRate, wins, total: recent.length, weekday: bestWeekday(days), tails: best.tails,
+  }) + tabBar() + panels({
+    top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
+    aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
+    kishu: machineCard(best.machines),
+    daiban: tailCard(best.tails),
+    trend: [
+      recentCard(days),
+      prefCard(store.pref || '', slug, stores, ranking, storeRate),
+      recent.length ? compareCard() : '',
+      scatterCard(days),
+      calendarCard(days, weeksBack),
+    ].join(''),
+  });
+  box.querySelector('.info-grid').append(...infoCards);
   bindHistory(box.querySelector('#history'), days, number, report);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
   box.onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    const { weeks, compare, sort } = button.dataset;
-    if (weeks) {
+    const { tab, weeks, compare, sort } = button.dataset;
+    if (tab) {
+      selectTab(box, tab);
+    } else if (weeks) {
       weeksBack = Math.max(0, weeksBack + Number(weeks));
       box.querySelector('#five-weeks').outerHTML = calendarCard(days, weeksBack);
     } else if (compare === 'recent') {
@@ -225,14 +241,16 @@ async function load(box) {
     const entry = entries[Number(select.dataset.id)];
     box.querySelector(`#pattern-${entry.id}`).outerHTML = patternCard(entry, Number(select.value));
   };
-  await showNearby(box, slug, numbers);
+  await showNearby(box.querySelector('[data-panel="top"]'), slug, numbers);
 }
 
 const box = document.createElement('div');
 box.id = 'store-data';
-// 公開版には「これまでの画面」へのリンクが足されるので、その上に入れる
+// 店名のすぐ下に入れる
 const app = document.getElementById('app');
-app.insertBefore(box, app.querySelector('.classic-link')?.parentElement ?? null);
+// 公開版には「これまでの画面」へのリンクが足されるので、末尾に置くときはその上
+const bottom = () => app.querySelector('.classic-link')?.parentElement ?? null;
+app.querySelector('.page-title').after(box);
 
 async function start() {
   try {

@@ -346,7 +346,7 @@ h2.chip-title { font-size: 12px; }
 .heat--2 { background: #81c784; color: #1b5e20; }
 .heat--3 { background: #43a047; color: #fff; }
 .heat--4 { background: #1b5e20; color: #fff; }
-.chips--wd { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips--wd { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 .history-rows { margin-bottom: 8px; }
 .history-rows tbody tr { cursor: pointer; }
 .history-rows tbody tr:active { background: var(--soft); }
@@ -379,4 +379,19 @@ h2.chip-title { font-size: 12px; }
 .day-chips--links a { display: block; padding: 10px; font-weight: bold; }
 @media (min-width: 768px) {
   .store-day { max-width: 720px; }
+}
+
+/* 店ページの要約4タイルと小タブ */
+.summary-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.summary-tiles .tile { min-width: 0; padding: 6px 4px; border: 2px solid var(--ink); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.summary-tiles b { display: block; font-size: 20px; line-height: 1.35; }
+.summary-tiles small:first-child::after { content: " ›"; }
+.store-tabs button { padding: 2px 0; font-size: 13px; line-height: 1.25; white-space: nowrap; }
+@media (max-width: 479px) {
+  .store-tabs button span { display: block; }
+}
+.card__band small { font-size: 11px; font-weight: normal; }
+@media (min-width: 768px) {
+  .summary-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
 }

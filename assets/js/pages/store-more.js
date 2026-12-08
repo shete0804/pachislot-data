@@ -51,12 +51,23 @@ const period = (recs) => {
   return `${dates[0].replace(/-/g, '/')}〜${dates[dates.length - 1].replace(/-/g, '/')}・${recs.length}日分`;
 };
 
+const weekdayGroups = (rows) => DOW.map((name, dow) => ({
+  label: `${name}曜日`, st: stats(rows.filter((r) => toDate(r.date).getDay() === dow)),
+}));
+
+// 要約タイル用。直近1年の数字の「狙い目の曜日」と同じ選び方
+export function bestWeekday(days) {
+  const rows = days.filter((r) => r.date >= daysAgo(365));
+  if (rows.length < SUMMARY_MIN_DAYS) return null;
+  return pickBest(weekdayGroups(rows), 1, stats(rows).rate)[0] || null;
+}
+
 export function yearCard(days) {
   const rows = days.filter((r) => r.date >= daysAgo(365));
   if (rows.length < SUMMARY_MIN_DAYS) return '';
   const all = stats(rows);
   const group = (label, test) => ({ label, st: stats(rows.filter((r) => test(toDate(r.date)))) });
-  const weekdays = DOW.map((name, dow) => group(`${name}曜日`, (d) => d.getDay() === dow));
+  const weekdays = weekdayGroups(rows);
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     groups.map((g) => [`<b>${g.label}</b>`,
@@ -142,20 +153,20 @@ const weekdayOf = (pattern) => {
   return m ? DOW.indexOf(m[1]) : undefined;
 };
 
-export function historyCard(store) {
+export function historyCard(store, latest) {
   const own = eventPatterns(store);
   const options = (list) => list.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-  const tabs = [null, ...WEEK_FROM_MONDAY].map((d) => `<button type="button" data-wd="${d ?? ''}">${d == null ? '全期間' : DOW[d]}</button>`).join('');
-  return card('data', 'history', '📋 日別レポート（新しい順）', `
+  const tabs = [null, ...WEEK_FROM_MONDAY].map((d) => `<button type="button" data-wd="${d ?? ''}">${d == null ? '全て' : DOW[d]}</button>`).join('');
+  return card('data', 'history', `📋 日別レポート<small>${slashDate(latest)}まで</small>`, `
     <div class="chips chips--wd">${tabs}</div>
-    <div class="history-stats"></div>
     <label class="ward-pick"><span>絞り込み</span><select class="history-filter">
       <option value="">すべて</option>
       ${own.length ? `<optgroup label="この店の特定日">${options(own)}</optgroup>` : ''}
       <optgroup label="曜日別">${options(WEEK_FROM_MONDAY.map((d) => `${DOW[d]}曜日`))}</optgroup>
     </select></label>
     <div class="history-rows"></div>
-    <button type="button" class="more-button history-more">もっと見る</button>`);
+    <button type="button" class="more-button history-more">もっと見る</button>
+    <div class="history-stats"></div>`);
 }
 
 // 差枚のぼかしは classic.html の実績一覧と同じ(非公開の日だけ)
