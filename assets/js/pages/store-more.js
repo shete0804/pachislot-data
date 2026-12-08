@@ -158,16 +158,43 @@ export function historyCard(store) {
     <button type="button" class="more-button history-more">もっと見る</button>`);
 }
 
-// ぼかしの範囲は classic.html の実績一覧と同じ(非公開の日の差枚だけ)
-function reportTable(rows, number) {
-  return table(['日付', '平均差枚', '平均G'], rows.map((r) => [
+// 差枚のぼかしは classic.html の実績一覧と同じ(非公開の日だけ)
+// 勝率と優秀機種・末尾は build_report.py が直近30日分だけを書き出したファイルから読む
+export async function fetchReport(number) {
+  try {
+    const response = await fetch(new URL(`../../report/${number}.json`, import.meta.url));
+    return response.ok ? await response.json() : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+function reportTable(rows, number, report) {
+  const cells = (r) => [
     `<a href="../../day/?s=${number}&d=${r.date}">${slashDate(r.date)}(${DOW[toDate(r.date).getDay()]}) ›</a>`,
     dayValue(r),
     r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
-  ]));
+  ];
+  if (!report) return table(['日付', '平均差枚', '平均G'], rows.map(cells));
+  const free = daysAgo(30); // これより前は有料。ファイルにも入っていない
+  const winCell = (r) => {
+    const [wins, units] = report[r.date] || [];
+    if (units) return `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>`;
+    return '-';
+  };
+  const body = rows.map((r) => {
+    const best = report[r.date]?.[2];
+    return `<tr>${[...cells(r), winCell(r)].map((c) => `<td>${c}</td>`).join('')}</tr>${
+      best ? `<tr class="report-sub"><td colspan="4">${escapeHtml(best)}</td></tr>` : ''}`;
+  }).join('');
+  return `<table class="data-table">
+    <thead><tr>${['日付', '平均差枚', '平均G', '勝率'].map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${body}</tbody>
+  </table>${rows.some((r) => r.date < free) ? paywallBox('31日より前の優秀機種・末尾を見る') : ''}`;
 }
 
-export function bindHistory(root, days, number) {
+export function bindHistory(root, days, number, report) {
   const select = root.querySelector('.history-filter');
   const more = root.querySelector('.history-more');
   let shown = PAGE;
@@ -187,7 +214,7 @@ export function bindHistory(root, days, number) {
     root.querySelector('.history-stats').innerHTML = summary;
     const list = pattern ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
-      ? reportTable(list, number)
+      ? reportTable(list, number, report)
       : '<p class="state">該当する日がありません</p>';
     more.hidden = Boolean(pattern) || shown >= days.length;
   };
@@ -203,7 +230,10 @@ export function bindHistory(root, days, number) {
   });
   // 日付の文字だけでなく、行のどこを押しても移る
   root.querySelector('.history-rows').addEventListener('click', (event) => {
-    if (!event.target.closest('a')) event.target.closest('tbody tr')?.querySelector('a').click();
+    if (event.target.closest('a')) return;
+    let row = event.target.closest('tbody tr');
+    if (row?.classList.contains('report-sub')) row = row.previousElementSibling;
+    row?.querySelector('a').click();
   });
   more.addEventListener('click', () => {
     shown += PAGE;

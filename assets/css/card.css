@@ -351,7 +351,7 @@ h2.chip-title { font-size: 12px; }
 .history-rows tbody tr { cursor: pointer; }
 .history-rows tbody tr:active { background: var(--soft); }
 .history-rows td { height: 40px; }
-.history-rows th:first-child { width: 44%; }
+.history-rows th:first-child { width: 36%; }
 .history-rows a { display: block; padding: 8px 0; font-weight: 700; white-space: nowrap; }
 #store-data .more-button { margin: 8px 0 0; }
 #store-data .more-button[hidden] { display: none; }
@@ -367,3 +367,4 @@ h2.chip-title { font-size: 12px; }
 .near-list a { display: block; padding: 10px 0; font-weight: bold; }
 .near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
 .near-list li > span { white-space: nowrap; }
+.history-rows tr.report-sub td { height: auto; border-top: 0; padding-top: 0; padding-bottom: 8px; font-size: 12px; line-height: 1.5; text-align: left; white-space: normal; }

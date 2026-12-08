@@ -11,7 +11,7 @@ import {
   average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, round1, table, toDate, value,
 } from './store-parts.js';
 import {
-  bindHistory, calendarCard, compareCard, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
+  bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 
 const RECENT_DAYS = 30;
@@ -171,12 +171,13 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking] = await Promise.all([
+  const [days, annivValues, stores, ranking, report] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
     // 県平均が読めなくても、ほかの表は出す
     loadRanking().catch(() => []),
+    fetchReport(number),
   ]);
   if (!days.length) {
     box.innerHTML = '<p class="state">この店の出玉データはまだありません</p>';
@@ -199,7 +200,7 @@ async function load(box) {
     scatterCard(days),
     calendarCard(days, weeksBack),
   ].join('');
-  bindHistory(box.querySelector('#history'), days, number);
+  bindHistory(box.querySelector('#history'), days, number, report);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
   box.onclick = async (event) => {
