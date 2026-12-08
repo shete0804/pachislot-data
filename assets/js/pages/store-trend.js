@@ -1,5 +1,6 @@
 // 店ページの傾向タブ: 曜日・日付末尾・日付ごとの勝率(プラスの日 ÷ 日数)
-// 無料は30日だけ(site_structure_plan.md 22章)。長い期間は集計せず、ダミーを出す。
+// 無料は30日だけ(site_structure_plan.md 22章)。長い期間は会員だけ集計し、ほかの人にはダミーを出す。
+import { member } from '../auth.js';
 import { paywallBox } from '../paywall.js';
 import { card, daysAgo, locked, toDate, value } from './store-parts.js';
 
@@ -41,12 +42,12 @@ const dummy = () => `<ul class="trend-bars trend-bars--dummy">${SECTIONS[0][1]
 
 export function trendCard(days, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${
-    n === FREE_DAYS ? '' : '🔒'}${n}日</button>`).join('');
+    n === FREE_DAYS || member ? '' : '🔒'}${n}日</button>`).join('');
   let body;
-  if (period === FREE_DAYS) {
-    const since = daysAgo(FREE_DAYS);
+  if (period === FREE_DAYS || member) {
+    const since = daysAgo(period);
     const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
-    body = recs.length ? bars(recs) : '<p class="state">直近30日のデータがありません</p>';
+    body = recs.length ? bars(recs) : `<p class="state">直近${period}日のデータがありません</p>`;
   } else {
     body = dummy();
   }

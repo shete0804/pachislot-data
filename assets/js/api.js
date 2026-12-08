@@ -1,6 +1,6 @@
 // Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
 // 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
-import { accessToken, member } from './auth.js';
+import { accessToken, client, member } from './auth.js';
 
 // URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
@@ -127,6 +127,20 @@ export async function fetchStoreDays(slug) {
     });
     rows.push(...part);
     if (part.length < PAGE_ROWS) return rows;
+  }
+}
+
+// 会員向けの優秀機種・末尾の全期間 {日付: 文}。非公開の Storage(server/member_storage.sql)にあり、
+// 会員でない人は読みに行かない。置き場がまだ無いときは null
+export async function fetchMemberReport(number) {
+  if (!member) return null;
+  try {
+    const { data, error } = await (await client()).storage.from('member').download(`report/${number}.json`);
+    if (error) throw error;
+    return JSON.parse(await data.text());
+  } catch (error) {
+    console.warn(error);
+    return null;
   }
 }
 

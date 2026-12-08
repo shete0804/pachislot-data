@@ -17,19 +17,30 @@ function lastNumberHtml(label, rec) {
   return `<div class="card__figure">${diffNumberHtml(rec.avg_diff)} <span class="pill pill--data">${escapeHtml(label)} ${slashDate(rec.date)}</span></div>`;
 }
 
-// 会員に出す直近の実績。値が欠けた日があるときは、偏るので数字を出さない
+// 値が全部そろっているときだけの平均(欠けた日があると偏るので null)
+export function fullAverage(recs) {
+  const values = recs.map((r) => r.avg_diff);
+  if (!values.length || values.includes(null)) return null;
+  return Math.round(values.reduce((s, v) => s + v, 0) / values.length);
+}
+export const maiHtml = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+
+// 平均差枚と勝率の文
+export function periodText(recs) {
+  const avg = fullAverage(recs);
+  const rate = avg == null ? '-' : `${Math.round((recs.filter((r) => r.avg_diff > 0).length / recs.length) * 100)}%`;
+  return `平均 ${maiHtml(avg)}・勝率 ${rate}`;
+}
+
+// 会員に出す直近の実績
 function recentHtml(recs, unit) {
   if (!recs.length) return '';
-  const values = recs.map((r) => r.avg_diff);
-  const full = !values.includes(null);
-  const avg = full ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : null;
-  const avgHtml = full ? `<span class="${avg >= 0 ? 'plus' : 'minus'}">${signedMai(avg)}</span>` : '-';
-  const rate = full ? `${Math.round((values.filter((v) => v > 0).length / values.length) * 100)}%` : '-';
-  return `<div class="card__recent">直近${recs.length}${unit} 平均 ${avgHtml}・勝率 ${rate}</div>`;
+  return `<div class="card__recent">直近${recs.length}${unit} ${periodText(recs)}</div>`;
 }
 
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, paid, href }
 // href が無いカードは「タップで店の詳細」を出さない。paid は黄色枠の中身(省くと直近6年・6回、null は枠なし)。
+// memberText(会員向けの文)があれば、黄色枠の代わりにそれを出す。
 // figure を渡すと、前回の数字の代わりにそれを出す。recent(会員の直近の記録)があれば黄色枠の代わりに実績を出す。
 export function storeCard(card) {
   const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
@@ -42,7 +53,8 @@ export function storeCard(card) {
       ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
       ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}
     </div>
-    ${card.recent ? recentHtml(card.recent, unit)
+    ${card.memberText ? `<div class="card__recent">${card.memberText}</div>`
+    : card.recent ? recentHtml(card.recent, unit)
     : card.paid === null ? '' : paywallBox(card.paid || `直近6${unit} 平均 ${mask('+███')}枚・勝率 ${mask('██')}%`)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
   </article>`;

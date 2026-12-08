@@ -1,7 +1,8 @@
 // 店×日: day/?s=<店番号>&d=YYYY-MM-DD(d が無いときはいちばん新しい日)
 // 無料は全体の数字と強かった機種・末尾(直近30日)。機種別の表と台番ごとの表は有料なので、
 // データは読まずにダミー値だけを出す。
-import { fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
+import { member } from '../auth.js';
+import { fetchMemberReport, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
 import { mask, paywallBox } from '../paywall.js';
 import { MACHINE_HEAD } from './store-day-machines.js';
@@ -39,9 +40,9 @@ function totalCard(day, wins, units, total, recent) {
 }
 
 // "☆機種名 ◯末尾4" の形。機種名に空白があるので、印の前だけで区切る
-function bestCard(best, recent) {
+function bestCard(best, shown) {
   const title = '🏅 強かった機種・末尾';
-  if (!recent) return card('data', 'best', title, paywallBox('31日より前の優秀機種・末尾を見る'));
+  if (!shown) return card('data', 'best', title, paywallBox('31日より前の優秀機種・末尾を見る'));
   const items = (best || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean);
   const isTail = (item) => item.slice(1).startsWith('末尾');
   const group = (name, list) => (list.length
@@ -70,7 +71,7 @@ async function load(app, number) {
     app.innerHTML = '<h1 class="page-title">店が見つかりません</h1><a class="day-link" href="../stores/">店を探す →</a>';
     return;
   }
-  const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number)]);
+  const [days, report, older] = await Promise.all([fetchStoreDays(slug), fetchReport(number), fetchMemberReport(number)]);
   const date = new URLSearchParams(location.search).get('d') || days[0]?.date || '';
   const day = days.find((r) => r.date === date);
   // days は新しい順。データが無い日を指定されても、前後の日へは移れるようにする
@@ -90,7 +91,7 @@ async function load(app, number) {
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
     const [wins, units, best, total] = (recent && report?.[date]) || [];
-    parts.push(totalCard(day, wins, units, total, recent), bestCard(best, recent));
+    parts.push(totalCard(day, wins, units, total, recent), bestCard(recent ? best : older?.[date], recent || member));
     // 台番号のデータが残っているのは直近30日だけ
     if (recent) {
       parts.push(

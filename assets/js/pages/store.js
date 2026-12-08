@@ -2,16 +2,17 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberReport, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
+import { fullAverage, maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, signedMai, dayLabel } from '../format.js';
 import {
   average, card, colored, daysAgo, dayValue, eventPatterns, hiddenValue, locked, lockedMai, memberAvg, round1, table, toDate, upsell, value,
 } from './store-parts.js';
 import {
-  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
+  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, withMemberReport, yearCard,
 } from './store-more.js';
 import {
   bestCounts, machineCard, panels, selectTab, summaryTiles, tabBar, tailCard,
@@ -58,7 +59,7 @@ function recentCard(days) {
 
 // 県の店の直近30日を日数で重みをつけて合算する。金額の列は読まない
 // storeRate は直近30日の表と同じ、自店の日別から出した勝率
-function prefCard(pref, slug, stores, ranking, storeRate) {
+function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const inPref = new Set(stores.map((s) => s.slug));
   const rows = ranking.filter((r) => inPref.has(r.slug));
   const sum = (key) => rows.reduce((s, r) => s + (r[key] || 0), 0);
@@ -72,9 +73,17 @@ function prefCard(pref, slug, stores, ranking, storeRate) {
   const cls = d >= 0 ? 'plus' : 'minus';
   const rate = ['勝率', `<b class="${cls}">${storeRate}%</b>`, `${prefRate}%`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
   const hidden = () => locked('+██', '枚', '');
-  const avg = self && self.sample_count > 0
+  let avg = self && self.sample_count > 0
     ? ['平均差枚', hidden(), hidden(), hidden()]
     : ['平均差枚', '-', sum('sample_count') ? hidden() : '-', '-'];
+  if (member) {
+    // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
+    const samples = sum('sample_count');
+    const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
+    const selfAvg = fullAverage(recent);
+    avg = ['平均差枚', maiHtml(selfAvg), maiHtml(prefAvg),
+      maiHtml(selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg))];
+  }
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
      <p class="data-note">直近30日・${rows.length}店${total}日分の平均</p>`);
@@ -188,7 +197,7 @@ async function load(box) {
     store.pref ? fetchStores(store.pref) : [],
     // 県平均が読めなくても、ほかの表は出す
     loadRanking().catch(() => []),
-    fetchReport(number),
+    Promise.all([fetchReport(number), fetchMemberReport(number)]).then(([free, older]) => withMemberReport(free, older)),
     fetchDist(number),
     fetchKishuTop(number),
     fetchKishuMonth(number),
@@ -231,7 +240,7 @@ async function load(box) {
       trendCard(days),
       distCard(dist),
       recentCard(days),
-      prefCard(store.pref || '', slug, stores, ranking, storeRate),
+      prefCard(store.pref || '', slug, stores, ranking, storeRate, recent),
       recent.length ? compareCard() : '',
       scatterCard(days),
       calendarCard(days, weeksBack),
@@ -266,7 +275,7 @@ async function load(box) {
     } else if (compare === 'recent') {
       await togglePanel(button, () => compareRecent('win'));
     } else if (compare) {
-      await togglePanel(button, () => patternCompareHtml(store, stores, entries[Number(compare)]));
+      await togglePanel(button, () => patternCompareHtml(store, stores, entries[Number(compare)], numbers));
     } else if (sort) {
       // 並べ替えが出ている時点で集計は読み込み済み
       button.closest('.compare-panel').innerHTML = await compareRecent(sort);

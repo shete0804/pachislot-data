@@ -1,13 +1,14 @@
 // 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・日別レポート・他の店との比較・近くの店
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 import { fetchDays, fetchRanking } from '../api.js';
+import { fullAverage, maiHtml } from '../components.js';
 import { member } from '../auth.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, slashDate, toISODate, toMMDD } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
-  average, card, daysAgo, dayValue, eventPatterns, locked, lockedMai, memberAvg, table, toDate, upsell, value,
+  average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, memberAvg, table, toDate, upsell, value,
 } from './store-parts.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -183,6 +184,14 @@ export async function fetchReport(number) {
   }
 }
 
+// 会員は31日より前の優秀機種・末尾も足す(直近30日の分は公開のファイルのまま)
+export function withMemberReport(free, older) {
+  if (!older) return free;
+  const out = { ...free };
+  for (const [date, best] of Object.entries(older)) out[date] ||= [null, null, best];
+  return out;
+}
+
 function reportTable(rows, number, report) {
   const cells = (r) => [
     `<a href="../../day/?s=${number}&d=${r.date}">${slashDate(r.date)}(${DOW[toDate(r.date).getDay()]}) ›</a>`,
@@ -204,7 +213,7 @@ function reportTable(rows, number, report) {
   return `<table class="data-table">
     <thead><tr>${['日付', '平均差枚', '平均G', '勝率'].map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${body}</tbody>
-  </table>${rows.some((r) => r.date < free) ? paywallBox('31日より前の優秀機種・末尾を見る') : ''}`;
+  </table>${!member && rows.some((r) => r.date < free) ? paywallBox('31日より前の優秀機種・末尾を見る') : ''}`;
 }
 
 export function bindHistory(root, days, number, report) {
@@ -272,7 +281,9 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
     .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
   const items = rows.slice(0, 10).map((r, i) => {
     const store = bySlug.get(r.slug);
-    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-', lockedMai(),
+    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-',
+      // 値が欠けた日がある店の平均は偏るので出さない
+      !member ? lockedMai() : r.sample_count === r.total_days ? colored(r.avg_diff) : '-',
       `${r.win_rate}%<small>（${r.win_days}/${r.total_days}日）</small>`];
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
@@ -280,13 +291,13 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
   return `<div class="chips chips--two">${sorts}</div>
     ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店がありません</p>'}
     <p class="data-note">過去30日・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>
-    ${paywallBox('平均差枚を見る')}`;
+    ${upsell('平均差枚を見る')}`;
 }
 
 const NEAR_DAYS = 7;
 
-// 周年日が前後7日の同じ県の店のうち、周年日の記録がある店の数
-async function countNearAnniversary(store, stores) {
+// 周年日が前後7日の同じ県の店の、周年日の記録
+async function nearAnniversaryRecords(store, stores) {
   const [m, d] = store.anniversary_date.split('-').map(Number);
   const near = new Set(Array.from({ length: NEAR_DAYS * 2 + 1 }, (_, i) => toMMDD(new Date(2024, m - 1, d + i - NEAR_DAYS))));
   const groups = new Map();
@@ -302,7 +313,7 @@ async function countNearAnniversary(store, stores) {
     }
     return fetchDays(slugs, dates);
   }));
-  return new Set(found.flat().map((r) => r.slug)).size;
+  return found.flat();
 }
 
 async function countSamePattern(store, pattern) {
@@ -312,10 +323,47 @@ async function countSamePattern(store, pattern) {
   return rows.length;
 }
 
+const MEMBER_ROWS = 10;
+const compareList = (head, rows, numbers) => (rows.length
+  ? `<ul class="rank-rows">${rows.map(({ store, cells }, i) => `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}</div>${
+    table(head, [cells])}</li>`).join('')}</ul>`
+  : '<p class="state">比較できるデータがありません</p>');
+
+// 会員向け: 周年日が近い店を、直近6年の平均が高い順
+async function memberAnniversaryHtml(store, stores, numbers) {
+  const records = await nearAnniversaryRecords(store, stores);
+  const bySlug = new Map(stores.map((s) => [s.slug, s]));
+  const rows = [...new Set(records.map((r) => r.slug))].map((slug) => {
+    const recs = records.filter((r) => r.slug === slug).sort((a, b) => b.date.localeCompare(a.date));
+    const avg = fullAverage(recs.slice(0, 6));
+    return { store: bySlug.get(slug), avg, cells: [maiHtml(recs[0].avg_diff), maiHtml(avg)] };
+  }).sort((a, b) => (b.avg ?? -Infinity) - (a.avg ?? -Infinity));
+  return `${compareList(['前回周年', '直近6年'], rows.slice(0, MEMBER_ROWS), numbers)}
+    <p class="data-note">直近6年の平均差枚が高い順</p>`;
+}
+
+// 会員向け: 同じ特定日の店(過去365日)。RPC が返す順が平均差枚の高い順
+async function memberSamePatternHtml(store, stores, label, numbers) {
+  const bySlug = new Map(stores.map((s) => [s.slug, s]));
+  const found = await fetchRanking('get_pattern_top3', {
+    patterns: `{"${label}"}`, period_days: 365, top_n: MEMBER_ROWS + 1, target_pref: store.pref,
+  }, 'slug,avg_diff,win_rate,total_days');
+  const rows = found.filter((r) => r.slug !== store.slug && bySlug.has(r.slug)).slice(0, MEMBER_ROWS).map((r) => ({
+    store: bySlug.get(r.slug),
+    cells: [maiHtml(r.avg_diff), `${r.win_rate}%<small>（${r.total_days}日）</small>`],
+  }));
+  return `${compareList(['平均差枚', '勝率'], rows, numbers)}<p class="data-note">過去365日・平均差枚が高い順</p>`;
+}
+
 // 会員でない人には店名も数字もダミー。何店あるかだけ実際の件数にする
-export async function patternCompareHtml(store, stores, entry) {
+export async function patternCompareHtml(store, stores, entry, numbers) {
+  if (member) {
+    return entry.anniv
+      ? memberAnniversaryHtml(store, stores, numbers)
+      : memberSamePatternHtml(store, stores, entry.label, numbers);
+  }
   const count = Math.min(3, entry.anniv
-    ? await countNearAnniversary(store, stores)
+    ? new Set((await nearAnniversaryRecords(store, stores)).map((r) => r.slug)).size
     : await countSamePattern(store, entry.label));
   if (!count) return '<p class="state">比較できるデータがありません</p>';
   const head = entry.anniv ? ['前回周年', '直近6年'] : ['平均差枚', '勝率'];
