@@ -413,3 +413,14 @@ h2.chip-title { font-size: 12px; }
 @media (min-width: 768px) {
   .chips--period, .trend-bars, .dist-rates { max-width: 720px; }
 }
+
+/* 台番ごとの累計 */
+.chips--units { grid-template-columns: repeat(auto-fit, minmax(5em, 1fr)); margin-bottom: 6px; }
+.unit-machine { width: 100%; min-height: 36px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+#unit-totals th:first-child { width: 16%; }
+#unit-totals th:nth-child(2) { width: 34%; }
+#unit-totals td { overflow-wrap: anywhere; }
+.unit-bar { display: block; height: 8px; margin: 2px 4px 0; border-radius: 4px; background: var(--soft); }
+.unit-bar b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
+.unit-bar.is-minus b { background: #d32f2f; }
+.data-table .unit-past { white-space: normal; }
