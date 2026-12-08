@@ -1,0 +1,202 @@
+// 店ページの出玉データ。数字はページに埋め込まず、開くたびに Supabase から読む。
+// 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
+// ログインはまだ無いので、いつも会員でない表示。有料の所はダミー値をぼかして出す。
+import { fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchRanking } from '../api.js';
+import { matchingPatterns } from '../events.js';
+import { escapeHtml, signedMai, slashDate, toISODate, dayLabel } from '../format.js';
+import { paywallBox } from '../paywall.js';
+
+const RECENT_DAYS = 30;
+const TREND_DAYS = 7;
+const COUNT_OPTIONS = [3, 6, 12, 24, 50];
+
+const locked = (dummy, unit, sign = 'plus') => `<span class="locked ${sign}">${dummy}</span>${unit}`;
+const lockedMai = () => locked('+███', '枚');
+const round1 = (v) => Math.round(v * 10) / 10;
+const value = (r) => r.avg_diff ?? r.real_avg_diff ?? null;
+const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
+const colored = (v) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
+// 非公開の日はマイナス
+const dayValue = (r) => (value(r) == null ? locked('-███', '枚', 'minus') : colored(value(r)));
+
+const toDate = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const daysAgo = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return toISODate(d);
+};
+
+function plusAvg(recs) {
+  const pos = recs.map(value).filter((v) => v > 0);
+  return pos.length ? signedMai(round1(average(pos))) : '-';
+}
+
+// 会員でない人の勝率: 公開されているプラスの日 ÷ 日数
+function winRate(recs, unit) {
+  if (!recs.length) return '-';
+  const wins = recs.filter((r) => r.avg_diff > 0).length;
+  return `${Math.round((100 * wins) / recs.length)}%<small>（${recs.length}${unit}）</small>`;
+}
+
+const card = (kind, id, title, body) => `
+  <section class="card" id="${id}">
+    <div class="card__band card__band--${kind}">${title}</div>
+    <div class="card__body">${body}</div>
+  </section>`;
+
+const table = (head, rows) => `
+  <table class="data-table">
+    <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`;
+
+function recentCard(days) {
+  const rows = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
+  if (!rows.length) return card('data', 'recent', '📊 直近30日', '<p class="state">直近30日のデータがありません</p>');
+  const wins = rows.filter((r) => value(r) > 0).length;
+  const short = rows.filter((r) => r.date >= daysAgo(TREND_DAYS));
+  const known = short.filter((r) => value(r) != null).length;
+  const summary = table(['平均差枚', 'プラス日の平均', '勝率'], [
+    [lockedMai(), lockedMai(), `${Math.round((wins / rows.length) * 100)}%<small>（${wins}/${rows.length}日）</small>`],
+  ]);
+  const trend = short.length ? `<p class="data-note">直近7日平均 ${lockedMai()}（${known}日分）</p>` : '';
+  const daily = `<h3 class="data-sub">日別（新しい順）</h3>${table(['日付', '平均差枚'],
+    rows.map((r) => [dayLabel(toDate(r.date)), dayValue(r)]))}`;
+  return card('data', 'recent', '📊 直近30日', summary + trend + paywallBox('平均差枚を見る') + daily);
+}
+
+// 県の店の直近30日を日数で重みをつけて合算する。金額の列は読まない
+// storeRate は直近30日の表と同じ、自店の日別から出した勝率
+function prefCard(pref, slug, stores, ranking, storeRate) {
+  const inPref = new Set(stores.map((s) => s.slug));
+  const rows = ranking.filter((r) => inPref.has(r.slug));
+  const sum = (key) => rows.reduce((s, r) => s + (r[key] || 0), 0);
+  const total = sum('total_days');
+  const self = rows.find((r) => r.slug === slug);
+  // classic.html と同じく、直近30日の日が無い店には比較を出さない
+  if (!total || storeRate == null) return '';
+  const prefRate = Math.round((sum('win_days') / total) * 100);
+  const name = pref.replace(/[都府県]$/, '');
+  const d = storeRate - prefRate;
+  const cls = d >= 0 ? 'plus' : 'minus';
+  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b>`, `${prefRate}%`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
+  const hidden = () => locked('+██', '枚', '');
+  const avg = self && self.sample_count > 0
+    ? ['平均差枚', hidden(), hidden(), hidden()]
+    : ['平均差枚', '-', sum('sample_count') ? hidden() : '-', '-'];
+  return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
+    `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
+     <p class="data-note">直近30日・${rows.length}店${total}日分の平均</p>`);
+}
+
+// 周年日・特定日1つ分。recs は新しい順
+function patternCard(entry, count) {
+  const { label, recs, anniv, id } = entry;
+  const unit = anniv ? '年' : '回';
+  const free = anniv ? 1 : 3;
+  const shown = recs.slice(0, count);
+  const freeRecs = recs.slice(0, free);
+  const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], [
+    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), lockedMai(), winRate(freeRecs, unit)],
+    [`直近${shown.length}${unit}`, anniv ? lockedMai() : plusAvg(shown), lockedMai(), winRate(shown, unit)],
+  ]);
+  const thisYear = new Date().getFullYear();
+  const list = shown.map((r, i) => {
+    const date = toDate(r.date);
+    const ago = thisYear - date.getFullYear();
+    const when = !anniv ? `${date.getMonth() + 1}/${date.getDate()}` : ago <= 0 ? '今年' : ago === 1 ? '前年' : `${ago}年前`;
+    const negative = r.avg_diff == null || r.avg_diff < 0;
+    const text = i < free ? (value(r) == null ? locked('-███', '枚', 'minus') : colored(value(r)))
+      : negative ? locked('-███', '枚', 'minus') : locked('+██', '枚');
+    return `<li><span>${when}</span> ${text}</li>`;
+  }).join('');
+  const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
+    .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>直近${n}回分</option>`).join('')}</select>`;
+  return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
+    `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${select}`,
+    `${summary}<ul class="day-chips">${list}</ul>${recs.length > free ? paywallBox('過去の差枚と平均差枚を見る') : ''}`);
+}
+
+// 周年日を先頭に、特定日は差枚の平均が高い順(classic.html と同じ並び)
+function patternEntries(store, days, annivValues) {
+  const byDate = new Map(annivValues.map((r) => [r.date, r]));
+  const all = days.map((r) => byDate.get(r.date) || r);
+  const patterns = (store.event_days || '').split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');
+  const score = (e) => {
+    const values = e.recs.map(value).filter((v) => v != null);
+    return values.length ? average(values) : -Infinity;
+  };
+  const events = patterns
+    .map((p) => ({ label: p, recs: all.filter((r) => matchingPatterns(p, toDate(r.date)).length) }))
+    .filter((e) => e.recs.length)
+    .sort((a, b) => score(b) - score(a));
+  const entries = events;
+  if (store.anniversary_date) {
+    const [m, d] = store.anniversary_date.split('-').map(Number);
+    const recs = all.filter((r) => r.date.slice(5) === store.anniversary_date);
+    if (recs.length) entries.unshift({ label: `周年日(${m}/${d})の履歴`, recs, anniv: true });
+  }
+  return entries.map((e, id) => ({ ...e, id }));
+}
+
+async function load(box) {
+  box.innerHTML = '<p class="state">出玉データを読み込み中…</p>';
+  const number = Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]);
+  const numbers = await fetchStoreNumbers();
+  const slug = Object.keys(numbers).find((s) => numbers[s] === number);
+  const store = slug && (await fetchStore(slug));
+  if (!store) {
+    box.innerHTML = '';
+    return;
+  }
+  const [days, annivValues, stores, ranking] = await Promise.all([
+    fetchStoreDays(slug),
+    store.anniversary_date ? fetchAnniversaryValues(slug) : [],
+    store.pref ? fetchStores(store.pref) : [],
+    // 県平均が読めなくても、ほかの表は出す
+    fetchRanking('get_overall_ranking', { period_days: RECENT_DAYS, order: 'slug' }, 'slug,sample_count,total_days,win_days')
+      .catch(() => []),
+  ]);
+  if (!days.length) {
+    box.innerHTML = '<p class="state">この店の出玉データはまだありません</p>';
+    return;
+  }
+  const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
+  const storeRate = recent.length ? Math.round((recent.filter((r) => value(r) > 0).length / recent.length) * 100) : null;
+  const entries = patternEntries(store, days, annivValues);
+  const counts = new Map(entries.map((e) => [e.id, e.anniv ? 6 : 12]));
+
+  box.innerHTML = [
+    `<h2 class="data-title">出玉データ<small>${slashDate(days[0].date)}まで</small></h2>`,
+    recentCard(days),
+    prefCard(store.pref || '', slug, stores, ranking, storeRate),
+    ...entries.map((e) => patternCard(e, counts.get(e.id))),
+  ].join('');
+
+  box.onchange = (event) => {
+    const select = event.target.closest('.count-select');
+    if (!select) return;
+    const entry = entries[Number(select.dataset.id)];
+    box.querySelector(`#pattern-${entry.id}`).outerHTML = patternCard(entry, Number(select.value));
+  };
+}
+
+const box = document.createElement('div');
+box.id = 'store-data';
+// 公開版には「これまでの画面」へのリンクが足されるので、その上に入れる
+const app = document.getElementById('app');
+app.insertBefore(box, app.querySelector('.classic-link')?.parentElement ?? null);
+
+async function start() {
+  try {
+    await load(box);
+  } catch (error) {
+    console.error(error);
+    box.innerHTML = '<p class="state">出玉データを読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+    box.querySelector('#retry').addEventListener('click', start);
+  }
+}
+start();

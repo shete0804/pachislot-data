@@ -100,3 +100,24 @@ export async function fetchDays(slugs, dates) {
   }
   return (await Promise.all(requests)).flat();
 }
+
+// 店ページ: 1店の登録内容
+export async function fetchStore(slug) {
+  const [row] = await select('stores', { select: 'slug,pref,anniversary_date,event_days', slug: `eq.${slug}` });
+  return row;
+}
+
+// 店ページ: 1店の全期間の公開データ(新しい順)
+export async function fetchStoreDays(slug) {
+  const rows = [];
+  for (;;) {
+    const part = await select('public_days_view', {
+      select: 'date,avg_diff', slug: `eq.${slug}`, order: 'date.desc', limit: PAGE_ROWS, offset: rows.length,
+    });
+    rows.push(...part);
+    if (part.length < PAGE_ROWS) return rows;
+  }
+}
+
+// 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
+export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
