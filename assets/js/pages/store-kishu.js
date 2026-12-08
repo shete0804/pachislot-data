@@ -21,6 +21,7 @@ async function fetchJson(dir, number) {
 
 export const fetchKishuTop = (number) => fetchJson('kishu_top', number);
 export const fetchKishuMonth = (number) => fetchJson('kishu_month', number);
+export const fetchAnnivCount = (number) => fetchJson('anniv_count', number);
 
 const MONTH_HEAD = ['総差枚', '1台1日', '平均G', '勝率', '機種'];
 

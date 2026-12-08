@@ -15,7 +15,7 @@ const dayConds = (iso) => {
   const d = Number(iso.slice(8, 10));
   return d === 11 || d === 22 ? [String(d % 10), 'z'] : [String(d % 10)];
 };
-const unitTails = (unit) => {
+export const unitTails = (unit) => {
   const s = String(unit);
   return /(\d)\1$/.test(s) ? [s.slice(-1), 'z'] : [s.slice(-1)];
 };

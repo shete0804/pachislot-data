@@ -19,10 +19,11 @@ import {
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
 import {
-  fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard,
+  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard,
 } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
+import { lockedAnnivCard } from './store-anniv.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -181,7 +182,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -192,6 +193,7 @@ async function load(box) {
     fetchKishuTop(number),
     fetchKishuMonth(number),
     fetchKishuRate(number),
+    fetchAnnivCount(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -217,7 +219,12 @@ async function load(box) {
     store, winRate: storeRate, wins, total: recent.length, weekday: bestWeekday(days), tails: best.tails,
   }) + tabBar() + panels({
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
-    aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
+    // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
+    aim: yearCard(days) + [
+      ...entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)),
+      lockedAnnivCard(annivCount),
+      ...entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)),
+    ].join(''),
     kishu: kishuDayCard(kishuTop) + kishuMonthCard(kishuMonth) + kishuRateCard(kishuRate) + machineCard(best.machines),
     daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: [

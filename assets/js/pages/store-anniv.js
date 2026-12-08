@@ -1,0 +1,68 @@
+// 店ページの狙い目タブ: 周年日の機種と台番末尾の成績(会員向け)。
+// annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
+// machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
+import { escapeHtml } from '../format.js';
+import { paywallBox } from '../paywall.js';
+import { hasNoDiff } from './store-day-machines.js';
+import { unitTails } from './store-tail-matrix.js';
+import { card, colored, locked, table } from './store-parts.js';
+
+const MIN_UNITS = 3;
+const TITLE = '🎯 周年日の機種・末尾';
+const MACHINE_HEAD = ['平均差枚', '勝率', '回数', '機種'];
+const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
+
+// 台数で重みをつけた平均。平均差枚が高い順
+const ranked = (map) => [...map]
+  .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: Math.round((100 * s.wins) / s.n), times: s.dates.size }))
+  .sort((a, b) => b.avg - a.avg || b.times - a.times);
+
+function add(map, key, date, sum, n, wins) {
+  const s = map.get(key) || { sum: 0, n: 0, wins: 0, dates: new Set() };
+  s.sum += sum;
+  s.n += n;
+  s.wins += wins;
+  s.dates.add(date);
+  map.set(key, s);
+}
+
+export function annivStats(days) {
+  const machines = new Map();
+  const tails = new Map();
+  for (const [date, day] of Object.entries(days)) {
+    const rows = (day.machines || []).filter((m) => !m.is_variety && m.unit_count >= MIN_UNITS && m.avg_diff != null);
+    // 全部±1以内の日は枚数が無い
+    if (rows.some((m) => Math.abs(m.avg_diff) > 1)) {
+      for (const m of rows) add(machines, m.machine_name, date, m.avg_diff * m.unit_count, m.unit_count, m.win_count || 0);
+    }
+    if (!day.units || hasNoDiff(day.units)) continue;
+    for (const u of day.units) {
+      if (u.diff == null) continue;
+      for (const t of unitTails(u.unit)) add(tails, t, date, u.diff, 1, u.diff > 0 ? 1 : 0);
+    }
+  }
+  return { machines: ranked(machines), tails: ranked(tails) };
+}
+
+export function annivCard(days) {
+  const { machines, tails } = annivStats(days);
+  const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
+  return card('anniv', 'anniv-machines', TITLE,
+    part('機種(平均差枚が高い順)', MACHINE_HEAD, machines.map((r) => [
+      colored(r.avg), `${r.rate}%`, `${r.times}回`, escapeHtml(r.name)]))
+    + part('台番末尾(平均差枚が高い順)', TAIL_HEAD, tails.map((r) => [
+      r.name === 'z' ? 'ゾロ目' : r.name, colored(r.avg), `${r.rate}%`]))
+    || '<p class="state">周年日のデータがありません</p>');
+}
+
+// 会員でない人の表示。counts = [機種の回数, 台番号の回数](build_report.py)。データが無い店は枠を出さない
+export function lockedAnnivCard(counts) {
+  const [machine, unit] = counts || [0, 0];
+  if (!machine && !unit) return '';
+  const part = (title, times, head, row) => (times
+    ? `<h3 class="data-sub">${title}(周年日${times}回分)</h3>${table(head, [row, row, row])}` : '');
+  return card('anniv', 'anniv-machines', TITLE,
+    part('機種', machine, MACHINE_HEAD, [locked('+███', '枚'), locked('██', '%', ''), locked('█', '回', ''), locked('██████', '', '')])
+    + part('台番末尾', unit, TAIL_HEAD, [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')])
+    + paywallBox('周年日に強い機種・末尾を見る'));
+}
