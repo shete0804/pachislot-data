@@ -17,6 +17,7 @@ import {
   bestCounts, machineCard, panels, selectTab, summaryTiles, tabBar, tailCard,
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
+import { distCard, fetchDist } from './store-dist.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -175,13 +176,14 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
     // 県平均が読めなくても、ほかの表は出す
     loadRanking().catch(() => []),
     fetchReport(number),
+    fetchDist(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -208,6 +210,7 @@ async function load(box) {
     daiban: tailCard(best.tails),
     trend: [
       trendCard(days),
+      distCard(dist),
       recentCard(days),
       prefCard(store.pref || '', slug, stores, ranking, storeRate),
       recent.length ? compareCard() : '',
@@ -222,11 +225,13 @@ async function load(box) {
   box.onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    const { tab, weeks, compare, sort, period } = button.dataset;
+    const { tab, weeks, compare, sort, period, dist: distPeriod } = button.dataset;
     if (tab) {
       selectTab(box, tab);
     } else if (period) {
       box.querySelector('#trend-dates').outerHTML = trendCard(days, Number(period));
+    } else if (distPeriod) {
+      box.querySelector('#diff-dist').outerHTML = distCard(dist, Number(distPeriod));
     } else if (weeks) {
       weeksBack = Math.max(0, weeksBack + Number(weeks));
       box.querySelector('#five-weeks').outerHTML = calendarCard(days, weeksBack);

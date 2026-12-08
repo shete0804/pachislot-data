@@ -403,8 +403,13 @@ h2.chip-title { font-size: 12px; }
 .trend-bars i { height: 12px; border-radius: 4px; background: var(--soft); }
 .trend-bars b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
 .trend-bars--dummy i { filter: blur(4px); }
+.trend-bars .is-minus b { background: #d32f2f; }
+.dist-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0; text-align: center; }
+.dist-rates dt { font-size: 11px; }
+.dist-rates dt small { display: block; color: var(--sub); font-size: 10px; }
+.dist-rates dd { margin: 0; font-size: 18px; font-weight: bold; }
 .trend-bars em { font-style: normal; font-weight: bold; text-align: right; white-space: nowrap; }
 .trend-bars small { margin-left: 4px; color: var(--sub); font-size: 10px; font-weight: normal; }
 @media (min-width: 768px) {
-  .chips--period, .trend-bars { max-width: 720px; }
+  .chips--period, .trend-bars, .dist-rates { max-width: 720px; }
 }
