@@ -20,6 +20,7 @@ import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
 import { fetchKishuTop, kishuDayCard } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
+import { lockedTailMatrixCard } from './store-tail-matrix.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -212,7 +213,7 @@ async function load(box) {
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
     aim: yearCard(days) + entries.map((e) => patternCard(e, e.anniv ? 6 : 12)).join(''),
     kishu: kishuDayCard(kishuTop) + machineCard(best.machines),
-    daiban: tailCard(best.tails) + lockedUnitTotalCard(),
+    daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: [
       trendCard(days),
       distCard(dist),
