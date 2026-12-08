@@ -368,3 +368,15 @@ h2.chip-title { font-size: 12px; }
 .near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
 .near-list li > span { white-space: nowrap; }
 .history-rows tr.report-sub td { height: auto; border-top: 0; padding-top: 0; padding-bottom: 8px; font-size: 12px; line-height: 1.5; text-align: left; white-space: normal; }
+
+/* 店×日のページ */
+.page-title__sub { display: block; color: var(--sub); font-size: 14px; }
+.store-day .stat-tiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.store-day .day-nav a { padding: 2px; font-size: 13px; }
+.store-day .paywall { margin: 8px 0 0; }
+.day-chips--wrap li { white-space: normal; }
+.day-chips--links li { padding: 0; }
+.day-chips--links a { display: block; padding: 10px; font-weight: bold; }
+@media (min-width: 768px) {
+  .store-day { max-width: 720px; }
+}

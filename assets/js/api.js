@@ -103,7 +103,7 @@ export async function fetchDays(slugs, dates) {
 
 // 店ページ: 1店の登録内容
 export async function fetchStore(slug) {
-  const [row] = await select('stores', { select: 'slug,pref,anniversary_date,event_days', slug: `eq.${slug}` });
+  const [row] = await select('stores', { select: 'slug,name,pref,anniversary_date,event_days', slug: `eq.${slug}` });
   return row;
 }
 
