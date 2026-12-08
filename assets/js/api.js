@@ -112,7 +112,7 @@ export async function fetchStoreDays(slug) {
   const rows = [];
   for (;;) {
     const part = await select('public_days_view', {
-      select: 'date,avg_diff', slug: `eq.${slug}`, order: 'date.desc', limit: PAGE_ROWS, offset: rows.length,
+      select: 'date,avg_diff,avg_g', slug: `eq.${slug}`, order: 'date.desc', limit: PAGE_ROWS, offset: rows.length,
     });
     rows.push(...part);
     if (part.length < PAGE_ROWS) return rows;
@@ -121,3 +121,15 @@ export async function fetchStoreDays(slug) {
 
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
 export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
+
+// 店ページ「近くの店」: 座標がある全店
+export async function fetchLocatedStores() {
+  const rows = [];
+  for (;;) {
+    const part = await select('stores', {
+      select: 'slug,name,lat,lng,access', lat: 'not.is.null', lng: 'not.is.null', order: 'name,slug', limit: PAGE_ROWS, offset: rows.length,
+    });
+    rows.push(...part);
+    if (part.length < PAGE_ROWS) return rows;
+  }
+}

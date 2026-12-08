@@ -332,3 +332,33 @@ h2.chip-title { font-size: 12px; }
 .day-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
 .day-chips li { padding: 2px 8px; border-radius: 8px; background: var(--soft); font-size: 12px; white-space: nowrap; }
 .count-select { min-height: 36px; margin-left: auto; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; text-align: center; }
+.stat-tiles .tile { padding: 6px 2px; }
+.stat-tiles b { display: block; font-size: 17px; white-space: nowrap; }
+.scatter { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
+.scatter text { fill: #999; font-size: 10px; }
+.heat-label { margin: 0 0 4px; font-weight: bold; text-align: center; }
+.heat-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.heat { overflow: hidden; padding: 2px 0; border-radius: 6px; font-size: 11px; line-height: 1.35; text-align: center; white-space: nowrap; }
+.heat b { display: block; }
+.heat--0 { background: #ffcdd2; color: #b71c1c; }
+.heat--1 { background: #c8e6c9; color: #1b5e20; }
+.heat--2 { background: #81c784; color: #1b5e20; }
+.heat--3 { background: #43a047; color: #fff; }
+.heat--4 { background: #1b5e20; color: #fff; }
+.chips--wd { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.history-rows { margin-bottom: 8px; }
+#store-data .more-button { margin: 8px 0 0; }
+#store-data .more-button[hidden] { display: none; }
+#store-data [data-compare]::after { content: none; }
+.compare-panel .chips { margin: 8px 0 0; }
+.rank-rows, .near-list { margin: 0; padding: 0; list-style: none; }
+.rank-rows li { padding: 8px 0 0; }
+.rank-row__name { font-weight: bold; }
+.rank-row__name small { color: var(--sub); font-weight: normal; }
+.near-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); }
+.near-list li:first-child { border-top: 0; }
+.near-list li > div { min-width: 0; }
+.near-list a { display: block; padding: 10px 0; font-weight: bold; }
+.near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
+.near-list li > span { white-space: nowrap; }

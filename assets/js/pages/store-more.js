@@ -1,0 +1,315 @@
+// 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・実績一覧・他の店との比較・近くの店
+// 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
+import { fetchDays, fetchRanking } from '../api.js';
+import { matchingPatterns } from '../events.js';
+import { escapeHtml, toISODate, toMMDD } from '../format.js';
+import { paywallBox } from '../paywall.js';
+import { enoughDays, winScore } from '../rank.js';
+import {
+  average, card, daysAgo, dayValue, eventPatterns, locked, lockedMai, table, toDate, value,
+} from './store-parts.js';
+
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
+
+// ---- 直近1年の数字 ----
+const SUMMARY_MIN_DAYS = 30;
+const GROUP_MIN_DAYS = 8;
+const EDGE_POINTS = 5;
+
+function stats(recs) {
+  const pos = recs.map(value).filter((v) => v > 0);
+  return {
+    total_days: recs.length,
+    win_days: pos.length,
+    rate: recs.length ? pos.length / recs.length : 0,
+    plusAvg: pos.length ? average(pos) : null,
+  };
+}
+
+// 日数が足りない区分は外し、全体より勝率が高い区分だけを出す
+function pickBest(groups, count, overall) {
+  const max = Math.max(0, ...groups.map((g) => g.st.total_days));
+  return groups
+    .filter((g) => g.st.total_days >= GROUP_MIN_DAYS && g.st.total_days >= max / 2)
+    .filter((g) => g.st.rate * 100 >= overall * 100 + EDGE_POINTS)
+    .sort((a, b) => winScore(b.st) - winScore(a.st))
+    .slice(0, count);
+}
+
+function statTiles(st, enough = true) {
+  const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
+  return `<div class="stat-tiles">
+    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `${st.win_days}/${st.total_days}日`)}
+    ${tile('平均差枚', enough ? locked('+██', '枚') : '-')}
+    ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '-')}
+  </div>`;
+}
+
+const period = (recs) => {
+  const dates = recs.map((r) => r.date).sort();
+  return `${dates[0].replace(/-/g, '/')}〜${dates[dates.length - 1].replace(/-/g, '/')}・${recs.length}日分`;
+};
+
+export function yearCard(days) {
+  const rows = days.filter((r) => r.date >= daysAgo(365));
+  if (rows.length < SUMMARY_MIN_DAYS) return '';
+  const all = stats(rows);
+  const group = (label, test) => ({ label, st: stats(rows.filter((r) => test(toDate(r.date)))) });
+  const weekdays = DOW.map((name, dow) => group(`${name}曜日`, (d) => d.getDay() === dow));
+  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
+  const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
+    groups.map((g) => [`<b>${g.label}</b>`,
+      `${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}/${g.st.total_days}日）</small>`, lockedMai()]))}` : '');
+  return card('data', 'year', '🗓️ この店の数字（直近1年）', `<p class="data-note">${period(rows)}</p>${statTiles(all)}
+    <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>
+    ${paywallBox('平均差枚を見る')}`);
+}
+
+// ---- G数×平均差枚の分布(直近90日) ----
+export function scatterCard(days) {
+  const title = '📈 G数×平均差枚（直近90日）';
+  const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null)
+    .map((r) => ({ g: r.avg_g, diff: value(r) }));
+  if (points.length < 3) return card('data', 'scatter', title, '<p class="state">データが少なく表示できません</p>');
+
+  const W = 320;
+  const H = 220;
+  const PAD = 36;
+  const gMax = Math.max(...points.map((p) => p.g)) * 1.05;
+  const known = points.filter((p) => p.diff != null).map((p) => Math.abs(p.diff));
+  const diffMax = (known.length ? Math.max(...known) : 100) * 1.1 || 1;
+  const x = (g) => (PAD + (g / gMax) * (W - PAD * 1.5)).toFixed(1);
+  const y = (diff) => (H / 2 - (diff / diffMax) * (H / 2 - PAD / 2)).toFixed(1);
+  const dots = points.map((p) => {
+    if (p.diff != null) {
+      return `<circle cx="${x(p.g)}" cy="${y(p.diff)}" r="4" fill="${p.diff > 0 ? '#2e7d32' : '#c62828'}" fill-opacity="0.6"/>`;
+    }
+    // 非公開の日は縦の位置をダミーにしてぼかす(実数は使わない)
+    return `<circle class="dummy" cx="${x(p.g)}" cy="${y(-diffMax * (0.15 + Math.random() * 0.5))}" r="5" fill="#c62828" fill-opacity="0.55" filter="url(#scatter-blur)"/>`;
+  }).join('');
+  const hidden = points.some((p) => p.diff == null);
+  return card('data', 'scatter', title, `
+    <svg class="scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="横がG数、縦が平均差枚の散布図">
+      <defs><filter id="scatter-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>
+      <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#ccc"/>
+      <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc"/>
+      <text x="${PAD}" y="${H - 6}">0G</text>
+      <text x="${W - PAD}" y="${H - 6}" text-anchor="end">${Math.round(gMax)}G</text>
+      <text x="4" y="${PAD / 2 + 4}">+${Math.round(diffMax)}</text>
+      <text x="4" y="${H - PAD / 2}">-${Math.round(diffMax)}</text>
+      ${dots}
+    </svg>
+    <p class="data-note">緑=プラス・赤=マイナス${hidden ? '・ぼかし=非公開の日' : ''}（${points.length}日分）</p>
+    ${hidden ? paywallBox('非公開の日の位置を見る') : ''}`);
+}
+
+// ---- 直近5週間のカレンダー ----
+export function calendarCard(days, offset) {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  end.setDate(end.getDate() - offset * 35);
+  const from = new Date(end);
+  from.setDate(from.getDate() - 34);
+  from.setDate(from.getDate() - from.getDay());
+  const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+  const [first, last] = [toISODate(from), toISODate(end)];
+  const byDate = new Map(days.filter((r) => r.date >= first && r.date <= last).map((r) => [r.date, value(r)]));
+  const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
+  const level = (v) => (v == null || v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
+  const cells = [];
+  for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
+    const v = byDate.get(toISODate(d));
+    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b><span>${v != null
+      ? `${v >= 0 ? '+' : ''}${v}` : locked('-███', '', '')}</span></div>`);
+  }
+  return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
+    <div class="date-nav date-nav--two">
+      <button type="button" data-weeks="1">← 前の5週間</button>
+      <button type="button" data-weeks="-1"${offset ? '' : ' disabled'}>次の5週間 →</button>
+    </div>
+    <p class="heat-label">${md(from)}〜${md(end)}</p>
+    <div class="heat-grid">${DOW.map((n) => `<div class="cal__dow">${n}</div>`).join('')}${cells.join('')}</div>
+    <p class="data-note">赤=マイナス(非公開を含む)・緑が濃いほどプラスが大きい日</p>
+    ${paywallBox('マイナスの日の差枚を見る')}`);
+}
+
+// ---- 実績一覧 ----
+const PAGE = 30;
+const weekdayOf = (pattern) => {
+  if (!pattern) return null;
+  const m = pattern.match(/^(日|月|火|水|木|金|土)曜日$/);
+  return m ? DOW.indexOf(m[1]) : undefined;
+};
+
+export function historyCard(store) {
+  const own = eventPatterns(store);
+  const options = (list) => list.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+  const tabs = [null, ...WEEK_FROM_MONDAY].map((d) => `<button type="button" data-wd="${d ?? ''}">${d == null ? '全期間' : DOW[d]}</button>`).join('');
+  return card('data', 'history', '📋 実績一覧', `
+    <div class="chips chips--wd">${tabs}</div>
+    <div class="history-stats"></div>
+    <label class="ward-pick"><span>絞り込み</span><select class="history-filter">
+      <option value="">すべて</option>
+      ${own.length ? `<optgroup label="この店の特定日">${options(own)}</optgroup>` : ''}
+      <optgroup label="曜日別">${options(WEEK_FROM_MONDAY.map((d) => `${DOW[d]}曜日`))}</optgroup>
+    </select></label>
+    <div class="history-rows"></div>
+    <button type="button" class="more-button history-more">もっと見る</button>`);
+}
+
+export function bindHistory(root, days) {
+  const select = root.querySelector('.history-filter');
+  const more = root.querySelector('.history-more');
+  let shown = PAGE;
+  const draw = () => {
+    const pattern = select.value;
+    const dow = weekdayOf(pattern);
+    for (const button of root.querySelectorAll('[data-wd]')) {
+      button.setAttribute('aria-pressed', String(dow !== undefined && button.dataset.wd === String(dow ?? '')));
+    }
+    const rows = pattern ? days.filter((r) => matchingPatterns(pattern, toDate(r.date)).length) : days;
+    // 特定日で絞ったときは数字を出さない(classic.html と同じ)
+    let summary = '';
+    if (dow !== undefined && rows.length) {
+      const label = dow == null ? '全期間' : `全期間の${DOW[dow]}曜日`;
+      summary = `<p class="data-note">${label}: ${period(rows)}</p>${statTiles(stats(rows), rows.length >= GROUP_MIN_DAYS)}`;
+    }
+    root.querySelector('.history-stats').innerHTML = summary;
+    const list = pattern ? rows : rows.slice(0, shown);
+    root.querySelector('.history-rows').innerHTML = list.length
+      ? table(['日付', '平均差枚'], list.map((r) => [r.date, dayValue(r)]))
+      : '<p class="state">該当する日がありません</p>';
+    more.hidden = Boolean(pattern) || shown >= days.length;
+  };
+  const choose = (pattern) => {
+    select.value = pattern;
+    shown = PAGE;
+    draw();
+  };
+  select.addEventListener('change', () => choose(select.value));
+  root.querySelector('.chips--wd').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (button) choose(button.dataset.wd === '' ? '' : `${DOW[Number(button.dataset.wd)]}曜日`);
+  });
+  more.addEventListener('click', () => {
+    shown += PAGE;
+    draw();
+  });
+  draw();
+}
+
+// ---- 店へのリンク。店番号が無い店はリンクにしない ----
+const storeLink = (store, numbers) => (numbers[store.slug]
+  ? `<a href="../${numbers[store.slug]}/">${escapeHtml(store.name)}</a>` : escapeHtml(store.name));
+
+// ---- 他の店との比較(直近30日) ----
+export const compareCard = () => card('data', 'compare', '🏬 他の店との比較',
+  '<button type="button" class="more-button" data-compare="recent">他の店舗と比較する</button><div class="compare-panel"></div>');
+
+// ranking は平均差枚の高い順に並んでいる
+export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
+  const bySlug = new Map(stores.map((s) => [s.slug, s]));
+  const rows = enoughDays(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)));
+  if (sort === 'win') rows.sort((a, b) => winScore(b) - winScore(a));
+  const sorts = [['win', '勝率順'], ['avg', '差枚順']]
+    .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
+  const items = rows.slice(0, 10).map((r, i) => {
+    const store = bySlug.get(r.slug);
+    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-', lockedMai(),
+      `${r.win_rate}%<small>（${r.win_days}/${r.total_days}日）</small>`];
+    return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
+      ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
+  }).join('');
+  return `<div class="chips chips--two">${sorts}</div>
+    ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店がありません</p>'}
+    <p class="data-note">過去30日・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>
+    ${paywallBox('平均差枚を見る')}`;
+}
+
+const NEAR_DAYS = 7;
+
+// 周年日が前後7日の同じ県の店のうち、周年日の記録がある店の数
+async function countNearAnniversary(store, stores) {
+  const [m, d] = store.anniversary_date.split('-').map(Number);
+  const near = new Set(Array.from({ length: NEAR_DAYS * 2 + 1 }, (_, i) => toMMDD(new Date(2024, m - 1, d + i - NEAR_DAYS))));
+  const groups = new Map();
+  for (const s of stores) {
+    if (s.slug === store.slug || !near.has(s.anniversary_date)) continue;
+    groups.set(s.anniversary_date, [...(groups.get(s.anniversary_date) || []), s.slug]);
+  }
+  const year = new Date().getFullYear();
+  const found = await Promise.all([...groups].map(([mmdd, slugs]) => {
+    const dates = [];
+    for (let y = year; y >= 2019; y--) {
+      if (toMMDD(toDate(`${y}-${mmdd}`)) === mmdd) dates.push(`${y}-${mmdd}`);
+    }
+    return fetchDays(slugs, dates);
+  }));
+  return new Set(found.flat().map((r) => r.slug)).size;
+}
+
+async function countSamePattern(store, pattern) {
+  const rows = await fetchRanking('get_pattern_top3', {
+    patterns: `{"${pattern}"}`, period_days: 365, top_n: 3, target_pref: store.pref,
+  }, 'slug');
+  return rows.length;
+}
+
+// 会員でない人には店名も数字もダミー。何店あるかだけ実際の件数にする
+export async function patternCompareHtml(store, stores, entry) {
+  const count = Math.min(3, entry.anniv
+    ? await countNearAnniversary(store, stores)
+    : await countSamePattern(store, entry.label));
+  if (!count) return '<p class="state">比較できるデータがありません</p>';
+  const head = entry.anniv ? ['前回周年', '直近6年'] : ['平均差枚', '勝率'];
+  const cells = entry.anniv ? [lockedMai(), lockedMai()] : [lockedMai(), locked('██', '%')];
+  const item = `<li><div class="rank-row__name">${locked('●●●●店', '', '')}</div>${table(head, [cells])}</li>`;
+  return `<ul class="rank-rows">${item.repeat(count)}</ul>${paywallBox('他店の名前と数字を見る')}`;
+}
+
+// ---- 近くの店 ----
+const STATION_PREFIXES = /^(?:JR|東京メトロ|メトロ|地下鉄|都営|東急|京王|小田急|京浜急行|京急|京成|相鉄|つくばエクスプレス|ゆりかもめ)+/;
+
+// アクセス欄(自由記述)から最寄り駅名を取り出す。取れなければ null
+function extractStation(access) {
+  if (!access) return null;
+  const text = String(access).normalize('NFKC').replace(/[「」『』]/g, '');
+  if (/駅から\d+駅/.test(text)) return null;
+  const re = /([^\s、,。・「」『』【】()（）\[\]<>＜＞→➡/／]{1,16}?)駅/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    let name = m[1];
+    const line = name.lastIndexOf('線');
+    if (line >= 0) name = name.slice(line + 1);
+    name = name.replace(STATION_PREFIXES, '')
+      .replace(/^[^区]{1,4}区(?=.{2,})(?!役所)/, '')
+      .replace(/^(?:の|は|を|から|より|で|に)+/, '');
+    if (name.length >= 1 && name.length <= 8) return `${name}駅`;
+  }
+  return null;
+}
+
+function distanceKm(a, b) {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+// located は座標がある全店。自店に座標が無ければ枠ごと出さない
+export function nearbyCard(slug, located, numbers) {
+  const self = located.find((s) => s.slug === slug);
+  if (!self) return '';
+  const rows = located.filter((s) => s.slug !== slug)
+    .map((s) => ({ s, km: distanceKm(self, s) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 5);
+  if (!rows.length) return '';
+  const items = rows.map(({ s, km }) => {
+    const station = extractStation(s.access);
+    return `<li><div>${storeLink(s, numbers)}${station ? `<small>最寄り: ${escapeHtml(station)}</small>` : ''}</div>
+      <span>${km < 10 ? km.toFixed(1) : Math.round(km)}km</span></li>`;
+  }).join('');
+  return card('data', 'nearby', '📍 近くの店', `<ul class="near-list">${items}</ul>`);
+}

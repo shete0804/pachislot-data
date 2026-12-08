@@ -8,6 +8,7 @@ import { diffNumberHtml, moreList, storeCard } from '../components.js';
 import { pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { mask } from '../paywall.js';
+import { enoughDays, winScore } from '../rank.js';
 import { loadIndex } from '../search.js';
 
 const V2_URL = new URL('../../../', import.meta.url);
@@ -27,21 +28,6 @@ const yearAgo = (iso) => {
   const t = new Date(d.getFullYear() - 1, d.getMonth(), d.getDate());
   return toISODate(t.getMonth() === d.getMonth() ? t : new Date(d.getFullYear() - 1, d.getMonth() + 1, 0));
 };
-
-// 今のサイトと同じ並び: 日数を考慮した勝率(ウィルソンの下限)
-function winScore(r) {
-  const n = r.total_days || 0;
-  if (!n) return -1;
-  const p = (r.win_days || 0) / n;
-  const z = 1.96;
-  return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n);
-}
-
-// 日数がいちばん多い店の半分に満たない店は順位に入れない
-function enoughDays(rows) {
-  const max = Math.max(0, ...rows.map((r) => r.total_days || 0));
-  return rows.filter((r) => (r.total_days || 0) >= max / 2);
-}
 
 const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a));
 
