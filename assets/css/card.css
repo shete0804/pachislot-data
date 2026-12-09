@@ -602,3 +602,9 @@ h2.chip-title { font-size: 12px; }
 .real-badge--2 { background: #2e7d32; }
 .real-badge--1 { background: #f9a825; color: #3b2a00; }
 .real-badge--0 { background: #9e9e9e; }
+
+/* 熱い日の根拠(次の周年・特定日ごとの区切り) */
+#evidence h3.data-sub { margin: 16px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+#evidence h3.data-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#evidence h4.data-sub { margin: 8px 0 2px; font-size: 13px; color: var(--sub); }
+#evidence .data-table { margin-bottom: 4px; }

@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberEvidence, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -32,6 +32,7 @@ import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.j
 import { fetchHiddenCount, hiddenCard, lockedHiddenCard } from './store-hidden.js';
 import { fetchRealIndex, realBadge } from '../real.js';
 import { lockedRealCard, realCard } from './store-real.js';
+import { evidenceCard, fetchEvidenceCount, lockedEvidenceCard } from './store-evidence.js';
 
 const RECENT_DAYS = DEFAULT_SPAN; // まとめの基本期間(180日)。県平均との比較・状態バッジもこの期間
 const LIST_ROWS = 30;
@@ -197,7 +198,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -216,6 +217,8 @@ async function load(box) {
     fetchMemberChange(number),
     fetchRealIndex(),
     fetchMemberReal(number),
+    fetchEvidenceCount(number),
+    fetchMemberEvidence(number),
   ]);
   const real = realIndex[number];
   if (!days.length) {
@@ -264,6 +267,7 @@ async function load(box) {
         + (member ? realCard(realFull) : lockedRealCard(real))
         + (member ? hiddenCard(hiddenFull) : lockedHiddenCard(hiddenCount))
         + (member ? changeCard(changeFull) : lockedChangeCard(changeCount))],
+      ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
     ]),
     kishu: cutTabs([
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
