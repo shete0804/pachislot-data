@@ -1,18 +1,20 @@
-// ① 今日・明日: 今日・明日・カレンダーを小タブで切り替える。ほかの日は日ページ(day/?d=)
+// ① 今日・明日: 昨日(最新日に出た店)・今日・明日・カレンダーを小タブで切り替える。ほかの日は日ページ(day/?d=)。開いたときは今日
 import { calendarView, parseMonth } from '../calendar.js';
 import { dayList } from '../daylist.js';
+import { latestDayList } from '../latestday.js';
 import { dayLabel, toISODate } from '../format.js';
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 const TABS = [
+  { key: 'latest', label: '昨日', offset: -1 },
   { key: 'today', label: '今日', offset: 0 },
   { key: 'tomorrow', label: '明日', offset: 1 },
   { key: 'calendar', label: 'カレンダー', offset: 0 },
 ];
 
 app.insertAdjacentHTML('beforeend', `
-  <div class="sub-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
+  <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
   <a class="day-link" id="other-day" href="day/">ほかの日を見る →</a>
   <section id="list" aria-live="polite"></section>`);
 // タブごとに別の入れ物に描く(切り替え前の読み込みが後から終わっても混ざらない)
@@ -22,6 +24,7 @@ const view = (create) => {
   return { box, show: create(box) };
 };
 const dayView = view(dayList);
+const latestView = view(latestDayList);
 const monthView = view((box) => calendarView(box, (month) => {
   // 月はURLに残す(日ページから「戻る」で同じ月に帰る)
   history.replaceState(null, '', `#calendar/${month}`);
@@ -30,7 +33,7 @@ const monthView = view((box) => calendarView(box, (month) => {
 
 // #calendar/2027-01 のように、/ の後ろはカレンダーの月
 const hashParts = () => location.hash.slice(1).split('/');
-const currentTab = () => TABS.find((t) => t.key === hashParts()[0]) || TABS[0];
+const currentTab = () => TABS.find((t) => t.key === hashParts()[0]) || TABS.find((t) => t.key === 'today');
 
 // 開くたびに今の日付で数える(開きっぱなしで日をまたいでも直る)
 function dateOf(tab) {
@@ -42,14 +45,19 @@ function render() {
   const active = currentTab();
   for (const tab of TABS) {
     const button = app.querySelector(`.sub-tabs [data-key="${tab.key}"]`);
-    button.innerHTML = tab.key === 'today' || tab.key === 'tomorrow'
+    button.innerHTML = tab.key !== 'calendar'
       ? `<span>${tab.label}</span> <span>${dayLabel(dateOf(tab))}</span>`
       : tab.label;
     button.setAttribute('aria-selected', String(tab === active));
   }
   const otherDay = document.getElementById('other-day');
   otherDay.href = `day/?d=${toISODate(dateOf(active))}`;
-  otherDay.hidden = active.key === 'calendar';
+  otherDay.hidden = active.key === 'calendar' || active.key === 'latest';
+  if (active.key === 'latest') {
+    list.replaceChildren(latestView.box);
+    latestView.show(prefSelect.value);
+    return;
+  }
   if (active.key === 'calendar') {
     list.replaceChildren(monthView.box);
     monthView.show(prefSelect.value, parseMonth(hashParts()[1]));
