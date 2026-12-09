@@ -158,6 +158,113 @@ function renderStep(stores, step, input) {
   }
 }
 
+// ---- 地図と現在地から近い順(現在地は端末の中だけで使い、送らない) ----
+
+const hasPos = (s) => s.lat != null && s.lng != null;
+
+function distanceKm(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
+let leafletLoading;
+function loadLeaflet() {
+  leafletLoading ||= new Promise((resolve, reject) => {
+    if (window.L) { resolve(window.L); return; }
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.append(css);
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    script.onload = () => resolve(window.L);
+    script.onerror = () => { leafletLoading = undefined; reject(new Error('leaflet')); };
+    document.head.append(script);
+  });
+  return leafletLoading;
+}
+
+function currentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
+    navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: false, timeout: 10000 });
+  });
+}
+
+function setupGeo(tools, out, all, stores, pref) {
+  let here = null;
+  let map = null;
+  let mode = '';
+  const nearRow = (item) => `${storeRow(item.store).replace(/<\/(a|div)>$/, `<span class="result__area">${item.km < 10 ? item.km.toFixed(1) : Math.round(item.km)}km</span></$1>`)}`;
+
+  async function locate() {
+    if (here) return here;
+    const c = await currentPosition();
+    here = { lat: c.latitude, lng: c.longitude };
+    return here;
+  }
+
+  async function showNear() {
+    out.hidden = false;
+    out.innerHTML = '<p class="state">現在地を確認中...</p>';
+    try {
+      await locate();
+    } catch {
+      out.innerHTML = '<p class="state">現在地を取得できませんでした(端末の位置情報の許可を確認してください)</p>';
+      return;
+    }
+    const items = all.filter(hasPos).map((store) => ({ store, km: distanceKm(here.lat, here.lng, store.lat, store.lng) }))
+      .sort((a, b) => a.km - b.km);
+    out.innerHTML = `<h2 class="list-title">現在地から近い店</h2><p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`;
+    moreList(out, items, nearRow, LIST_STEP);
+  }
+
+  async function showMap() {
+    out.hidden = false;
+    out.innerHTML = '<p class="state">地図を読み込み中...</p>';
+    let L;
+    try {
+      L = await loadLeaflet();
+    } catch {
+      out.innerHTML = '<p class="state">地図を読み込めませんでした</p>';
+      return;
+    }
+    out.innerHTML = `<p class="list-sub">${escapeHtml(pref)}・${stores.filter(hasPos).length}店(位置が分かる店)</p><div class="geo-map" style="height:320px;border-radius:8px"></div>`;
+    map = L.map(out.querySelector('.geo-map'));
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+    const points = [];
+    for (const s of stores.filter(hasPos)) {
+      const marker = L.marker([s.lat, s.lng]).addTo(map);
+      const name = escapeHtml(s.name);
+      marker.bindPopup(`${s.no ? `<a href="${storeUrl(s.no)}">${name}</a>` : name}<br>${escapeHtml(s.ward || '')}`);
+      points.push([s.lat, s.lng]);
+    }
+    if (here) {
+      L.circleMarker([here.lat, here.lng], { radius: 8, color: '#1a73e8', fillOpacity: 0.8 }).addTo(map).bindPopup('現在地');
+      points.push([here.lat, here.lng]);
+    }
+    if (points.length) map.fitBounds(points, { padding: [20, 20], maxZoom: 14 });
+    else map.setView([35.68, 139.76], 10);
+    locate().then(() => {
+      if (mode !== 'map' || !map) return;
+      L.circleMarker([here.lat, here.lng], { radius: 8, color: '#1a73e8', fillOpacity: 0.8 }).addTo(map).bindPopup('現在地');
+    }, () => {});
+  }
+
+  tools.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-geo]');
+    if (!button) return;
+    const next = button.dataset.geo;
+    if (map) { map.remove(); map = null; }
+    if (mode === next) { mode = ''; out.hidden = true; out.innerHTML = ''; return; }
+    mode = next;
+    if (next === 'near') showNear(); else showMap();
+  });
+}
+
 async function renderBrowse() {
   const mine = ++seq;
   box.innerHTML = '<p class="state">読み込み中...</p>';
@@ -176,8 +283,11 @@ async function renderBrowse() {
 
   box.innerHTML = `<h2 class="chip-title">① 県を選ぶ</h2>
     <div class="chips chips--pref">${prefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${p === pref}">${p}<small>${all.filter((s) => s.pref === p).length}店</small></button>`).join('')}</div>
+    <div class="geo-tools"><button type="button" class="more-button" data-geo="near">📍 現在地から近い順</button><button type="button" class="more-button" data-geo="map">🗺 地図で見る</button></div>
+    <div class="geo-box" hidden></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
+  setupGeo(box.querySelector('.geo-tools'), box.querySelector('.geo-box'), all, stores, pref);
   const input = box.querySelector('.filter');
   const step = box.querySelector('.step');
   input.value = param('k');

@@ -48,7 +48,7 @@ export async function fetchAllStores() {
   const rows = [];
   for (;;) {
     const part = await select('stores', {
-      select: 'slug,name,pref,ward,anniversary_date,event_days',
+      select: 'slug,name,pref,ward,anniversary_date,event_days,lat,lng',
       order: 'slug',
       limit: PAGE_ROWS,
       offset: rows.length,

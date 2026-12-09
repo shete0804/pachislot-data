@@ -547,3 +547,10 @@ h2.chip-title { font-size: 12px; }
 .chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
 .chips--two button[data-tab]::after { content: " ›"; }
 .info-grid:empty { display: none; }
+
+/* 店を探す: 地図と現在地から近い順 */
+.geo-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.geo-tools .more-button { margin: 0; }
+.geo-tools .more-button::after { content: none; }
+.geo-box { margin-bottom: 12px; }
+.geo-map { width: 100%; }
