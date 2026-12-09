@@ -26,7 +26,7 @@ export function periodText(recs) {
   const avg = fullAverage(recs);
   const wins = recs.filter((r) => r.avg_diff > 0).length;
   const rate = `${Math.round((wins / recs.length) * 100)}%`;
-  return `平均 ${maiHtml(avg)}・勝率 ${rate}`;
+  return `平均 <b class="recent-num">${maiHtml(avg)}</b>・勝率 <b class="recent-num">${rate}</b>`;
 }
 
 // 直近の実績
@@ -45,7 +45,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${slashDate(card.last.date)}</span>`
+      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${slashDate(card.last.date).replace(/^\d+\//, '')}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)}の記録なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}

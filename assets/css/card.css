@@ -510,6 +510,11 @@ h2.chip-title { font-size: 12px; }
 .card__side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.2; }
 .card--compact .big-num { font-size: 22px; }
 .card--compact .card__recent { padding: 3px 10px 6px; font-size: 12px; text-align: left; }
+.card--compact .card__main { margin-right: 8px; }
+.card--compact .pill--rank { white-space: nowrap; }
+.card--compact .card__side .pill--data { align-self: flex-end; margin-left: 12px; white-space: nowrap; }
+.recent-num { font-size: 1.4em; }
+.card--compact .card__recent { font-size: 13px; }
 .card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
 .card--compact .card__go::after { content: none; }
 .card--compact .card__area { display: inline-block; white-space: nowrap; }
