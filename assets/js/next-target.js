@@ -1,0 +1,48 @@
+// お気に入り店の「次の狙い日」と、その種類(周年・特定日)の過去の勝率。
+// 勝ち = その日の平均差枚が0以上(公開データでは負の日が null。会員は実数なので、null か負なら負け)。
+import { matchingPatterns } from './events.js';
+import { toISODate, toMMDD } from './format.js';
+
+const LOOKAHEAD_DAYS = 366;
+
+// 日付の文字列 'YYYY-MM-DD' → その日の0時
+const parseISO = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+// その日が当たる狙い日の表記。周年が先頭。{ kind: 'anniv' | 'event', label }
+export function hitsOn(store, date) {
+  const hits = [];
+  if (store.anniversary_date === toMMDD(date)) hits.push({ kind: 'anniv', label: '周年日' });
+  for (const label of matchingPatterns(store.event_days, date)) hits.push({ kind: 'event', label });
+  return hits;
+}
+
+// today(0時)以降でいちばん近い狙い日。登録が無い・1年先まで無いときは null
+export function nextTarget(store, today) {
+  for (let ahead = 0; ahead <= LOOKAHEAD_DAYS; ahead++) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
+    const hits = hitsOn(store, date);
+    if (hits.length) return { date, hits, primary: hits[0] };
+  }
+  return null;
+}
+
+// days = [{date: 'YYYY-MM-DD', avg_diff}](その店の全期間)。today より前で、同じ種類の日だけを数える
+export function pastRecord(store, hit, days, today) {
+  const before = toISODate(today);
+  let total = 0;
+  let plus = 0;
+  for (const row of days) {
+    if (row.date >= before) continue;
+    const date = parseISO(row.date);
+    const same = hit.kind === 'anniv'
+      ? store.anniversary_date === toMMDD(date)
+      : matchingPatterns(hit.label, date).length > 0;
+    if (!same) continue;
+    total++;
+    if (row.avg_diff != null && row.avg_diff >= 0) plus++;
+  }
+  return { total, plus, rate: total ? Math.round((100 * plus) / total) : null };
+}

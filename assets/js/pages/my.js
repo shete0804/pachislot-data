@@ -1,8 +1,9 @@
 // マイページのログイン・ログアウト
-import { fetchStoreNumbers, fetchStoresBySlugs } from '../api.js';
+import { fetchStoreDays, fetchStoreNumbers, fetchStoresBySlugs } from '../api.js';
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
-import { escapeHtml } from '../format.js';
+import { escapeHtml, dayLabel } from '../format.js';
+import { nextTarget, pastRecord } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
 
 const body = document.getElementById('login-body');
@@ -61,9 +62,35 @@ function favoriteRow(store, number) {
   const when = anniv
     ? `<b>${left === 0 ? '本日' : `あと${left}日`}</b><small>周年 ${anniv.split('-').map(Number).join('/')}</small>`
     : '<small>周年日不明</small>';
-  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small></span>
+  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い日を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
   return `<li>${number ? `<a href="../s/${number}/">${inner}<span aria-hidden="true">›</span></a>` : `<div>${inner}</div>`}</li>`;
+}
+
+// 各店の次の狙い日と、同じ種類の日の過去の勝率(店ごとに全期間の日別を読む)
+async function fillNextTargets(box, stores) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const cells = box.querySelectorAll('.fav-list__next');
+  await Promise.all(stores.map(async (store, i) => {
+    const cell = cells[i];
+    const target = nextTarget(store, today);
+    if (!target) {
+      cell.textContent = '狙い日の登録なし';
+      return;
+    }
+    const names = target.hits.map((h) => h.label).join('・');
+    const head = `次の狙い日 ${target.date.getTime() === today.getTime() ? '本日' : dayLabel(target.date)} ${names}`;
+    try {
+      const record = pastRecord(store, target.primary, await fetchStoreDays(store.slug), today);
+      cell.textContent = record.total
+        ? `${head} / 過去${record.total}回中プラス${record.plus}回(${record.rate}%)`
+        : `${head} / 過去データなし`;
+    } catch (error) {
+      console.error(error);
+      cell.textContent = `${head} / 勝率を読み込めませんでした`;
+    }
+  }));
 }
 
 async function showFavorites(box) {
@@ -76,6 +103,7 @@ async function showFavorites(box) {
     box.innerHTML = stores.length
       ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>`
       : '<p class="state">店ページの☆から登録できます</p>';
+    if (stores.length) fillNextTargets(box, stores);
   } catch (error) {
     console.error(error);
     box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';

@@ -63,7 +63,7 @@ export async function fetchStoresBySlugs(slugs) {
   const parts = [];
   for (let i = 0; i < slugs.length; i += SLUGS_PER_REQUEST) {
     parts.push(select('stores', {
-      select: 'slug,name,pref,ward,anniversary_date',
+      select: 'slug,name,pref,ward,anniversary_date,event_days',
       slug: inList(slugs.slice(i, i + SLUGS_PER_REQUEST)),
     }));
   }

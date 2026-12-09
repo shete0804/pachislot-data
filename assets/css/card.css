@@ -25,6 +25,7 @@
 .fav-list small { display: block; font-size: 11px; font-weight: normal; }
 .fav-list__name { flex: 1; min-width: 0; font-weight: bold; overflow-wrap: anywhere; }
 .fav-list__when { text-align: right; white-space: nowrap; }
+.fav-list__next { margin-top: 2px; color: var(--anniv-ink); font-weight: bold; }
 
 /* アノスロ型のカード部品: 太い黒枠の角丸カード+色の帯 */
 .card {
