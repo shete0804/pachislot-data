@@ -1,5 +1,5 @@
 // 店ページの出玉データで共通に使う部品
-import { signedMai, toISODate } from '../format.js';
+import { realTag, signedMai, toISODate } from '../format.js';
 
 export const locked = (dummy, unit, sign = 'plus') => `<span class="locked ${sign}">${dummy}</span>${unit}`;
 export const lockedMai = () => locked('+███', '枚');
@@ -8,7 +8,8 @@ export const value = (r) => r.avg_diff ?? r.real_avg_diff ?? null;
 export const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
 export const colored = (v) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 // 値が無い日は、まだ取れていない日
-export const dayValue = (r) => (value(r) == null ? '-' : colored(value(r)));
+// マイナスの日は実差枚の札を付ける
+export const dayValue = (r) => (value(r) == null ? '-' : colored(value(r)) + realTag(value(r)));
 // 平均差枚。1日でも値が欠けていたら、偏るので出さない
 export function avgHtml(recs) {
   const values = recs.map(value);

@@ -3,9 +3,9 @@
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth } from '../calendar.js';
 import { moreList, storeCard } from '../components.js';
-import { rankByLast } from '../daylist.js';
+import { groupGrade, rankByLast } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
-import { dayLabel, escapeHtml } from '../format.js';
+import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -272,7 +272,8 @@ async function render() {
     }
 
     const ranked = targets.filter((t) => t.last).length;
-    list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!</h2>
+    const grade = groupGrade(targets);
+    list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!${gradeBadge(grade)}</h2>
       <p class="list-sub">${escapeHtml(pref)} ${targets.length}店・前回の差枚が多い順</p>`;
     moreList(list, targets.map((t, i) => toCard(t, i, ranked, pref, selected, numbers)), storeCard);
   } catch (error) {

@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { moreList, storeCard } from './components.js';
+import { moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
 
@@ -121,15 +121,20 @@ function storeList(list, { load, heading, empty }) {
   };
 }
 
-// 一覧の上に出す要約: 店舗数・のつく日(日付の末尾)の店数・周年の店数
+// その日の強さランク: 対象の店の直近の記録(card の recent と同じ)をまとめて、プラスだった割合で決める
+export const groupGrade = (targets) => recentGrade(targets.flatMap((t) => t.recent || []));
+
+// 一覧の上に出す要約: 店舗数・のつく日(日付の末尾)の店数・周年の店数・その日のランク(判定できる時だけ)
 function daySummary(date, targets) {
   const tail = `${date.getDate() % 10}のつく日`;
+  const grade = groupGrade(targets);
   const items = [
-    ['店舗数', targets.length],
-    [tail, targets.filter((t) => t.patterns.includes(tail)).length],
-    ['周年', targets.filter((t) => t.anniv).length],
+    ['店舗数', `${targets.length}<small>店</small>`],
+    [tail, `${targets.filter((t) => t.patterns.includes(tail)).length}<small>店</small>`],
+    ['周年', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
+    ...(grade ? [['強さランク', `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>`]] : []),
   ];
-  return `<dl class="day-summary">${items.map(([label, n]) => `<div><dt>${label}</dt><dd>${n}<small>店</small></dd></div>`).join('')}</dl>`;
+  return `<dl class="day-summary" style="--cols:${items.length}">${items.map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
 }
 
 export const dayList = (list) => storeList(list, {

@@ -1,7 +1,7 @@
 // 店ページの上部: 要約4タイルと小タブ。まとめの数字は基本直近180日(タブで切り替え)。
 // 強い機種・末尾の回数も期間(span)に合わせ「◯回中◯回」と分母つきで出す
 import { isAnniversary, matchingPatterns } from '../events.js';
-import { escapeHtml } from '../format.js';
+import { escapeHtml, gradeBadge } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import {
   avgHtml, card, daysAgo, plusOf, sinceOf, spanLabel, spanName, spanTabs, table, value,
@@ -41,7 +41,7 @@ export function bestCounts(report, period = 30) {
   return { machines: sorted(machines), tails: sorted(tails), days };
 }
 
-export function summaryTiles({ store, winRate, wins, total, weekday, tails, tailDays, span }) {
+export function summaryTiles({ store, winRate, wins, total, weekday, tails, tailDays, span, grades = {} }) {
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
     <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
   const next = nextTarget(store);
@@ -49,7 +49,7 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
   return `<div class="summary-tiles">
     ${next
     ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
-      `${escapeHtml(next.label)}・${next.ahead ? `あと${next.ahead}日` : '今日'}`)
+      `${escapeHtml(next.label)}・${next.ahead ? `あと${next.ahead}日` : '今日'}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '-')}
     ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `${total}回中${wins}回プラス` : '')}
     ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',

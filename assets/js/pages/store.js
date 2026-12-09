@@ -8,7 +8,8 @@ import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
 import { fullAverage, maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
-import { escapeHtml, signedMai, dayLabel } from '../format.js';
+import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
+import { strengthGrade } from '../rank.js';
 import {
   average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, plusOf, round1, sinceOf, spanLabel, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
@@ -52,13 +53,17 @@ function recentCard(days, span = DEFAULT_SPAN) {
 }
 
 // 店名の下の札。条件は classic.html の renderStoreStatusBadges と同じ(直近180日の日が無い店には出さない。classic.html は30日)
-function statusBadges(winRate, total) {
+// 5日以上あれば、そのあとに店全体の強さランク(直近180日の勝率)を付ける
+function statusBadges(winRate, total, wins) {
   if (!total) return '';
   const badge = (kind, text) => `<span class="status-badge status-badge--${kind}">${text}</span>`;
   if (total < 5) return badge('few', 'データ少なめ');
-  if (winRate >= 60) return badge('good', '好調');
-  return winRate <= 30 ? badge('bad', '苦戦中') : '';
+  const status = winRate >= 60 ? badge('good', '好調') : winRate <= 30 ? badge('bad', '苦戦中') : '';
+  return status + gradeBadge(strengthGrade(wins, total, 'store'), '店の強さ');
 }
+
+// 周年・特定日の強さランク(全回のプラスだった割合。3回未満は判定しない)
+const entryGrade = (entry) => strengthGrade(entry.recs.filter((r) => value(r) > 0).length, entry.recs.length);
 
 // 県の店の直近180日を日数で重みをつけて合算する
 // storeRate は直近180日の表と同じ、自店の日別から出した勝率
@@ -109,7 +114,7 @@ function patternCard(entry, count) {
   const compare = `<button type="button" class="more-button" data-compare="${id}">${anniv
     ? '周年日が近い(前後7日)ホールと比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
-    `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${select}`,
+    `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${gradeBadge(entryGrade(entry))} ${select}`,
     `${summary}<ul class="day-chips">${list}</ul>${compare}`);
 }
 
@@ -213,7 +218,7 @@ async function load(box) {
   const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
-  const badges = statusBadges(storeRate, recent.length);
+  const badges = statusBadges(storeRate, recent.length, wins);
   if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
   const entries = patternEntries(store, days, annivValues);
   let weeksBack = 0;
@@ -233,6 +238,8 @@ async function load(box) {
     return summaryTiles({
       store, winRate: inSpan.length ? Math.round((spanWins / inSpan.length) * 100) : null, wins: spanWins, total: inSpan.length,
       weekday: bestWeekday(days, span), tails: spanBest().tails, tailDays: spanBest().days, span,
+      // 次の狙い目のランク。周年は「周年」、特定日は表記(7のつく日など)で引く
+      grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),
     });
   };
   box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({

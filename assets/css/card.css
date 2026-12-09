@@ -134,7 +134,7 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 .sub-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
 .sub-tabs button span { display: inline-block; }
 
-.day-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; text-align: center; }
+.day-summary { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; text-align: center; }
 .day-summary > div { padding: 8px 4px; border: 1px solid color-mix(in srgb, var(--sub) 35%, transparent); border-radius: 8px; }
 .day-summary dt { color: var(--sub); font-size: 12px; }
 .day-summary dd { margin: 0; font-size: 22px; font-weight: 700; }
@@ -564,3 +564,15 @@ h2.chip-title { font-size: 12px; }
 .card__body--lead .card__name { margin-top: 0; }
 .card__body--lead .card__figure .pill { margin-bottom: 2px; }
 .sub-tabs--three button { padding: 2px 4px; line-height: 1.25; }
+
+/* 強さランク S〜D と、マイナスの日の実差枚の札 */
+.grade { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: bold; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.grade--S { background: #c62828; }
+.grade--A { background: #ef6c00; }
+.grade--B { background: #f9a825; color: #3b2a00; }
+.grade--C { background: #546e7a; }
+.grade--D { background: #9e9e9e; }
+.day-summary dd .grade { margin: 0; padding: 0 12px; font-size: 18px; }
+.list-title .grade { font-size: 12px; }
+.real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+.card__side .real-tag { margin: 2px 0 0; }

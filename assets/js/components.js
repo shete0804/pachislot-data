@@ -1,11 +1,15 @@
 // アノスロ型の店カード・順位札・もっと見る
-import { escapeHtml, signedMai, slashDate } from './format.js';
+import { escapeHtml, gradeBadge, realTag, signedMai, slashDate } from './format.js';
+import { strengthGrade } from './rank.js';
 
 export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
 
-// 差枚の大きな数字。値が無い日は「-」
+// 差枚の大きな数字。値が無い日は「-」。マイナスの日は実差枚の札を付ける
 export const diffNumberHtml = (avgDiff) => (avgDiff == null ? '<span class="big-num">-</span>'
-  : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>`);
+  : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>${realTag(avgDiff)}`);
+
+// 周年・特定日の強さランク。直近の記録(recent)のプラスだった割合で決め、3回未満は判定しない
+export const recentGrade = (recs) => strengthGrade((recs || []).filter((r) => r.avg_diff > 0).length, (recs || []).length);
 
 // 前回1回分の数字
 function lastNumberHtml(label, rec) {
@@ -41,7 +45,9 @@ function recentHtml(recs, unit) {
 export function storeCard(card) {
   const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
   const unit = card.kind === 'anniv' ? '年' : '回';
-  const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}</div>`;
+  // 強さランクは周年・特定日のカードだけ(順位の根拠の数字を出すカード kind=data には付けない)
+  const grade = card.kind === 'data' ? '' : gradeBadge(recentGrade(card.recent));
+  const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}${grade && ` ${grade}`}</div>`;
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last

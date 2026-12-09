@@ -7,7 +7,14 @@ export const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =
 
 export const signedMai = (v) => `${v >= 0 ? '+' : ''}${Number(v).toLocaleString('ja-JP')}枚`;
 
-const pad = (n) => String(n).padStart(2, '0');
+// 強さランクの札(grade が空なら何も出さない)
+export const gradeBadge = (grade, label = 'ランク') => (grade
+  ? `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${label}${grade}</span>` : '');
+
+// マイナスの日の差枚は、みんレポが「-」としか出さない数字を復元した実差枚。その札
+export const realTag = (v) => (v != null && v < 0 ? '<span class="real-tag" title="マイナスの日の実差枚">実差枚</span>' : '');
+
+const pad =(n) => String(n).padStart(2, '0');
 
 export const toMMDD = (date) => `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 export const toISODate = (date) => `${date.getFullYear()}-${toMMDD(date)}`;
