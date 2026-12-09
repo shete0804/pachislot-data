@@ -33,14 +33,31 @@ const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a
 
 // 成功した読み込みだけを覚える(県を切り替えても集計は読み直さない)
 const cache = new Map();
-function once(key, load) {
+function once(key, load, { persist = false } = {}) {
   if (!cache.has(key)) {
-    cache.set(key, load().catch((error) => {
+    const run = persist ? () => remembered(key, load) : load;
+    cache.set(key, run().catch((error) => {
       cache.delete(key);
       throw error;
     }));
   }
   return cache.get(key);
+}
+
+// 公開の集計(未ログインでも同じ応答が返るもの)だけ、このタブの中に10分覚える。
+// 店ページから戻る・再読み込みでも通信を待たずに出す。保存できなくても(容量・プライベート表示)そのまま読み直す
+const KEEP_MS = 10 * 60 * 1000;
+async function remembered(key, load) {
+  const name = `rank-cache:${key}`;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(name));
+    if (saved && Date.now() - saved.at < KEEP_MS) return saved.value;
+  } catch { /* 読めなければ読み直す */ }
+  const value = await load();
+  try {
+    sessionStorage.setItem(name, JSON.stringify({ at: Date.now(), value }));
+  } catch { /* 保存できなくてよい */ }
+  return value;
 }
 
 const FREE_TOP = 3; // 無料で見せる順位
@@ -78,7 +95,7 @@ async function loadPattern(text) {
 
 // 県で絞って取る(全県いっぺんだと時間切れになる)
 const pref = () => document.getElementById('pref').value;
-const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, COLUMNS));
+const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, COLUMNS), { persist: true });
 
 // 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位、
 // card(row) は店カードの { lead(左の大きい数字), figure(右の札) }。日別(daily)は renderDay で出す
@@ -105,7 +122,7 @@ const TABS = [
     key: 'trend',
     label: '直近7日の好調',
     view: () => ({
-      load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug,avg_short,avg_long,diff')) }),
+      load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug,avg_short,avg_long,diff'), { persist: true }) }),
       order: (rows) => rows,
       title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
@@ -121,7 +138,7 @@ const TABS = [
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
-      load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text)),
+      load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text), { persist: true }),
       order: byWin,
       title: `${pattern.title}の強い店`,
       sub: '日付のパターン別(Nのつく日・ゾロ目など)・勝率が高い順(日数が少ない店は下げる)',
@@ -174,7 +191,7 @@ const storeNumbers = fetchStoreNumbers();
 // 市区は③店を探す・店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。辞書が読めなければ DB の ward
 const loadPrefStores = (pref) => once(`stores:${pref}`, async () => {
   const [rows, numbers, index] = await Promise.all([
-    fetchStores(pref), storeNumbers, loadIndex().catch(() => ({ stores: [] })),
+    once(`stores-rows:${pref}`, () => fetchStores(pref), { persist: true }), storeNumbers, loadIndex().catch(() => ({ stores: [] })),
   ]);
   const wards = new Map(index.stores.map((s) => [s.no, s.ward]));
   return rows.map((row) => ({ ...row, ward: wards.get(numbers[row.slug]) || row.ward || '' }));
@@ -393,6 +410,10 @@ async function render() {
       await renderPick(mine, tab);
       return;
     }
+    // 集計の読み込みは店一覧と同時に始める(店一覧を待ってから始めると、その分だけ遅れる)
+    const view = tab.daily ? null : tab.view(option);
+    const loading = view?.load();
+    loading?.catch(() => {}); // 店一覧の失敗で先に抜けても未処理エラーにしない(失敗は下の await で拾う)
     // 市区の選択は集計より先に出す(集計が時間切れでも選び直せる)
     const stores = await loadPrefStores(pref);
     if (mine !== seq) return;
@@ -404,8 +425,7 @@ async function render() {
       return;
     }
 
-    const view = tab.view(option);
-    const data = await view.load();
+    const data = await loading;
     if (mine !== seq) return;
     const rows = view.order(data.rows.filter((r) => bySlug.has(r.slug)));
     if (!rows.length) {
