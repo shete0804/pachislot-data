@@ -57,12 +57,12 @@ const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
 const rateText = (rate) => `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
 const gText = (g) => `${g.toLocaleString('ja-JP')}G`;
 
-function rateBody(machine) {
+function rateBody(machine, rank) {
   const [rate, g] = machine.total;
   const rows = machine.days.map(([date, r, games, units]) => [
     `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`, rateText(r), gText(games), `${units}台`,
   ]);
-  return `<h3 class="data-sub">${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
+  return `<h3 class="data-sub">${rank}位 ${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
 }
 
@@ -74,6 +74,7 @@ function memberMachine([name, days], period) {
   const sum = (i) => hit.reduce((s, d) => s + d[i], 0);
   return {
     name,
+    units: sum(3),
     total: [rate(sum(1), sum(2)), Math.round(sum(2) / sum(3))],
     days: hit.map(([date, diff, g, units]) => [date, rate(diff, g), Math.round(g / units), units]),
   };
@@ -81,17 +82,18 @@ function memberMachine([name, days], period) {
 
 // rows は [[機種, 日ごと]]。無料の分は build_report.py が台数の多い3機種だけ作る
 function rateList(rows, index, period) {
-  const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean);
+  // 順位は、出している期間の延べ台数が多い順
+  const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
   if (!machines.length) return `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
-  const options = machines.map((m, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
-  return `<label class="ward-pick"><span>機種</span><select class="rate-select">${options}</select></label>${rateBody(machines[at])}`;
+  const options = machines.map((m, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${i + 1}位 ${escapeHtml(m.name)}</option>`).join('');
+  return `<label class="ward-pick"><span>機種</span><select class="rate-select">${options}</select></label>${rateBody(machines[at], at + 1)}`;
 }
 
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
   const rows = (full && period !== 'all' ? full.rate : data) || [];
-  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>${
+  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<h3 class="data-sub rate-rule">順位は台数が多い順（1位・2位・3位…）</h3><div class="chips chips--period">${periodChips('rate-period', period)}</div>${
     rateList(rows, index, period)}${full ? '' : paywallBox('すべての機種の出率の推移を見る')}`);
 }
 

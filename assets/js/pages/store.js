@@ -16,7 +16,7 @@ import {
   bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 import {
-  bestCounts, machineCard, panels, selectTab, selectCut, summaryTiles, tabBar, tailCard, trendCuts,
+  bestCounts, machineCard, panels, selectTab, selectCut, summaryTiles, tabBar, tailCard, cutTabs,
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
@@ -231,22 +231,30 @@ async function load(box) {
   }) + tabBar() + panels({
     top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
-    aim: yearCard(days) + [
-      ...entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)),
-      lockedAnnivCard(annivCount),
-      ...entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)),
-    ].join(''),
-    kishu: kishuDayCard(kishuTop, undefined, undefined, full) + kishuMonthCard(kishuMonth, full)
-      + kishuRateCard(kishuRate, undefined, undefined, full) + machineCard(report),
-    daiban: tailCard(report) + lockedTailMatrixCard() + lockedUnitTotalCard(),
-    trend: trendCuts([
+    aim: cutTabs([
+      ['year', '直近1年', yearCard(days)],
+      ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)],
+      ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')],
+    ]),
+    kishu: cutTabs([
+      ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
+      ['kmonth', '月間<span>累計</span>', kishuMonthCard(kishuMonth, full)],
+      ['krate', '推移', kishuRateCard(kishuRate, undefined, undefined, full)],
+      ['kbest', '優秀<span>回数</span>', machineCard(report)],
+    ]),
+    daiban: cutTabs([
+      ['tails', '末尾', tailCard(report)],
+      ['matrix', '大盤×<span>末日</span>', lockedTailMatrixCard()],
+      ['units', '台番<span>累計</span>', lockedUnitTotalCard()],
+    ]),
+    trend: cutTabs([
       ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
       ['daily', '日別', recentCard(days)],
       ['dates', '日付・<span>曜日</span>', trendCard(days)],
       ['dist', '分布', distCard(dist) + scatterCard(days)],
       ['compare', '比較', prefCard(store.pref || '', slug, stores, ranking, storeRate, recent)
         + (recent.length ? compareCard() : '')],
-    ]),
+    ], 'trend-cuts'),
   });
   box.querySelector('.info-grid').append(...infoCards);
   bindHistory(box.querySelector('#history'), days, number, report);
@@ -260,7 +268,7 @@ async function load(box) {
     if (tab) {
       selectTab(box, tab);
     } else if (cut) {
-      selectCut(box, cut);
+      selectCut(button);
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
       ratePeriod = rateSpan ? toPeriod(rateSpan) : ratePeriod;

@@ -66,16 +66,22 @@ export function selectTab(box, key) {
   for (const panel of box.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== key;
 }
 
-// 傾向タブの切り口。contents は [キー, 名前, 中身] で、先頭を最初に出す
-export const trendCuts = (contents) => `<div class="sub-tabs store-tabs trend-cuts">${contents.map(([key, label], i) => `
-  <button type="button" data-cut="${key}" aria-selected="${i === 0}">${label}</button>`).join('')}</div>${contents.map(([key, , html], i) => `
+// タブの中の切り口。contents は [キー, 名前, 中身] で、中身がある先頭を最初に出す
+export function cutTabs(contents, name = '') {
+  const cuts = contents.filter(([, , html]) => html);
+  return `<div class="sub-tabs store-tabs cuts${name && ` ${name}`}">${cuts.map(([key, label], i) => `
+  <button type="button" data-cut="${key}" aria-selected="${i === 0}">${label}</button>`).join('')}</div>${cuts.map(([key, , html], i) => `
   <div data-cut-panel="${key}"${i ? ' hidden' : ''}>${html}</div>`).join('')}`;
+}
 
-export function selectCut(box, key) {
-  for (const button of box.querySelectorAll('[data-cut]')) {
-    button.setAttribute('aria-selected', String(button.dataset.cut === key));
+// 切り替えは、押したボタンがあるタブの中だけ
+export function selectCut(button) {
+  const panel = button.closest('[data-panel]');
+  const key = button.dataset.cut;
+  for (const other of panel.querySelectorAll('[data-cut]')) {
+    other.setAttribute('aria-selected', String(other.dataset.cut === key));
   }
-  for (const panel of box.querySelectorAll('[data-cut-panel]')) panel.hidden = panel.dataset.cutPanel !== key;
+  for (const body of panel.querySelectorAll('[data-cut-panel]')) body.hidden = body.dataset.cutPanel !== key;
 }
 
 // 全部の名前を期間ごとの回数で出す(30日の多い順、同じなら全期間の多い順)。どの期間も無料
