@@ -149,6 +149,9 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 .info-table th,
 .info-table td { padding: 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 .info-table tr:first-child > * { border-top: 0; }
+.info-table.sum-list th { width: 8em; }
+.sum-list td { font-weight: 700; }
+.sum-list small { margin-left: 2px; color: var(--sub); font-size: 11px; font-weight: 400; }
 .info-table th { width: 5.5em; color: var(--sub); font-size: 12px; font-weight: normal; }
 .pill--event { background: var(--event-bg); color: var(--event-ink); }
 .map-link { display: inline-block; padding: 6px 0 2px; font-weight: bold; }
@@ -396,7 +399,9 @@ h2.chip-title { font-size: 12px; }
 .history-rows tbody tr:active { background: var(--soft); }
 .history-rows td { height: 40px; }
 .history-rows th:first-child { width: 36%; }
-.history-rows a { display: block; padding: 8px 0; font-weight: 700; white-space: nowrap; }
+.history-rows a { display: block; padding: 8px 0; color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.history-rows a small { display: inline; font-size: 11px; font-weight: 400; }
+.history-rows a::after { content: " ›"; color: var(--sub); }
 #store-data .more-button { margin: 8px 0 0; }
 #store-data .more-button[hidden] { display: none; }
 #store-data [data-compare]::after { content: none; }

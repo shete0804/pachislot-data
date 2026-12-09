@@ -174,9 +174,16 @@ export async function fetchReport(number) {
   }
 }
 
+// 今年は 月/日(曜)、前の年は先頭に年を2けたで付ける(25/12/8(月))
+function shortDate(iso) {
+  const date = toDate(iso);
+  const label = `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})`;
+  return date.getFullYear() === new Date().getFullYear() ? label : `<small>${String(date.getFullYear()).slice(2)}/</small>${label}`;
+}
+
 function reportTable(rows, number, report) {
   const cells = (r) => [
-    `<a href="../../day/?s=${number}&d=${r.date}">${slashDate(r.date)}(${DOW[toDate(r.date).getDay()]}) ›</a>`,
+    `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
     dayValue(r),
     r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
   ];
