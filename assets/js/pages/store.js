@@ -228,12 +228,12 @@ async function load(box) {
   let rateMachine = 0;
   let ratePeriod;
 
-  // 店舗情報と周年日のカード(ページに書いてある分)は、まとめタブの表の下へ移す
+  // 店舗情報と周年日のカード(ページに書いてある分)は、要約とタブの間(上のほう)へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   box.innerHTML = summaryTiles({
     store, winRate: storeRate, wins, total: recent.length, weekday: bestWeekday(days), tails: best.tails,
-  }) + tabBar() + panels({
-    top: `${historyCard(store, days[0].date)}<div class="info-grid"></div>`,
+  }) + '<div class="info-grid"></div>' + tabBar() + panels({
+    top: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: cutTabs([
       ['year', '直近1年', yearCard(days)],
