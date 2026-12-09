@@ -1,8 +1,11 @@
-// 店ページの上部: 要約4タイルと小タブ。機種・末尾タブの中身(直近30日の優秀機種・末尾の回数)
+// 店ページの上部: 要約4タイルと小タブ。まとめの数字は基本直近180日(タブで切り替え)。
+// 優秀機種・末尾の回数だけは台番号データが直近30日分しか無いため30日と明記する
 import { isAnniversary, matchingPatterns } from '../events.js';
 import { escapeHtml } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { avgHtml, card, daysAgo, table, value } from './store-parts.js';
+import {
+  avgHtml, card, daysAgo, plusOf, sinceOf, spanLabel, spanName, spanTabs, table, value,
+} from './store-parts.js';
 
 const TABS = [
   ['top', 'まとめ'], ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
@@ -36,7 +39,7 @@ export function bestCounts(report, period = 30) {
   return { machines: sorted(machines), tails: sorted(tails) };
 }
 
-export function summaryTiles({ store, winRate, wins, total, weekday, tails }) {
+export function summaryTiles({ store, winRate, wins, total, weekday, tails, span }) {
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
     <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
   const next = nextTarget(store);
@@ -46,10 +49,10 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails }) {
     ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
       `${escapeHtml(next.label)}・${next.ahead ? `あと${next.ahead}日` : '今日'}`)
     : tile('next', 'aim', '次の狙い目', '-')}
-    ${tile('rate', 'trend', '勝率（30日）', winRate == null ? '-' : `${winRate}%`, total ? `${wins}/${total}日` : '')}
-    ${tile('weekday', 'aim', '狙い目の曜日', weekday ? weekday.label : '-',
-    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%（1年）` : '')}
-    ${tile('tail', 'daiban', '強い末尾', tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail ? `30日で${tail[1]}回` : '')}
+    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `${total}回中${wins}回プラス` : '')}
+    ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',
+    weekday ? `${weekday.st.total_days}回中${weekday.st.win_days}回プラス（勝率${Math.round(weekday.st.rate * 100)}%）` : '')}
+    ${tile('tail', 'daiban', '強い末尾（直近30日）', tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail ? `30日中${tail[1]}回入った` : '')}
   </div>`;
 }
 
@@ -106,28 +109,31 @@ export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末�
   periodTable('末尾', report, 'tails') + paywallBox('台番ごとの成績を見る'));
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
-export function summaryCard({ days, entries, report }) {
+// 期間は span(基本180日)。勝ち負けの回数は欠けた日(マイナスで実数が取れていない日)も数えるが、平均・合計は全日そろった時だけ出す
+export function summaryCard({ days, entries, report, span }) {
   const stat = (recs) => {
     const values = recs.map(value);
-    if (!values.length || values.includes(null)) return 'データなし';
     const wins = values.filter((v) => v > 0).length;
     const sum = values.reduce((x, y) => x + y, 0);
     const man = Math.round(sum / 1000) / 10;
-    return `勝率${Math.round((100 * wins) / values.length)}%<small>（${values.length}回中${wins}回プラス）</small><br>平均${avgHtml(recs)}　合計<span class="${sum >= 0 ? 'plus' : 'minus'}">${man > 0 ? '+' : ''}${man}万枚</span>`;
+    const known = !values.includes(null);
+    return `${plusOf(wins, recs.length)}<br>平均${known ? avgHtml(recs) : 'データなし'}　合計${known
+      ? `<span class="${sum >= 0 ? 'plus' : 'minus'}">${Math.abs(sum) < 10000 ? `${sum > 0 ? '+' : ''}${Math.round(sum)}枚` : `${man > 0 ? '+' : ''}${man}万枚`}</span>` : 'データなし'}`;
   };
-  const rows = days.filter((r) => r.date >= daysAgo(30));
+  const since = sinceOf(span);
+  const rows = days.filter((r) => r.date >= since);
   const list = [];
-  if (rows.length) list.push(['📅 直近30日', stat(rows)]);
-  // 周年日・特定日は無料の範囲(周年1年、特定日3回)だけ
-  for (const e of entries.filter((x) => x.recs.length).slice(0, 4)) {
-    const free = e.recs.slice(0, e.anniv ? 1 : 3);
-    list.push([e.anniv ? '🎉 周年日' : `📌 ${escapeHtml(e.label)}`, stat(free)]);
-  }
+  if (rows.length) list.push([`📅 ${spanLabel(span)}`, stat(rows)]);
+  // 特定日は期間内の全回。周年日は無料の範囲(直近1回)だけ
+  const events = entries
+    .map((e) => ({ e, recs: e.anniv ? e.recs.slice(0, 1) : e.recs.filter((r) => r.date >= since) }))
+    .filter((x) => x.recs.length).slice(0, 4);
+  for (const { e, recs } of events) list.push([e.anniv ? '🎉 周年日' : `📌 ${escapeHtml(e.label)}`, stat(recs)]);
   const best = bestCounts(report);
-  const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>（${n}回）</small>`).join('<br>') || '-');
+  const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>（直近30日に${n}回）</small>`).join('<br>') || '-');
   list.push(['🎰 強い機種', top(best.machines)], ['🔢 強い末尾', top(best.tails)]);
   const body = `<table class="info-table sum-list"><tbody>${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
   const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日ごとの表を見る</button>
     <button type="button" data-tab="trend">傾向・比較</button></div>`;
-  return card('data', 'summary', '📌 この店のまとめ', body + links);
+  return card('data', 'summary', `📌 この店のまとめ（${spanLabel(span)}）`, spanTabs(span) + body + links);
 }

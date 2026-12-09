@@ -25,7 +25,20 @@ export const daysAgo = (n) => {
   return toISODate(d);
 };
 
-export const eventPatterns = (store) => (store.event_days || '')
+// 店ページの集計期間。基本は直近180日(2026-12-09 ユーザー指示)。タブで切り替える
+export const SPANS = [30, 90, 180, 365, 'all'];
+export const DEFAULT_SPAN = 180;
+export const toSpan = (v) => (v === 'all' ? v : Number(v));
+export const spanName = (n) => (n === 'all' ? '全期間' : `${n}日`);
+export const spanLabel = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
+export const sinceOf = (n) => (n === 'all' ? '' : daysAgo(n));
+export const spanTabs = (current) => `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
+  .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`;
+// 回数のある行は必ず分母と分子を書く: 「◯回中◯回プラス（勝率◯%）」
+export const plusOf = (wins, total) => (total
+  ? `${total}回中${wins}回プラス（勝率${Math.round((100 * wins) / total)}%）` : 'データなし');
+
+export const eventPatterns =(store) => (store.event_days || '')
   .split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');
 
 export const card = (kind, id, title, body) => `

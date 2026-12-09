@@ -2,8 +2,8 @@
 // どの期間も無料(site_structure_plan.md 22章)
 import { card, daysAgo, toDate, value } from './store-parts.js';
 
-const FREE_DAYS = 30;
-const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
+const FREE_DAYS = 180; // 初期の期間(2026-12-09 ユーザー指示: 基本は180日)
+const PERIODS = [30, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -30,7 +30,7 @@ function bars(recs) {
       if (!hit.length) return row(label, 0, '-');
       const wins = hit.filter((r) => r.win).length;
       const rate = Math.round((100 * wins) / hit.length);
-      return row(label, rate, `${rate}%<small>${wins}/${hit.length}日</small>`);
+      return row(label, rate, `勝率${rate}%<small>${hit.length}回中${wins}回プラス</small>`);
     }).join('')}</ul>`).join('');
 }
 
@@ -38,6 +38,6 @@ export function trendCard(days, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
   const since = period === 'all' ? '' : daysAgo(period);
   const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
-  const body = recs.length ? bars(recs) : `<p class="state">直近${period}日のデータがありません</p>`;
-  return card('data', 'trend-dates', '📆 日付・曜日の傾向', `<div class="chips chips--period">${chips}</div>${body}`);
+  const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}のデータがありません</p>`;
+  return card('data', 'trend-dates', `📆 日付・曜日の傾向（${period === 'all' ? '全期間' : `直近${period}日`}）`, `<div class="chips chips--period">${chips}</div>${body}`);
 }
