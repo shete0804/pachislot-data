@@ -10,6 +10,8 @@ const HEAD = ['プラス率', '他の日との差', '日数', '日'];
 const pct = (v) => `${Math.round(v * 100)}%`;
 const pt = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}pt`;
 const cls = (v) => (v >= 0 ? 'plus' : 'minus');
+const HIDDEN_HEAD = ['プラス率', '前半→後半', '他の日との差', '日数', '日'];
+const hiddenRow = (r) => [pct(r.rate), `${Math.round(r.h1 * 100)}→${Math.round(r.h2 * 100)}%`, ...row(r).slice(1)];
 const row = (r) => [pct(r.rate), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, `${r.n}日`, escapeHtml(r.label)];
 
 export async function fetchHiddenCount(number) {
@@ -40,6 +42,6 @@ export function hiddenCard(full) {
   const registered = full.registered.length
     ? `<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.map(row))}` : '';
   return card('event', 'hidden-days', TITLE,
-    `<h3 class="data-sub">登録されていない強い日</h3>${table(HEAD, full.hidden.map(row))}${registered}`
+    `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.map(hiddenRow))}${registered}`
     + `<p class="data-note">過去${full.days}日・店の全日のプラス率${pct(full.base)}</p>`);
 }
