@@ -8,6 +8,7 @@ import { clearHistory, readHistory } from '../history.js';
 import { buildIcs, downloadIcs, targetEntries } from '../ics.js';
 import { canPrompt, isInstalled, isIos, onInstallChange, promptInstall } from '../pwa.js';
 import { compareHtml, compareStats, lockedCompareHtml } from '../compare.js';
+import { initMemo } from './my-memo.js';
 
 const body = document.getElementById('login-body');
 
@@ -206,6 +207,8 @@ else {
   favorites.innerHTML = '<p class="state">ログインすると表示されます</p>';
   showCompare(compareBox, null);
 }
+
+initMemo();
 
 // 閲覧履歴(この端末だけ。新しい順)
 function showHistory(box) {

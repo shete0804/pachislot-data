@@ -6,7 +6,7 @@
 import { once } from './cache.js';
 import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
-import { fetchAvgG, fetchDayAll, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
@@ -78,12 +78,14 @@ const TABS = [
   {
     key: 'overall',
     label: '直近30日',
-    className: 'chips--three',
+    className: 'chips--two',
     options: [
       { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は下げる)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
       // 関数が返す順が平均差枚の高い順
       { key: 'plus', label: 'プラス台順', text: 'プラス台の割合が高い順', plus: true },
       { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: enoughDays, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
+      // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py
+      { key: 'hole', label: '穴場', hole: true },
     ],
     preferred: () => 'win',
     view: (option) => ({
@@ -348,30 +350,48 @@ async function renderPick(mine, tab) {
   }
 }
 
-// プラス台の割合の順位(直近30日・台番号データ)。公開ファイルは県の上位3店だけ、全順位は会員の置き場(v2_build/plus_rank.py)
-// 形は [店番号, 割合%, プラス台, 延べ台数, 日数]
-const loadPlus = (prefNo) => once(`plus:${prefNo}`, async () => {
-  const res = await fetch(new URL(`../../rank/plus/${prefNo}.json`, import.meta.url));
-  if (!res.ok) throw new Error(`plus: ${res.status}`);
+// 県ごとの順位ファイル(プラス台の割合・穴場)。公開ファイルは県の上位3店だけ、全順位は会員の置き場(v2_build/plus_rank.py・hole_rank.py)
+// plus の形は [店番号, 割合%, プラス台, 延べ台数, 日数]、hole の形は [店番号, 勝率%, 勝ち日, 日数, 平均G]
+const loadPrefRank = (dir, prefNo) => once(`${dir}:${prefNo}`, async () => {
+  const res = await fetch(new URL(`../../rank/${dir}/${prefNo}.json`, import.meta.url));
+  if (!res.ok) throw new Error(`${dir}: ${res.status}`);
   return res.json();
 });
 
-async function renderPlus(mine, pref, bySlug, place) {
+const RANK_FILES = {
+  plus: {
+    fetchFull: fetchMemberPlus,
+    title: '直近30日 プラス台の割合ランキング',
+    sub: '直近30日・プラス台の割合が高い順',
+    lead: ([, rate, plus, units]) => lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`),
+    pills: ([, , , , days]) => `<span class="pill">${days}日分</span>`,
+  },
+  hole: {
+    fetchFull: fetchMemberHole,
+    title: '穴場の店ランキング',
+    sub: '直近30日・勝率が高く平均Gが少ない順',
+    lead: ([, rate, wins, days]) => lead('勝率', `<span class="big-num">${rate}%</span>`, `${wins}/${days}日`),
+    pills: ([, , , , g]) => `<span class="pill">平均G ${g.toLocaleString('ja-JP')}G</span>`,
+  },
+};
+
+async function renderPrefRank(mine, kind, bySlug, place) {
+  const spec = RANK_FILES[kind];
   const prefNo = prefSelect.selectedIndex;
   const [data, numbers, full] = await Promise.all([
-    loadPlus(prefNo), storeNumbers, member ? once(`member-plus:${prefNo}`, () => fetchMemberPlus(prefNo)) : null,
+    loadPrefRank(kind, prefNo), storeNumbers, member ? once(`member-${kind}:${prefNo}`, () => spec.fetchFull(prefNo)) : null,
   ]);
   if (mine !== seq) return;
   const bySlugNumber = new Map([...bySlug.values()].map((s) => [numbers[s.slug], s]));
   const own = full?.rows || data.top;
   const rows = own.filter((r) => bySlugNumber.has(r[0]));
-  const title = '直近30日 プラス台の割合ランキング';
-  const sub = `${place}・直近30日・プラス台の割合が高い順`;
+  const sub = `${place}・${spec.sub}`;
   if (!rows.length && !(full || data.count > data.top.length)) {
     list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
     return;
   }
-  const card = ([no, rate, plus, units, days], i) => {
+  const card = (r, i) => {
+    const no = r[0];
     const s = bySlugNumber.get(no);
     return storeCard({
       href: storeHref(no),
@@ -379,21 +399,21 @@ async function renderPlus(mine, pref, bySlug, place) {
       title: `第${i + 1}位`,
       name: s.name,
       area: s.ward,
-      lead: lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`),
-      figure: `<div class="card__figure"><span class="pill">${days}日分</span>${realPill(no)}</div>`,
+      lead: spec.lead(r),
+      figure: `<div class="card__figure">${spec.pills(r)}${realPill(no)}</div>`,
       extra: i < FREE_TOP ? top3Slot(no) : '',
     });
   };
   if (full) {
-    list.innerHTML = `<h2 class="list-title">${title}</h2><p class="list-sub">${escapeHtml(sub)}</p>`;
+    list.innerHTML = `<h2 class="list-title">${spec.title}</h2><p class="list-sub">${escapeHtml(sub)}</p>`;
     if (rows.length) moreList(list, rows.map((r, i) => [r, i]), ([r, i]) => card(r, i));
     else list.insertAdjacentHTML('beforeend', `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`);
     fillTop3(list, () => mine === seq);
     return;
   }
   // 無料: 県全体の上位3店。市区で絞ると順位が変わるので、その市区の分は出さず有料の枠だけ
-  const free = place === pref ? rows : [];
-  list.innerHTML = `<h2 class="list-title">${title}${free.length ? ` TOP${free.length}` : ''}</h2><p class="list-sub">${escapeHtml(sub)}</p>${
+  const free = place === prefSelect.value ? rows : [];
+  list.innerHTML = `<h2 class="list-title">${spec.title}${free.length ? ` TOP${free.length}` : ''}</h2><p class="list-sub">${escapeHtml(sub)}</p>${
     free.length ? `<div class="card-grid">${free.map(card).join('')}</div>` : ''}${paywallBox('', free.length ? '4位以下は有料限定' : '市区ごとの順位は有料限定')}`;
   fillTop3(list, () => mine === seq);
 }
@@ -425,11 +445,11 @@ async function render() {
       await renderPick(mine, tab);
       return;
     }
-    if (option?.plus) {
+    if (option?.plus || option?.hole) {
       const stores = await loadPrefStores(pref);
       if (mine !== seq) return;
       const ward = fillWards(pref, stores);
-      await renderPlus(mine, pref, new Map(stores.filter((s) => !ward || s.ward === ward).map((s) => [s.slug, s])), ward ? `${pref} ${ward}` : pref);
+      await renderPrefRank(mine, option.plus ? 'plus' : 'hole', new Map(stores.filter((s) => !ward || s.ward === ward).map((s) => [s.slug, s])), ward ? `${pref} ${ward}` : pref);
       return;
     }
     // 集計の読み込みは店一覧と同時に始める(店一覧を待ってから始めると、その分だけ遅れる)

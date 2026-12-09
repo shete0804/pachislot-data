@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -31,6 +31,8 @@ import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './st
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
+import { avoidCard, fetchAvoidCount, lockedAvoidCard } from './store-avoid.js';
+import { annivAroundCard, fetchAnnivAroundCount, lockedAnnivAroundCard } from './store-anniv-around.js';
 import { fetchHiddenCount, hiddenCard, lockedHiddenCard } from './store-hidden.js';
 import { fetchRealIndex, realBadge } from '../real.js';
 import { lockedRealCard, realCard } from './store-real.js';
@@ -200,7 +202,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -225,6 +227,10 @@ async function load(box) {
     fetchMemberDent(number),
     fetchNewMachineCount(number),
     fetchMemberNewMachine(number),
+    fetchAvoidCount(number),
+    fetchMemberAvoid(number),
+    fetchAnnivAroundCount(number),
+    fetchMemberAnnivAround(number),
   ]);
   const real = realIndex[number];
   if (!days.length) {
@@ -268,11 +274,13 @@ async function load(box) {
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: cutTabs([
       ['year', '数字', yearCard(days, span)],
-      ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)],
+      ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)
+        + (member ? annivAroundCard(aroundFull) : lockedAnnivAroundCard(aroundCount))],
       ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')
         + (member ? realCard(realFull) : lockedRealCard(real))
         + (member ? hiddenCard(hiddenFull) : lockedHiddenCard(hiddenCount))
-        + (member ? changeCard(changeFull) : lockedChangeCard(changeCount))],
+        + (member ? changeCard(changeFull) : lockedChangeCard(changeCount))
+        + (member ? avoidCard(avoidFull) : lockedAvoidCard(avoidCount))],
       ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
     ]),
     kishu: cutTabs([

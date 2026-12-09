@@ -1,0 +1,48 @@
+// 店ページの周年日タブ: 周年の前日・当日・翌日の成績(有料)。作り方は build_anniv_around.py。
+// 無料は取れた年数だけ(anniv_around_count/<店番号>.json = [年数])。数字は会員だけ。マイナスの日は「-」で枚数が無いので、平均差枚はプラスの日だけ。
+import { paywallBox } from '../paywall.js';
+import { card, colored, locked, table } from './store-parts.js';
+
+const TITLE = '📅 周年の前日・翌日';
+const LABELS = ['前日', '周年当日', '翌日'];
+const HEAD = ['', ...LABELS];
+const pct = (v) => `${Math.round(v * 100)}%`;
+const shortDate = (iso) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+
+export async function fetchAnnivAroundCount(number) {
+  try {
+    const response = await fetch(new URL(`../../anniv_around_count/${number}.json`, import.meta.url));
+    return response.ok ? await response.json() : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+// 会員でない人の表示。年数は本当の値、成績はダミー
+export function lockedAnnivAroundCard(counts) {
+  const [years] = counts || [0];
+  if (!years) return '';
+  const row = (label, dummy, unit = '') => [label, ...Array(3).fill(locked(dummy, unit, ''))];
+  return card('anniv', 'anniv-around', TITLE,
+    `<p class="state">周年の前後1日ずつの成績(${years}年分)</p>`
+    + table(HEAD, [row('プラスだった年', '█/█', '年'), row('プラス率', '██', '%'), row('店の普通の日', '██', '%'), row('プラスの日の平均', '+███', '枚')])
+    + paywallBox('周年の前日・翌日を見る'));
+}
+
+const cell = (d) => (d.plus ? colored(d.avg ?? 0) : '<span class="minus">-</span>');
+
+// 会員の表示。full = member_out/anniv_around/<店番号>.json(build_anniv_around.py)
+export function annivAroundCard(full) {
+  if (!full?.rows?.length) return '';
+  const summary = [
+    ['プラスだった年', ...full.plus.map((n) => `${n}/${full.years}年`)],
+    ['プラス率', ...full.plus.map((n) => pct(n / full.years))],
+    ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
+    ['プラスの日の平均', ...full.avg.map((a) => (a == null ? '-' : colored(a)))],
+  ];
+  const years = full.rows.map((r) => [shortDate(r.date), ...r.days.map(cell)]);
+  return card('anniv', 'anniv-around', TITLE,
+    `${table(HEAD, summary)}`
+    + `<h3 class="data-sub">年ごと</h3>${table(['周年日', ...LABELS], years)}`);
+}

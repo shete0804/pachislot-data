@@ -500,6 +500,23 @@ h2.chip-title { font-size: 12px; }
 /* マイページのログイン */
 .login-form input { box-sizing: border-box; width: 100%; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
 .login-email { overflow-wrap: anywhere; font-weight: bold; }
+/* マイページの収支メモ */
+.memo-form label { display: block; margin: 0 0 8px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.memo-form input { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
+.memo-form__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.memo-message:empty { display: none; }
+.memo-table th:first-child { width: 34%; overflow-wrap: anywhere; }
+.memo-table tbody th { color: var(--ink); font-size: 12px; font-weight: bold; }
+.memo-table td { overflow-wrap: anywhere; }
+.memo-table .locked { white-space: nowrap; }
+#memo td:has(.locked) { white-space: nowrap; }
+.memo-list { margin-top: 8px; }
+.memo-list .fav-list__when { font-weight: bold; }
+.memo-del { flex: none; padding: 6px 10px; border: 1px solid #999; border-radius: 6px; background: #fff; color: var(--sub); font-size: 12px; }
+.memo-clear { margin-top: 8px; }
+.memo-clear::after { content: none; }
+#memo .paywall { margin: 8px 0 0; }
+@media (min-width: 768px) { .memo-table, .memo-form, .memo-list { max-width: 720px; } }
 /* 会員のカードの直近の実績 */
 .card__recent { padding: 8px 12px; font-weight: 700; text-align: center; }
 

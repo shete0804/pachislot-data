@@ -217,11 +217,17 @@ export const fetchMemberDent = (number) => memberFile(`dent/${number}.json`);
 // 新台の成績(その店に新しく入った機種の導入後の数字。build_new_machines.py)
 export const fetchMemberNewMachine = (number) => memberFile(`new_machine/${number}.json`);
 
+// 避けた方がいい日(回収が強い日。build_avoid_days.py)
+export const fetchMemberAvoid = (number) => memberFile(`avoid/${number}.json`);
+
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 
 // プラス台の割合の全順位(形は v2_build/plus_rank.py)
 export const fetchMemberPlus = (prefNo) => memberFile(`plus/${prefNo}.json`);
+
+// 穴場(勝率が高く平均Gが少ない店)の全順位(形は v2_build/hole_rank.py)
+export const fetchMemberHole = (prefNo) => memberFile(`hole/${prefNo}.json`);
 
 // ランキング3位以内の有料3項目(強い機種・強い末尾・直近6回の勝ち負け。形は v2_build/top3.py)
 export const fetchMemberTop3 = (number) => memberFile(`top3/${number}.json`);
@@ -276,3 +282,6 @@ export async function fetchLocatedStores() {
     if (part.length < PAGE_ROWS) return rows;
   }
 }
+
+// 周年の前日・当日・翌日の成績(build_anniv_around.py)
+export const fetchMemberAnnivAround = (number) => memberFile(`anniv_around/${number}.json`);
