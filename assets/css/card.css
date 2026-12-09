@@ -220,6 +220,7 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
   font-weight: bold;
 }
 .cal__all { color: var(--link); font-size: 10px; }
+.cal__top { color: var(--ink); font-size: 10px; font-weight: bold; }
 
 /* ②の条件の選択(月・日・曜日)。店が無い条件は点線で押せない */
 .chip-title { margin: 0 0 4px; color: var(--sub); font-size: 12px; font-weight: bold; }
@@ -481,3 +482,10 @@ h2.chip-title { font-size: 12px; }
 /* 回数の表は5期間+名前。数字の列を詰めて名前に幅を残す */
 :is(#best-machines, #best-tails) th:not(:last-child) { width: 12%; }
 :is(#best-machines, #best-tails) td:not(:last-child) { padding-left: 1px; padding-right: 1px; font-size: 12px; white-space: nowrap; }
+
+/* ③の探し方の切替と、④の6つのタブ */
+.sub-tabs--three { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.find-tabs a { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font-weight: bold; text-decoration: none; }
+.find-tabs a[aria-current="page"] { background: var(--ink); color: #fff; }
+.result--pick { box-sizing: border-box; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.ward-pick[hidden] { display: none; }

@@ -183,6 +183,9 @@ async function memberFile(path) {
 // 長い期間の差枚の分布と全機種の表(形は upload_member_report.py)
 export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 
+// 機種・シリーズの全順位(形は v2_build/series.py)
+export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
+
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
 export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
 

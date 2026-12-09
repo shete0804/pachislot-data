@@ -1,8 +1,10 @@
-// ④ ランキング: 総合(過去30日) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店)
+// ④ ランキング: 総合(過去30日) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店) / 機種別 / シリーズ別
 // 選んだ表示は #overall/win ・#trend ・#pattern/d7 ・#day/diff/2026-12-06 の形でURLに残し、市区は ?ward= に残す
 // (店ページから戻っても同じ画面)
 // 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。差枚・平均差枚・勝率は全員に出す
-import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchDays,fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchDays,fetchLatestDate, fetchMemberRank, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { member } from '../auth.js';
+import { paywallBox } from '../paywall.js';
 import { diffNumberHtml, fullAverage, maiHtml, moreList, periodText, storeCard } from '../components.js';
 import { pastPatternDates } from '../events.js';
 import { daysAgo } from './store-parts.js';
@@ -147,12 +149,14 @@ const TABS = [
     preferred: () => 'diff',
     daily: true,
   },
+  { key: 'machine', label: '機種別', pick: '機種' },
+  { key: 'series', label: 'シリーズ別', pick: 'シリーズ' },
 ];
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
-  <div class="sub-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
+  <div class="sub-tabs sub-tabs--three" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
   <label class="ward-pick"><span>市区</span><select id="ward"></select></label>
   <div id="conditions"></div>
   <div id="daynav" hidden>
@@ -319,6 +323,64 @@ async function renderDay(mine, chosen, bySlug, place) {
   moreList(list, items, (item) => dayCard(item, option, numbers));
 }
 
+// 機種別・シリーズ別。公開ファイル(v2_build/series.py)には上位3店だけ。4位以下は会員の置き場
+const RANK_URL = new URL('../../rank/', import.meta.url);
+const loadRank = (prefNo) => once(`rank:${prefNo}`, async () => {
+  const res = await fetch(new URL(`${prefNo}.json`, RANK_URL));
+  if (!res.ok) throw new Error(`rank: ${res.status}`);
+  return res.json();
+});
+
+async function renderPick(mine, tab) {
+  const prefNo = prefSelect.selectedIndex;
+  const pref = prefSelect.value;
+  const [data, stores, numbers, index] = await Promise.all([loadRank(prefNo), loadPrefStores(pref), storeNumbers, loadIndex()]);
+  if (mine !== seq) return;
+  const head = tab.key === 'series' ? 's:' : 'm:';
+  // 選択肢は順位に入る店が多い順
+  const names = Object.keys(data.items).filter((k) => k.startsWith(head))
+    .sort((a, b) => data.items[b][0] - data.items[a][0]).map((k) => k.slice(2));
+  let asked = '';
+  try {
+    asked = decodeURIComponent(location.hash.split('/')[1] || '');
+  } catch { /* 壊れたURLは先頭を出す */ }
+  const known = tab.key === 'series' ? index.series : index.machines;
+  const name = known.some((k) => k.name === asked) ? asked : names[0] || '';
+  const options = name && !names.includes(name) ? [name, ...names] : names;
+  conditionsBox.innerHTML = options.length
+    ? `<label class="ward-pick"><span>${tab.pick}</span><select id="pick">${options
+      .map((n) => `<option value="${escapeHtml(n)}"${n === name ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></label>`
+    : '';
+  const [count, top] = data.items[head + name] || [0, []];
+  if (!count) {
+    list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name || tab.pick)}は順位に出せる店がありません</p>`;
+    return;
+  }
+  const full = member ? (await once(`member-rank:${prefNo}`, () => fetchMemberRank(prefNo)))?.items[head + name] : null;
+  if (mine !== seq) return;
+  const bySlug = new Map(stores.map((s) => [s.slug, s]));
+  const byNumber = new Map(Object.entries(numbers).map(([slug, no]) => [no, bySlug.get(slug)]));
+  const card = ([no, avg, rate, units], i) => storeCard({
+    href: storeHref(no),
+    kind: 'data',
+    title: `第${i + 1}位`,
+    name: byNumber.get(no)?.name || index.stores.find((s) => s.no === no)?.name || '',
+    area: byNumber.get(no)?.ward || '',
+    figure: `<div class="card__figure">${diffNumberHtml(avg)} <span class="pill">勝率 ${rate}%</span> <span class="pill">延べ${units.toLocaleString('ja-JP')}台</span></div>`,
+  });
+  const find = new URL('stores/', V2_URL);
+  find.search = new URLSearchParams({ by: tab.key, m: name });
+  list.innerHTML = `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>
+    <p class="list-sub">${escapeHtml(pref)}・直近30日・1台の平均差枚が高い順</p>
+    <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る →</a>`;
+  if (full) {
+    moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
+    return;
+  }
+  list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.map(card).join('')}</div>${
+    !member && count > top.length ? paywallBox(`4位以下(残り${count - top.length}店)の順位を見る`) : ''}`);
+}
+
 let seq = 0;
 async function render() {
   const mine = ++seq; // 後から呼んだ分が勝つ
@@ -332,7 +394,12 @@ async function render() {
     : '';
   dayNav.hidden = !tab.daily;
   list.innerHTML = '<p class="state">読み込み中...</p>';
+  wardSelect.parentElement.hidden = Boolean(tab.pick); // 機種別・シリーズ別は県ごと
   try {
+    if (tab.pick) {
+      await renderPick(mine, tab);
+      return;
+    }
     // 市区の選択は集計より先に出す(集計が時間切れでも選び直せる)
     const stores = await loadPrefStores(pref);
     if (mine !== seq) return;
@@ -399,6 +466,9 @@ conditionsBox.addEventListener('click', (event) => {
   if (!button || button.getAttribute('aria-pressed') === 'true') return;
   const { tab, date } = readHash();
   go([tab.key, button.dataset.key, date].filter(Boolean).join('/'));
+});
+conditionsBox.addEventListener('change', (event) => {
+  if (event.target.id === 'pick') go(`${readHash().tab.key}/${encodeURIComponent(event.target.value)}`);
 });
 const goDate = (date) => go(`day/${readHash().option.key}/${date}`);
 dayNav.addEventListener('click', (event) => {

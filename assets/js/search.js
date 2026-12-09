@@ -19,6 +19,7 @@ export function loadIndex() {
     const data = await res.json();
     return {
       machines: data.machines.map((name) => ({ name, key: fold(name) })),
+      series: (data.series || []).map(([name, ids]) => ({ name, ids })),
       stores: data.stores.map(([no, name, pref, ward, units]) => (
         { no, name, pref, ward, units, nameKey: fold(name), areaKey: fold(pref + ward) })),
     };

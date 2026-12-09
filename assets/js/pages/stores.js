@@ -15,6 +15,13 @@ const prefSelect = document.getElementById('pref');
 const query = (new URLSearchParams(location.search).get('q') || '').trim();
 const box = document.createElement('section');
 box.id = query ? 'results' : 'browse';
+
+// 探し方の切替(店名 / 機種 / シリーズ)。?by=machine&m=機種名
+const MODES = [['', '店名で'], ['machine', '機種で'], ['series', 'シリーズで']];
+const by = new URLSearchParams(location.search).get('by');
+const mode = by === 'machine' || by === 'series' ? by : '';
+app.insertAdjacentHTML('beforeend', `<nav class="sub-tabs find-tabs" aria-label="探し方">${MODES.map(([key, label]) =>
+  `<a href="./${key ? `?by=${key}` : ''}"${key === mode ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`);
 app.append(box);
 
 let seq = 0;
@@ -189,7 +196,91 @@ async function renderBrowse() {
   renderStep(stores, step, input);
 }
 
-if (query) {
+// ---- 機種で / シリーズで(置いている店は全部無料) ----
+
+const KIND = mode === 'series' ? 'シリーズ' : '機種';
+
+// 選んだ県で、その機種(ids)を置いている店と台数。台数が多い順
+function holders(index, ids, pref) {
+  const wanted = new Set(ids);
+  return index.stores.filter((s) => s.pref === pref).map((store) => {
+    const machines = [];
+    for (let i = 0; i < store.units.length; i += 2) {
+      if (wanted.has(store.units[i])) machines.push({ name: index.machines[store.units[i]].name, count: store.units[i + 1] });
+    }
+    machines.sort((a, b) => b.count - a.count);
+    return { store, machines, total: machines.reduce((sum, m) => sum + m.count, 0) };
+  }).filter((h) => h.machines.length)
+    .sort((a, b) => b.total - a.total || a.store.name.localeCompare(b.store.name, 'ja'));
+}
+
+async function renderMachines() {
+  const mine = ++seq;
+  box.innerHTML = '<p class="state">読み込み中...</p>';
+  let index;
+  try {
+    index = await loadIndex();
+  } catch (error) {
+    console.error(error);
+    if (mine === seq) showError(box, renderMachines);
+    return;
+  }
+  if (mine !== seq) return;
+  const pref = prefSelect.value;
+  const items = mode === 'series' ? index.series : index.machines.map((m, i) => ({ name: m.name, ids: [i] }));
+  const chosen = items.find((item) => item.name === param('m'));
+
+  if (chosen) {
+    const hits = holders(index, chosen.ids, pref);
+    const rank = new URL('../ranking/', location.href);
+    rank.hash = `${mode}/${encodeURIComponent(chosen.name)}`;
+    box.innerHTML = `<button type="button" class="back-button">← ${KIND}を選び直す</button>
+      <h2 class="list-title">${escapeHtml(chosen.name)}がある店</h2>
+      <p class="list-sub">${escapeHtml(pref)}・${hits.length}店・台数が多い順</p>
+      ${hits.length ? `<a class="day-link" href="${escapeHtml(rank.href)}">強い店ランキング →</a>` : ''}`;
+    box.querySelector('.back-button').addEventListener('click', () => {
+      setUrl({ m: '' }, true);
+      renderMachines();
+    });
+    moreList(box, hits, resultItem, LIST_STEP);
+    return;
+  }
+
+  // 置いている店が多い順の一覧
+  const counted = items.map((item) => ({ ...item, stores: holders(index, item.ids, pref).length, key: fold(item.name) }))
+    .filter((item) => item.stores)
+    .sort((a, b) => b.stores - a.stores || a.name.localeCompare(b.name, 'ja'));
+  box.innerHTML = `<h2 class="chip-title">${KIND}を選ぶ(${escapeHtml(pref)}・置いている店が多い順)</h2>
+    <input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">
+    <div class="step"></div>`;
+  const input = box.querySelector('.filter');
+  const step = box.querySelector('.step');
+  const draw = () => {
+    const tokens = tokensOf(input.value);
+    const shown = counted.filter((item) => tokens.every((t) => item.key.includes(t)));
+    step.innerHTML = shown.length ? '' : `<p class="state">当てはまる${KIND}はありません</p>`;
+    if (shown.length) {
+      moreList(step, shown, (item) => `<button type="button" class="result result--pick" data-name="${escapeHtml(item.name)}">
+        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.stores}店 →</span></button>`, LIST_STEP);
+    }
+  };
+  input.addEventListener('input', draw);
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
+  step.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-name]');
+    if (!button) return;
+    setUrl({ m: button.dataset.name }, true);
+    renderMachines();
+    window.scrollTo(0, 0);
+  });
+  draw();
+}
+
+if (mode) {
+  document.addEventListener('prefchange', renderMachines);
+  window.addEventListener('popstate', renderMachines);
+  renderMachines();
+} else if (query) {
   document.getElementById('q').value = query;
   document.addEventListener('prefchange', renderSearch);
   renderSearch();

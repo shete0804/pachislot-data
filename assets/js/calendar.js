@@ -1,13 +1,19 @@
 // 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
 import { fetchStores } from './api.js';
 import { isAnniversary, matchingPatterns } from './events.js';
-import { dayLabel, escapeHtml, toISODate } from './format.js';
+import { dayLabel, escapeHtml, signedMai, toISODate, toMMDD } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
 const MONTHS_AHEAD = 12;
 // 置くページ(直下・date/)によらず同じ日ページへ飛ぶ
 const DAY_URL = new URL('../../day/', import.meta.url).pathname;
 const pad = (n) => String(n).padStart(2, '0');
+const BEST_URL = new URL('../calendar_best.json', import.meta.url);
+let bestPromise = null;
+const loadBest = () => {
+  bestPromise ??= fetch(BEST_URL).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return bestPromise;
+};
 
 const monthKey = (month) => `${month.getFullYear()}-${pad(month.getMonth() + 1)}`;
 const addMonths = (month, n) => new Date(month.getFullYear(), month.getMonth() + n, 1);
@@ -32,14 +38,28 @@ function counts(stores, date) {
   return { anniv, all };
 }
 
-function cell(date, today, stores) {
+// その日に当たる店のうち、前回の同じ月日の平均差枚が一番高い店の値
+function topValue(stores, date, best) {
+  const key = toMMDD(date);
+  let top = null;
+  for (const store of stores) {
+    if (!isAnniversary(store, date) && !matchingPatterns(store.event_days, date).length) continue;
+    const value = best[store.slug]?.[key];
+    if (value != null && (top == null || value > top)) top = value;
+  }
+  return top;
+}
+
+function cell(date, today, stores, best) {
   const { anniv, all } = stores ? counts(stores, date) : { anniv: 0, all: 0 };
+  const top = stores && best ? topValue(stores, date, best) : null;
   const iso = toISODate(date);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${all ? ` 全${all}店` : ''}`;
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${all ? ` 全${all}店` : ''}${top != null ? ` 前回最高${signedMai(top)}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${date.getDate()}</b>
       ${anniv ? `<span class="cal__anniv">周年${anniv}</span>` : ''}
       ${all ? `<span class="cal__all">${all}店</span>` : ''}
+      ${top != null ? `<span class="cal__top">${signedMai(top)}</span>` : ''}
     </a>`;
 }
 
@@ -47,6 +67,7 @@ function cell(date, today, stores) {
 export function calendarView(box, onMonth) {
   const cache = new Map(); // 県ごとの店の一覧(月を送るたびに読み直さない)
   let seq = 0;
+  let best = null;
 
   const storesOf = (pref) => {
     if (!cache.has(pref)) {
@@ -63,7 +84,7 @@ export function calendarView(box, onMonth) {
     const last = addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
     const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     const cells = Array.from({ length: days }, (_, i) => cell(
-      new Date(month.getFullYear(), month.getMonth(), i + 1), toISODate(now), stores,
+      new Date(month.getFullYear(), month.getMonth(), i + 1), toISODate(now), stores, best,
     ));
     const state = failed
       ? '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>'
@@ -92,7 +113,8 @@ export function calendarView(box, onMonth) {
     const mine = ++seq;
     draw(pref, month, null, false);
     try {
-      const stores = await storesOf(pref);
+      const [stores, table] = await Promise.all([storesOf(pref), loadBest()]);
+      best = table;
       if (mine === seq) draw(pref, month, stores, false);
     } catch (error) {
       console.error(error);
