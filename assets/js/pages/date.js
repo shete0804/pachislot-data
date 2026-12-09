@@ -45,12 +45,13 @@ const annivCondition = (month) => ({
   key: String(month),
   label: `${month}月`,
   title: `${month}月の周年`,
-  pick(store) {
-    if (Number(store.anniversary_date?.slice(0, 2)) !== month) return null;
-    const next = nextAnniversary(store.anniversary_date, today());
-    return next && { store, anniv: true, next, patterns: [], pastDates: pastAnniversaryDates(next) };
-  },
+  pick: (store) => (Number(store.anniversary_date?.slice(0, 2)) === month ? pickAnniversary(store) : null),
 });
+
+function pickAnniversary(store) {
+  const next = nextAnniversary(store.anniversary_date, today());
+  return next && { store, anniv: true, next, patterns: [], pastDates: pastAnniversaryDates(next) };
+}
 
 const patternCondition = (key, label, title, test) => ({
   key,
@@ -64,6 +65,50 @@ const patternCondition = (key, label, title, test) => ({
 });
 
 const exact = (text) => (p) => p === text;
+
+// 月日指定(classic.html の周年日検索と同じ選択肢)。URLは #date/月日4桁/前後の日数/下限
+const SPANS = [0, 3, 7, 14];
+const MINS = [0, 50, 100, 150, 200, 300, 400, 500, 700, 1000];
+const monthDays = (month) => new Date(2024, month, 0).getDate(); // 2/29 も選べるようにうるう年で数える
+const pad = (n) => String(n).padStart(2, '0');
+
+// 無い・おかしい値は 今日・その日のみ・下限なし
+function readDate() {
+  const [, md = '', span, min] = location.hash.slice(1).split('/');
+  let month = Number(md.slice(0, 2));
+  let day = Number(md.slice(2));
+  if (!(month >= 1 && month <= 12 && day >= 1 && day <= monthDays(month))) {
+    month = today().getMonth() + 1;
+    day = today().getDate();
+  }
+  return {
+    month,
+    day,
+    span: SPANS.includes(Number(span)) ? Number(span) : 0,
+    min: MINS.includes(Number(min)) ? Number(min) : 0,
+  };
+}
+
+// 指定の月日の前後 span 日に周年がある店(年またぎも入る)
+function dateCondition({ month, day, span }) {
+  const wanted = new Set(range(-span, span).map((i) => {
+    const d = new Date(2024, month - 1, day + i);
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }));
+  return {
+    title: `${month}/${day}${span ? `の前後${span}日` : ''}の周年`,
+    pick: (store) => (wanted.has(store.anniversary_date) ? pickAnniversary(store) : null),
+  };
+}
+
+function dateFormHtml(value) {
+  const select = (name, values, aria, text) => `<select id="date-${name}" name="${name}" aria-label="${aria}">${
+    values.map((v) => `<option value="${v}"${v === value[name] ? ' selected' : ''}>${text(v)}</option>`).join('')}</select>`;
+  return `<div class="ward-pick">月日${select('month', range(1, 12), '月', (v) => `${v}月`)}${
+    select('day', range(1, monthDays(value.month)), '日', (v) => `${v}日`)}</div>
+    <label class="ward-pick">期間の幅${select('span', SPANS, '期間の幅', (v) => (v ? `前後${v}日` : 'その日のみ'))}</label>
+    <label class="ward-pick">前回周年の平均差枚${select('min', MINS, '前回周年の平均差枚の下限', (v) => (v ? `${v}枚以上` : '下限なし'))}</label>`;
+}
 
 const TABS = [
   {
@@ -103,13 +148,14 @@ const TABS = [
     }],
     preferred: () => range(0, 6).map((i) => `w${(today().getDay() + i) % 7}`),
   },
+  { key: 'date', label: '月日指定' },
 ];
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
   <section id="calendar" aria-label="カレンダー"></section>
-  <div class="sub-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
+  <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
   <div id="conditions"></div>
   <section id="list" aria-live="polite"></section>`);
 const conditionsBox = document.getElementById('conditions');
@@ -180,27 +226,45 @@ async function render() {
   for (const button of app.querySelectorAll('.sub-tabs button')) {
     button.setAttribute('aria-selected', String(button.dataset.key === tab.key));
   }
-  conditionsBox.innerHTML = '';
+  const date = tab.key === 'date' ? readDate() : null;
+  const focused = conditionsBox.contains(document.activeElement) ? document.activeElement.id : '';
+  conditionsBox.innerHTML = date ? dateFormHtml(date) : '';
+  if (date && focused) document.getElementById(focused)?.focus();
   list.innerHTML = '<p class="state">読み込み中...</p>';
   try {
     const stores = await loadStores(pref);
     if (mine !== seq) return;
 
-    const conditions = tab.groups.flatMap((g) => g.conditions);
-    const hits = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
-    const counts = new Map([...hits].map(([k, v]) => [k, v.length]));
-    // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件
-    const wantedKey = [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
-    const selected = conditions.find((c) => c.key === wantedKey);
-    conditionsBox.innerHTML = chipsHtml(tab, counts, selected);
+    let selected;
+    let hits;
+    if (date) {
+      selected = dateCondition(date);
+      hits = stores.map((s) => selected.pick(s)).filter(Boolean);
+    } else {
+      const conditions = tab.groups.flatMap((g) => g.conditions);
+      const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
+      const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
+      // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件
+      const wantedKey = [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
+      selected = conditions.find((c) => c.key === wantedKey);
+      conditionsBox.innerHTML = chipsHtml(tab, counts, selected);
 
-    if (!selected) {
-      list.innerHTML = `<p class="state">${escapeHtml(pref)}に${tab.key === 'week' ? '曜日が特定日の' : '当てはまる'}店はありません</p>`;
-      return;
+      if (!selected) {
+        list.innerHTML = `<p class="state">${escapeHtml(pref)}に${tab.key === 'week' ? '曜日が特定日の' : '当てはまる'}店はありません</p>`;
+        return;
+      }
+      hits = byKey.get(selected.key);
     }
-    const targets = await rankByLast(hits.get(selected.key));
+    let targets = await rankByLast(hits);
     const numbers = await storeNumbers;
     if (mine !== seq) return;
+
+    // 下限: 非公開(マイナス)の店は外す。記録が無い店は classic.html と同じく残す
+    if (date?.min) targets = targets.filter((t) => !t.last || (t.last.avg_diff ?? -Infinity) >= date.min);
+    if (!targets.length) {
+      list.innerHTML = `<p class="state">${escapeHtml(pref)}の${selected.title}に当てはまる店はありません</p>`;
+      return;
+    }
 
     const ranked = targets.filter((t) => t.last).length;
     list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!</h2>
@@ -226,6 +290,11 @@ app.querySelector('.sub-tabs').addEventListener('click', (event) => {
 conditionsBox.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (button && button.getAttribute('aria-pressed') !== 'true') go(`${readHash().tab.key}/${button.dataset.key}`);
+});
+conditionsBox.addEventListener('change', (event) => {
+  const next = { ...readDate(), [event.target.name]: Number(event.target.value) };
+  next.day = Math.min(next.day, monthDays(next.month));
+  go(`date/${pad(next.month)}${pad(next.day)}/${next.span}/${next.min}`);
 });
 window.addEventListener('hashchange', render);
 document.addEventListener('prefchange', () => {
