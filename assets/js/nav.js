@@ -33,6 +33,12 @@ select.addEventListener('change', () => {
 
 // 左上の☰。入口は固定メニューから写すので、どの階層のページでも行き先が合う。
 const entries = [...document.querySelectorAll('.global-nav a')];
+// 店を探す画面で ?by=machine|series のときは「機種から探す」を選択中にする
+if (['machine', 'series'].includes(new URLSearchParams(location.search).get('by'))) {
+  const here = entries.find((a) => a.getAttribute('aria-current') === 'page' && /stores\/$/.test(a.getAttribute('href')));
+  const kishu = entries.find((a) => a.getAttribute('href').endsWith('stores/?by=machine'));
+  if (here && kishu) { here.removeAttribute('aria-current'); kishu.setAttribute('aria-current', 'page'); }
+}
 const menu = document.createElement('dialog');
 menu.className = 'side-menu';
 menu.setAttribute('aria-label', 'メニュー');
