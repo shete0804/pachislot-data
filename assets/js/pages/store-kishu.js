@@ -45,10 +45,10 @@ export function kishuMonthCard(free, full = null) {
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   if (data) {
-    content = `<h3 class="data-sub">${Number(data.month.slice(5))}月の総差枚が多い順（${data.days}日分）</h3>${
+    content = `<h3 class="data-sub">${Number(data.month.slice(5))}月の総差枚が多い順${full ? '' : '・上位3機種は無料'}（${data.days}日分）</h3>${
       rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">総差枚がプラスの機種はありません</p>'}`;
   }
-  return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full ? '' : paywallBox('すべての機種の月間累計を見る')));
+  return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full ? '' : paywallBox('4機種目以降の月間累計を見る')));
 }
 
 export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
@@ -93,8 +93,8 @@ function rateList(rows, index, period) {
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
   const rows = (full && period !== 'all' ? full.rate : data) || [];
-  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<h3 class="data-sub rate-rule">順位は台数が多い順（1位・2位・3位…）</h3><div class="chips chips--period">${periodChips('rate-period', period)}</div>${
-    rateList(rows, index, period)}${full ? '' : paywallBox('すべての機種の出率の推移を見る')}`);
+  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（1〜3位は無料）'}</h3><div class="chips chips--period">${periodChips('rate-period', period)}</div>${
+    rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率の推移を見る')}`);
 }
 
 function body(top, cond, period, all) {
@@ -104,7 +104,7 @@ function body(top, cond, period, all) {
   const rows = hit.rows.map(([machine, diff, g, units]) => [
     colored(diff), g == null ? '-' : `${g.toLocaleString('ja-JP')}G`, `${units}台`, escapeHtml(machine),
   ]);
-  return `<h3 class="data-sub">${name}の${all ? '機種（平均差枚が高い順・' : '上位機種（'}${hit.days}日分）</h3>${
+  return `<h3 class="data-sub">${name}の${all ? '機種（平均差枚が高い順・' : '上位3機種・無料（'}${hit.days}日分）</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">平均差枚がプラスの機種はありません</p>'}`;
 }
 
@@ -113,7 +113,7 @@ export function kishuDayCard(top, cond = String(new Date().getDate() % 10), peri
     key === cond}">${label}</button>`).join('');
   const all = Boolean(full) && period !== 'all';
   const content = body(all ? full.top[period] : top?.[period], cond, period, all)
-    + (full ? '' : paywallBox('すべての機種を見る'));
+    + (full ? '' : paywallBox('4機種目以降を見る'));
   return card('data', 'kishu-days', '🎯 日付の末尾ごとの強い機種',
     `<div class="chips chips--period">${periodChips('kishu-period', period)}</div><div class="chips chips--conds">${conds}</div>${content}`);
 }
