@@ -10,7 +10,7 @@ import { pastPatternDates } from '../events.js';
 import { daysAgo } from './store-parts.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
-import { loadIndex } from '../search.js';
+import { byKana, fold, loadIndex, tokensOf } from '../search.js';
 
 const V2_URL = new URL('../../../', import.meta.url);
 const DAY_MIN = '2019-01-01'; // 今のサイトの日別ランキングと同じ下限
@@ -332,6 +332,15 @@ const loadRank = (prefNo) => once(`rank:${prefNo}`, async () => {
   return res.json();
 });
 
+// 機種・シリーズの選択肢(あいうえお順)。入力した語がすべて含まれるものだけ。選択中のものは常に残す
+let pickOptions = [];
+let pickName = '';
+const pickOptionsHtml = (text) => {
+  const tokens = tokensOf(text);
+  return pickOptions.filter((n) => n === pickName || tokens.every((t) => fold(n).includes(t)))
+    .map((n) => `<option value="${escapeHtml(n)}"${n === pickName ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+};
+
 async function renderPick(mine, tab) {
   const prefNo = prefSelect.selectedIndex;
   const pref = prefSelect.value;
@@ -347,10 +356,11 @@ async function renderPick(mine, tab) {
   } catch { /* 壊れたURLは先頭を出す */ }
   const known = tab.key === 'series' ? index.series : index.machines;
   const name = known.some((k) => k.name === asked) ? asked : names[0] || '';
-  const options = name && !names.includes(name) ? [name, ...names] : names;
-  conditionsBox.innerHTML = options.length
-    ? `<label class="ward-pick"><span>${tab.pick}</span><select id="pick">${options
-      .map((n) => `<option value="${escapeHtml(n)}"${n === name ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></label>`
+  pickOptions = (name && !names.includes(name) ? [name, ...names] : names).sort(byKana);
+  pickName = name;
+  conditionsBox.innerHTML = pickOptions.length
+    ? `<input type="search" class="filter" id="pick-filter" aria-label="${tab.pick}名で絞り込む" placeholder="${tab.pick}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
+      <label class="ward-pick"><span>${tab.pick}</span><select id="pick">${pickOptionsHtml('')}</select></label>`
     : '';
   const [count, top] = data.items[head + name] || [0, []];
   if (!count) {
@@ -467,6 +477,16 @@ conditionsBox.addEventListener('click', (event) => {
   if (!button || button.getAttribute('aria-pressed') === 'true') return;
   const { tab, date } = readHash();
   go([tab.key, button.dataset.key, date].filter(Boolean).join('/'));
+});
+conditionsBox.addEventListener('input', (event) => {
+  if (event.target.id !== 'pick-filter') return;
+  const select = conditionsBox.querySelector('#pick');
+  select.innerHTML = pickOptionsHtml(event.target.value);
+  const shown = select.options.length;
+  select.size = shown > 1 && event.target.value.trim() ? Math.min(shown, 6) : 0; // 絞ったときは候補を開いたまま見せる
+});
+conditionsBox.addEventListener('keydown', (event) => {
+  if (event.target.id === 'pick-filter' && event.key === 'Enter') event.target.blur();
 });
 conditionsBox.addEventListener('change', (event) => {
   if (event.target.id === 'pick') go(`${readHash().tab.key}/${encodeURIComponent(event.target.value)}`);

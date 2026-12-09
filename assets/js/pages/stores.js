@@ -4,7 +4,7 @@
 import { fetchAllStores, fetchStoreNumbers } from '../api.js';
 import { moreList } from '../components.js';
 import { escapeHtml } from '../format.js';
-import { fold, loadIndex, resultItem, search, storeUrl, tokensOf } from '../search.js';
+import { byKana, fold, loadIndex, resultItem, search, storeUrl, tokensOf } from '../search.js';
 
 const ALL = 'all';   // 県の全部の店
 const NONE = 'none'; // 市区が分からない店
@@ -249,8 +249,8 @@ async function renderMachines() {
   // 置いている店が多い順の一覧
   const counted = items.map((item) => ({ ...item, stores: holders(index, item.ids, pref).length, key: fold(item.name) }))
     .filter((item) => item.stores)
-    .sort((a, b) => b.stores - a.stores || a.name.localeCompare(b.name, 'ja'));
-  box.innerHTML = `<h2 class="chip-title">${KIND}を選ぶ(${escapeHtml(pref)}・置いている店が多い順)</h2>
+    .sort((a, b) => byKana(a.name, b.name));
+  box.innerHTML = `<h2 class="chip-title">${KIND}を選ぶ(${escapeHtml(pref)}・あいうえお順)</h2>
     <input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
   const input = box.querySelector('.filter');

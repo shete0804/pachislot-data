@@ -20,7 +20,7 @@ import {
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
 import {
-  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard,
+  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, rateOptions,
 } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
@@ -297,6 +297,14 @@ async function load(box) {
       // 並べ替えが出ている時点で集計は読み込み済み
       button.closest('.compare-panel').innerHTML = await compareRecent(sort);
     }
+  };
+  box.oninput = (event) => {
+    if (!event.target.matches('.rate-filter')) return;
+    const select = box.querySelector('.rate-select');
+    select.innerHTML = rateOptions(JSON.parse(select.dataset.all), select.dataset.now, event.target.value);
+  };
+  box.onkeydown = (event) => {
+    if (event.target.matches('.rate-filter') && event.key === 'Enter') event.target.blur();
   };
   box.onchange = (event) => {
     if (event.target.matches('.rate-select')) {

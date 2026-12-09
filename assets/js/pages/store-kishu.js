@@ -2,6 +2,7 @@
 // 全機種は有料(site_structure_plan.md 22章)。期間では区切らない。
 // 会員は置き場の中身(full。upload_member_report.py)があれば全機種を出す。
 import { escapeHtml } from '../format.js';
+import { byKana, fold, tokensOf } from '../search.js';
 import { paywallBox } from '../paywall.js';
 import { card, colored, daysAgo, table } from './store-parts.js';
 
@@ -86,9 +87,18 @@ function rateList(rows, index, period) {
   const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
   if (!machines.length) return `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
-  const options = machines.map((m, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${i + 1}位 ${escapeHtml(m.name)}</option>`).join('');
-  return `<label class="ward-pick"><span>機種</span><select class="rate-select">${options}</select></label>${rateBody(machines[at], at + 1)}`;
+  // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める
+  const choices = machines.map((m, i) => [i, `${i + 1}位 ${m.name}`, m.name]).sort((a, b) => byKana(a[2], b[2]));
+  return `<input type="search" class="filter rate-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
+  <label class="ward-pick"><span>機種</span><select class="rate-select" data-all="${escapeHtml(JSON.stringify(choices))}" data-now="${at}">${rateOptions(choices, at, '')}</select></label>${rateBody(machines[at], at + 1)}`;
 }
+
+// 機種の選択肢。入力した語がすべて含まれるものだけ(選択中は残す)
+export const rateOptions = (choices, now, text) => {
+  const tokens = tokensOf(text);
+  return choices.filter(([i, , name]) => i === Number(now) || tokens.every((t) => fold(name).includes(t)))
+    .map(([i, label]) => `<option value="${i}"${i === Number(now) ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
+};
 
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {

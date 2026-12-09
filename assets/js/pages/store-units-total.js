@@ -2,6 +2,7 @@
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 import { escapeHtml, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
+import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, locked, table } from './store-parts.js';
 
@@ -59,9 +60,17 @@ const chips = (key, entries, selected) => `<div class="chips chips--units">${ent
   .map(([value, label]) => `<button type="button" data-${key}="${value}" aria-pressed="${String(value) === String(selected)}">${label}</button>`)
   .join('')}</div>`;
 
+// 機種の選択肢。入力した語がすべて含まれるものだけ(選択中は残す)
+const machineOptions = (machines, now, text) => {
+  const tokens = tokensOf(text);
+  return `<option value="">すべての機種</option>${machines
+    .filter((m) => m === now || tokens.every((t) => fold(m).includes(t)))
+    .map((m) => `<option value="${escapeHtml(m)}"${m === now ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('')}`;
+};
+
 export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'unit', machine = '' } = {}) {
   const all = unitTotals(days, period);
-  const machines = [...new Set(all.map((u) => u.current.machine))].sort((a, b) => a.localeCompare(b, 'ja'));
+  const machines = [...new Set(all.map((u) => u.current.machine))].sort(byKana);
   const list = all.filter((u) => !machine || u.current.machine === machine);
   if (order === 'value') {
     list.sort((a, b) => (valueOf(b.current, metric) ?? -Infinity) - (valueOf(a.current, metric) ?? -Infinity));
@@ -76,8 +85,8 @@ export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'uni
     const since = past.length ? `<small>${md(current.from)}〜</small>` : '';
     return [escapeHtml(String(unit)), `${text(v, metric)}${bar(v)}`, `${escapeHtml(current.machine)}${since}${old}`];
   });
-  const select = `<select class="unit-machine" aria-label="機種で絞る"><option value="">すべての機種</option>${machines
-    .map((m) => `<option value="${escapeHtml(m)}"${m === machine ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('')}</select>`;
+  const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
+    <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>`;
   const controls = chips('units-period', PERIODS.map((n) => [n, `${n}日`]), period)
     + chips('units-metric', Object.entries(METRICS), metric)
     + chips('units-order', Object.entries(ORDERS), order) + select;
@@ -104,6 +113,14 @@ export function mountUnitTotals(host, days) {
     if (unitsMetric) state.metric = unitsMetric;
     if (unitsOrder) state.order = unitsOrder;
     draw();
+  });
+  host.addEventListener('input', (e) => {
+    if (!e.target.matches('.unit-machine-filter')) return;
+    const select = host.querySelector('.unit-machine');
+    select.innerHTML = machineOptions(JSON.parse(select.dataset.all), select.dataset.now, e.target.value);
+  });
+  host.addEventListener('keydown', (e) => {
+    if (e.target.matches('.unit-machine-filter') && e.key === 'Enter') e.target.blur();
   });
   host.addEventListener('change', (e) => {
     if (!e.target.matches('.unit-machine')) return;

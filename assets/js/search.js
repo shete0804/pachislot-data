@@ -11,6 +11,15 @@ export const fold = (text) => String(text).normalize('NFKC').toLowerCase()
   .replace(/[\s・]/g, '')
   .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 
+// あいうえお順の比較。先頭の「L」「スマスロ」「パチスロ」などの付き物を外して読みで並べる(漢字は読みが無いので後ろ)
+const SORT_HEAD = /^(?:l|p|s|スマスロ|パチスロ|スロット|スマパチ|パチンコ|新台|e|ぱちんこ)+(?=.)/;
+export const sortKey = (name) => {
+  const key = fold(name).replace(SORT_HEAD, '').replace(/^[^0-9a-zァ-ヶ一-鿿]+/, '');
+  return key || fold(name);
+};
+const COLLATOR = new Intl.Collator('ja');
+export const byKana = (a, b) => COLLATOR.compare(sortKey(a), sortKey(b)) || COLLATOR.compare(a, b);
+
 let loading;
 export function loadIndex() {
   loading ||= (async () => {
