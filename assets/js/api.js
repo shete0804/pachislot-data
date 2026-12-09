@@ -37,7 +37,7 @@ const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]
 
 export function fetchStores(pref) {
   return select('stores', {
-    select: 'slug,name,ward,anniversary_date,event_days',
+    select: 'slug,name,ward,anniversary_date,event_days,lottery_info',
     pref: `eq.${pref}`,
     order: 'slug',
   });

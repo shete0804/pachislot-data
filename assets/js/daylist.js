@@ -3,6 +3,7 @@ import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
+import { lotterySection } from './lottery.js';
 import { showShare } from './share-image.js';
 
 const V2_URL = new URL('../../', import.meta.url);
@@ -121,7 +122,7 @@ function storeList(list, { load, heading, empty, after }) {
     list.innerHTML = heading(escapeHtml(pref), date, targets);
     // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
     moreList(list, targets.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers)), storeCard);
-    after?.(list, targets, pref, date);
+    after?.(list, targets, pref, date, numbers);
   };
 }
 
@@ -147,6 +148,10 @@ export const dayList = (list) => storeList(list, {
       <h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
       <p class="list-sub">${pref}・前回の差枚が多い順</p>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
+  // 朝の抽選まとめ: 抽選の時間が分かる店だけ、見出しの下(店のカードの上)に
+  after: (box, targets, pref, date, numbers) => {
+    box.querySelector('.list-sub')?.insertAdjacentHTML('afterend', lotterySection(targets, numbers));
+  },
 });
 
 // 今週(今日から7日先まで)の周年の店を、前回の平均差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す

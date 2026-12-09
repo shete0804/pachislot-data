@@ -608,3 +608,15 @@ h2.chip-title { font-size: 12px; }
 #evidence h3.data-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 #evidence h4.data-sub { margin: 8px 0 2px; font-size: 13px; color: var(--sub); }
 #evidence .data-table { margin-bottom: 4px; }
+
+/* 朝の抽選まとめ(今日の狙い店の抽選時間) */
+.lottery { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.lottery-title { margin: 0 0 6px; font-size: 15px; }
+.lottery-title small { margin-left: 4px; color: var(--sub); font-size: 12px; font-weight: 400; }
+.lottery-list { margin: 0; padding: 0; list-style: none; }
+.lottery-item { padding: 8px 0; border-top: 1px solid var(--line); }
+.lottery-item:first-child { border-top: 0; }
+.lottery-name { font-weight: 700; overflow-wrap: anywhere; }
+.lottery-name small { color: var(--sub); font-weight: 400; }
+.lottery-steps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; padding: 0; list-style: none; color: var(--sub); font-size: 13px; }
+.lottery-steps li { overflow-wrap: anywhere; }
