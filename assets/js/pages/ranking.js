@@ -2,8 +2,8 @@
 // 選んだ表示は #overall/win ・#trend ・#pattern/d7 ・#day/diff/2026-12-06 の形でURLに残し、市区は ?ward= に残す
 // (店ページから戻っても同じ画面)
 // 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。期間の平均差枚・勝率は黄色枠(会員には実数)
-// 日別の1日ぶんの平均差枚・平均Gは今のサイトと同じ公開データ(マイナスの日はぼかし)
-import { fetchDayAll, fetchDays, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+// 日別の平均差枚・平均G・総差枚・勝率は今のサイトと同じ公開範囲(マイナスの日の差枚はぼかし、勝率は全員)
+import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchDays,fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { diffNumberHtml, fullAverage, maiHtml, moreList, periodText, storeCard } from '../components.js';
 import { pastPatternDates } from '../events.js';
 import { daysAgo } from './store-parts.js';
@@ -148,6 +148,8 @@ const TABS = [
     options: [
       { key: 'diff', label: '平均差枚順', text: '平均差枚が高い順', value: (r) => r.avg_diff },
       { key: 'g', label: '平均G順', text: '平均Gが多い順', value: (r) => r.avg_g },
+      { key: 'total', label: '総差枚順', text: '総差枚が多い順', value: (r) => r.total_diff, optional: true },
+      { key: 'rate', label: '勝率順', text: '勝率が高い順', value: (r) => r.win_rate, optional: true },
     ],
     preferred: () => 'diff',
     daily: true,
@@ -242,18 +244,31 @@ function syncDayNav() {
   for (const button of dayNav.querySelectorAll('button')) button.disabled = off[button.dataset.move];
 }
 
-// 日別の1店ぶん。並べ替えている数字を大きく、もう一方を札にする。値が無い店には順位を付けない
+// 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
   const g = row.avg_g == null ? '-' : `${row.avg_g.toLocaleString('ja-JP')}G`;
   const hidden = member ? '-' : `-${mask('███')}枚`;
   const diff = row.avg_diff == null ? hidden : signedMai(row.avg_diff);
-  const figure = option.key === 'g'
-    ? `<span class="big-num">${g}</span> <span class="pill">平均差枚 ${diff}</span>`
-    : `${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span>`;
+  const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
+  const rate = row.win_rate == null ? '-' : `${Math.round(row.win_rate * 100)}%`;
+  const units = row.win_rate == null ? '' : ` <span class="pill">${row.win_count}/${row.unit_count}台</span>`;
+  const figure = {
+    diff: () => `${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span>`,
+    g: () => `<span class="big-num">${g}</span> ${diffPill}`,
+    total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
+    rate: () => `<span class="big-num">${rate}</span>${units} ${diffPill}`,
+  }[option.key]();
+  // 順位が無い理由。差枚はマイナスの日が非公開
+  const none = {
+    diff: 'マイナス',
+    g: '平均Gの記録なし',
+    total: row.avg_diff == null || row.avg_diff < 0 ? 'マイナス' : '総差枚の記録なし',
+    rate: '勝率の記録なし',
+  }[option.key];
   return storeCard({
     href: storeHref(numbers[row.slug]),
     kind: 'data',
-    title: rank ? `第${rank}位` : (option.key === 'g' ? '平均Gの記録なし' : 'マイナス'),
+    title: rank ? `第${rank}位` : none,
     name: store.name,
     area: store.ward,
     figure: `<div class="card__figure">${figure}</div>`,
@@ -261,7 +276,7 @@ function dayCard({ row, store, rank }, option, numbers) {
   });
 }
 
-async function renderDay(mine, option, bySlug, place) {
+async function renderDay(mine, chosen, bySlug, place) {
   const latest = await once('latest', fetchLatestDate);
   if (mine !== seq) return;
   latestDate = latest;
@@ -269,10 +284,36 @@ async function renderDay(mine, option, bySlug, place) {
   shownDate = !asked || asked > latest ? latest : (asked < DAY_MIN ? DAY_MIN : asked);
   syncDayNav();
   const date = shownDate;
-  const [rows, numbers] = await Promise.all([once(`day:${date}`, () => fetchDayAll(date)), storeNumbers]);
+  const [rows, totals, wins, numbers] = await Promise.all([
+    once(`day:${date}`, () => fetchDayAll(date)),
+    once(`total:${date}`, () => fetchDayTotals(date)),
+    once(`win:${date}`, () => fetchDayWins(date)),
+    storeNumbers,
+  ]);
   if (mine !== seq) return;
 
-  const items = rows.filter((r) => bySlug.has(r.slug)).map((row) => ({ row, store: bySlug.get(row.slug) }));
+  const total = new Map(totals.map((r) => [r.slug, r.total_diff]));
+  const win = new Map(wins.filter((r) => r.unit_count > 0).map((r) => [r.slug, r]));
+  const items = rows.filter((r) => bySlug.has(r.slug)).map((r) => {
+    const w = win.get(r.slug);
+    const row = {
+      ...r,
+      total_diff: total.get(r.slug) ?? null,
+      win_rate: w ? w.win_count / w.unit_count : null,
+      win_count: w?.win_count,
+      unit_count: w?.unit_count,
+    };
+    return { row, store: bySlug.get(r.slug) };
+  });
+  // この日・この地域に値が無い並び順は押せない。選ばれていたら平均差枚順で出す(URLの選択は残す)
+  const { options } = TABS.find((t) => t.daily);
+  const usable = (o) => !o.optional || items.some((item) => o.value(item.row) != null);
+  const option = usable(chosen) ? chosen : options[0];
+  for (const o of options) {
+    const button = conditionsBox.querySelector(`button[data-key=${o.key}]`);
+    button.disabled = !usable(o);
+    button.setAttribute('aria-pressed', String(o === option));
+  }
   const title = `${date.slice(0, 4)}/${dayLabel(parseDate(date))}の日別ランキング`;
   if (!items.length) {
     list.innerHTML = `<h2 class="list-title">${title}</h2><p class="state">${escapeHtml(place)}のこの日のデータはありません</p>`;

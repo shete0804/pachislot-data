@@ -109,6 +109,30 @@ export async function fetchDayAll(date) {
   }
 }
 
+// ④日別の総差枚と勝率。今のサイトと同じ読み方(総差枚は日別のビューの列、勝率は全員に公開の day_win_stats)。
+// 列や表が読めなくても日別の一覧は出せるので、空にする
+const missingExtras = new Set(); // 表や列そのものが無いと分かったら、以後は問い合わせない
+async function dayExtra(table, columns, date, token) {
+  const rows = [];
+  const key = `${table}:${columns}`;
+  if (missingExtras.has(key)) return rows;
+  try {
+    for (;;) {
+      const part = await select(table, { select: columns, date: `eq.${date}`, order: 'slug', limit: PAGE_ROWS, offset: rows.length }, token);
+      rows.push(...part);
+      if (part.length < PAGE_ROWS) return rows;
+    }
+  } catch (error) {
+    console.warn(error);
+    if (/: (400|404)$/.test(error.message)) missingExtras.add(key);
+    return [];
+  }
+}
+export const fetchDayTotals = async (date) => (member
+  ? dayExtra('premium_days_view', 'slug,total_diff', date, await accessToken())
+  : dayExtra('public_days_view', 'slug,total_diff', date));
+export const fetchDayWins = (date) => dayExtra('day_win_stats', 'slug,unit_count,win_count', date);
+
 // 指定した店×指定した日の公開データ。avg_diff が null の日は非公開(マイナス)。
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
