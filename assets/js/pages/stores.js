@@ -4,7 +4,7 @@
 import { fetchAllStores, fetchStoreNumbers } from '../api.js';
 import { moreList } from '../components.js';
 import { escapeHtml } from '../format.js';
-import { byKana, fold, loadIndex, resultItem, search, storeUrl, tokensOf } from '../search.js';
+import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
 
 const ALL = 'all';   // 県の全部の店
 const NONE = 'none'; // 市区が分からない店
@@ -47,9 +47,10 @@ async function renderSearch() {
   }
   if (mine !== seq) return;
   const { hits, byMachine } = result;
-  const back = '<a class="day-link" href="./">県・市区から探す →</a>';
+  const back = `<a class="day-link" href="./">県・市区から探す →</a>${termLinks(query).map(termItem).join('')}`;
   if (!hits.length) {
-    box.innerHTML = `${back}<p class="state">「${escapeHtml(query)}」に当てはまる店はありません</p>`;
+    box.innerHTML = termLinks(query).length ? back
+      : `${back}<p class="state">「${escapeHtml(query)}」に当てはまる店はありません</p>`;
     return;
   }
   box.innerHTML = `${back}<h2 class="list-title">「${escapeHtml(query)}」の店</h2>

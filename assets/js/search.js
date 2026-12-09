@@ -28,7 +28,7 @@ export function loadIndex() {
     const data = await res.json();
     return {
       machines: data.machines.map((name) => ({ name, key: fold(name) })),
-      series: (data.series || []).map(([name, ids]) => ({ name, ids })),
+      series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
       stores: data.stores.map(([no, name, pref, ward, units]) => (
         { no, name, pref, ward, units, nameKey: fold(name), areaKey: fold(pref + ward) })),
     };
@@ -39,13 +39,50 @@ export function loadIndex() {
 
 export const tokensOf = (query) => query.normalize('NFKC').split(/\s+/).map(fold).filter(Boolean);
 
+// 「7のつく日」「ゾロ目」「毎月15日」「土曜日」「5月周年」「5/12」などの言葉 → 日付条件ページ(date/)の該当の条件。
+// 言葉が全体に当てはまるときだけ(店名の一部としては探さない)。fold 済みの文字(ひらがなはカタカナ)で見る
+const DATE_URL = new URL('../../date/', import.meta.url);
+const WEEK = '日月火水木金土';
+export function termLinks(query) {
+  const key = fold(query);
+  const links = [];
+  const add = (hash, label) => links.push({ label, href: `${DATE_URL.href}#${hash}` });
+  let m;
+  if ((m = key.match(/^(\d)ノ?ツク[日ヒビ]?$/)) || (m = key.match(/^(\d)ノ日$/))) add(`nday/d${m[1]}`, `${m[1]}のつく日`);
+  if (/^(?:月ト日ガ)?ゾロ目(?:ノ日)?$/.test(key)) add('nday/zoro', 'ゾロ目の日');
+  if ((m = key.match(/^毎月(\d{1,2})日?$/)) || (m = key.match(/^(\d{1,2})日$/))) {
+    if (m[1] >= 1 && m[1] <= 31) add(`nday/m${Number(m[1])}`, `毎月${Number(m[1])}日`);
+  }
+  if ((m = key.match(/^([日月火水木金土])曜日?$/))) add(`week/w${WEEK.indexOf(m[1])}`, `${m[1]}曜日`);
+  if ((m = key.match(/^(\d{1,2})月ノ?周年$/)) && m[1] >= 1 && m[1] <= 12) add(`anniv/${Number(m[1])}`, `${Number(m[1])}月の周年`);
+  else if (key === '周年') add('anniv', '周年');
+  if ((m = key.match(/^(\d{1,2})[/月](\d{1,2})日?$/))) {
+    const [month, day] = [Number(m[1]), Number(m[2])];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= new Date(2024, month, 0).getDate()) {
+      add(`date/${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}/0/0`, `${month}/${day}の周年`);
+    }
+  }
+  return links;
+}
+
+export function termItem({ label, href }) {
+  return `<a class="result" href="${escapeHtml(href)}">
+    <span class="result__name">${escapeHtml(label)}</span>
+    <span class="result__area">この日の店を日付条件で探す</span>
+  </a>`;
+}
+
 // 空白で区切った語がすべて当たる店。語ごとに 店名 → 市区 → 機種名 の順に当てる。
 // 並び: 選んでいる県が先 → 店名で当たった店、市区、機種 → 機種はその台数が多い順
 export async function search(query, pref) {
   const tokens = tokensOf(query);
   if (!tokens.length) return { hits: [], byMachine: false };
-  const { machines, stores } = await loadIndex();
-  const machineIds = tokens.map((t) => new Set(machines.flatMap((m, i) => (m.key.includes(t) ? [i] : []))));
+  const { machines, series, stores } = await loadIndex();
+  // 機種名に当たる機種 + シリーズ名に当たるシリーズの全機種(「沖スロ」のように機種名に無い言葉も通る)
+  const machineIds = tokens.map((t) => new Set([
+    ...machines.flatMap((m, i) => (m.key.includes(t) ? [i] : [])),
+    ...series.filter((s) => s.key.includes(t)).flatMap((s) => s.ids),
+  ]));
 
   const hits = [];
   for (const store of stores) {
@@ -131,10 +168,11 @@ function attach(form) {
     current = { query, hits: result.hits };
     const all = new URL(STORES_URL);
     all.searchParams.set('q', query.trim());
+    const terms = termLinks(query).map(termItem).join('');
     box.innerHTML = result.hits.length
-      ? `${result.hits.slice(0, SUGGEST_ROWS).map(resultItem).join('')}
+      ? `${terms}${result.hits.slice(0, SUGGEST_ROWS).map(resultItem).join('')}
          ${result.hits.length > SUGGEST_ROWS ? `<a class="suggest__all" href="${escapeHtml(all.href)}">すべて見る(${result.hits.length}店) →</a>` : ''}`
-      : '<p class="state">当てはまる店はありません</p>';
+      : terms || '<p class="state">当てはまる店はありません</p>';
     box.hidden = false;
   }
 
@@ -157,6 +195,11 @@ function attach(form) {
     }
     if (hits?.length === 1) {
       location.assign(storeUrl(hits[0].store.no));
+      return;
+    }
+    const term = termLinks(query)[0];
+    if (term && !hits?.length) { // 店に当たらない「7のつく日」などは日付条件のページへ
+      location.assign(term.href);
       return;
     }
     const url = new URL(STORES_URL);

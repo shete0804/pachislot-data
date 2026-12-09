@@ -3,6 +3,7 @@ import { fetchStoreNumbers, fetchStoresBySlugs } from '../api.js';
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
 import { escapeHtml } from '../format.js';
+import { clearHistory, readHistory } from '../history.js';
 
 const body = document.getElementById('login-body');
 
@@ -92,3 +93,26 @@ document.getElementById('login').insertAdjacentHTML('afterend', `<section class=
 const favorites = document.querySelector('#favorites .card__body');
 if (loggedIn) showFavorites(favorites);
 else favorites.innerHTML = '<p class="state">ログインすると表示されます</p>';
+
+// 閲覧履歴(この端末だけ。新しい順)
+function showHistory(box) {
+  const list = readHistory();
+  if (!list.length) {
+    box.innerHTML = '<p class="state">店ページを開くとここに残ります</p>';
+    return;
+  }
+  const days = (at) => Math.max(0, Math.round((Date.now() - at) / 86400000));
+  box.innerHTML = `<ul class="fav-list">${list.map((h) => `<li><a href="../s/${h.no}/">
+      <span class="fav-list__name">${escapeHtml(h.name)}<small>${escapeHtml(`${h.pref} ${h.ward}`.trim())}</small></span>
+      <span class="fav-list__when"><small>${days(h.at) ? `${days(h.at)}日前` : '今日'}</small></span><span aria-hidden="true">›</span></a></li>`).join('')}</ul>
+    <button type="button" class="more-button">履歴を消す</button>`;
+  box.querySelector('button').addEventListener('click', () => {
+    clearHistory();
+    showHistory(box);
+  });
+}
+document.getElementById('favorites').insertAdjacentHTML('afterend', `<section class="card" id="history">
+    <div class="card__band card__band--data">🕘 閲覧履歴（この端末・新しい順）</div>
+    <div class="card__body"></div>
+  </section>`);
+showHistory(document.querySelector('#history .card__body'));
