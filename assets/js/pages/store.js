@@ -208,7 +208,7 @@ async function load(box) {
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
-    app.insertBefore(box, bottom());
+    app.append(box);
     box.innerHTML = '<p class="state">この店の出玉データはまだありません</p>';
     await showNearby(box, slug, numbers);
     return;
@@ -311,8 +311,6 @@ const box = document.createElement('div');
 box.id = 'store-data';
 // 店名のすぐ下に入れる
 const app = document.getElementById('app');
-// 公開版には「これまでの画面」へのリンクが足されるので、末尾に置くときはその上
-const bottom = () => app.querySelector('.classic-link')?.parentElement ?? null;
 app.querySelector('.page-title').after(box);
 
 async function start() {
