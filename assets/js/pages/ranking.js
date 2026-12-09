@@ -1,4 +1,4 @@
-// ④ ランキング: 総合(過去30日) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店) / 機種別 / シリーズ別
+// ④ ランキング: 直近30日(旧「総合」。画面では総合と呼ばない) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店) / 機種別 / シリーズ別
 // 選んだ表示は #overall/win ・#trend ・#pattern/d7 ・#day/diff/2026-12-06 の形でURLに残し、市区は ?ward= に残す
 // (店ページから戻っても同じ画面)
 // 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。差枚・平均差枚・勝率は全員に出す
@@ -81,7 +81,7 @@ const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_over
 const TABS = [
   {
     key: 'overall',
-    label: '総合',
+    label: '直近30日',
     className: 'chips--two',
     options: [
       { key: 'win', label: '勝率順', text: '勝率が高い順', order: byWin },
@@ -93,8 +93,8 @@ const TABS = [
       load: async () => ({ rows: await loadOverall() }),
       order: option.order,
       top: 10,
-      title: '総合ランキング',
-      sub: `過去30日・${option.text}`,
+      title: '直近30日ランキング',
+      sub: `直近30日・${option.text}`,
       summary: (recs) => `過去30日 ${periodText(recs)}`,
     }),
   },
