@@ -123,10 +123,22 @@ function storeList(list, { load, heading, empty }) {
   };
 }
 
+// 一覧の上に出す要約: 店舗数・のつく日(日付の末尾)の店数・周年の店数
+function daySummary(date, targets) {
+  const tail = `${date.getDate() % 10}のつく日`;
+  const items = [
+    ['店舗数', targets.length],
+    [tail, targets.filter((t) => t.patterns.includes(tail)).length],
+    ['周年', targets.filter((t) => t.anniv).length],
+  ];
+  return `<dl class="day-summary">${items.map(([label, n]) => `<div><dt>${label}</dt><dd>${n}<small>店</small></dd></div>`).join('')}</dl>`;
+}
+
 export const dayList = (list) => storeList(list, {
   load: loadDay,
-  heading: (pref, date, targets) => `<h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
-      <p class="list-sub">${pref} ${targets.length}店(周年 ${targets.filter((t) => t.anniv).length}店)・前回の差枚が多い順</p>`,
+  heading: (pref, date, targets) => `${daySummary(date, targets)}
+      <h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
+      <p class="list-sub">${pref}・前回の差枚が多い順</p>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 

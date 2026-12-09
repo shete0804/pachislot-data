@@ -127,6 +127,11 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 .sub-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
 .sub-tabs button span { display: inline-block; }
 
+.day-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; text-align: center; }
+.day-summary > div { padding: 8px 4px; border: 1px solid color-mix(in srgb, var(--sub) 35%, transparent); border-radius: 8px; }
+.day-summary dt { color: var(--sub); font-size: 12px; }
+.day-summary dd { margin: 0; font-size: 22px; font-weight: 700; }
+.day-summary small { margin-left: 2px; font-size: 12px; font-weight: 400; }
 .list-title { margin: 0; font-size: 17px; }
 .list-sub { margin: 0 0 10px; color: var(--sub); font-size: 12px; }
 .state { color: var(--sub); text-align: center; }
