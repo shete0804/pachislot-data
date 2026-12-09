@@ -233,7 +233,7 @@ async function load(box) {
   box.innerHTML = summaryTiles({
     store, winRate: storeRate, wins, total: recent.length, weekday: bestWeekday(days), tails: best.tails,
   }) + tabBar() + panels({
-    top: `${summaryCard({ days, entries, report })}<div class="info-grid"></div>`,
+    top: `<div class="info-grid"></div>${summaryCard({ days, entries, report })}`,
     daily: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: cutTabs([
