@@ -5,6 +5,8 @@ import { fetchFavorites, loggedIn } from '../favorites.js';
 import { escapeHtml, dayLabel } from '../format.js';
 import { nextTarget, pastRecord } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
+import { buildIcs, downloadIcs, targetEntries } from '../ics.js';
+import { canPrompt, isInstalled, isIos, onInstallChange, promptInstall } from '../pwa.js';
 
 const body = document.getElementById('login-body');
 
@@ -101,9 +103,22 @@ async function showFavorites(box) {
     const left = (s) => (s.anniversary_date ? daysUntil(s.anniversary_date) : 999);
     stores.sort((a, b) => left(a) - left(b));
     box.innerHTML = stores.length
-      ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>`
+      ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>
+        <button type="button" class="more-button" id="ics-button">📅 狙い日をカレンダーに登録(前日9時に通知)</button>`
       : '<p class="state">店ページの☆から登録できます</p>';
-    if (stores.length) fillNextTargets(box, stores);
+    if (stores.length) {
+      fillNextTargets(box, stores);
+      box.querySelector('#ics-button').addEventListener('click', () => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const entries = targetEntries(stores, numbers, today, new URL('../', location.href));
+        if (!entries.length) {
+          box.querySelector('#ics-button').textContent = '今後90日に狙い日がありません';
+          return;
+        }
+        downloadIcs(buildIcs(entries));
+      });
+    }
   } catch (error) {
     console.error(error);
     box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';
@@ -144,3 +159,27 @@ document.getElementById('favorites').insertAdjacentHTML('afterend', `<section cl
     <div class="card__body"></div>
   </section>`);
 showHistory(document.querySelector('#history .card__body'));
+
+// ホーム画面に追加(インストール済みなら出さない)
+function showInstall(box) {
+  if (isInstalled()) {
+    box.closest('section').hidden = true;
+    return;
+  }
+  box.closest('section').hidden = false;
+  if (canPrompt()) {
+    box.innerHTML = '<button type="button" class="more-button">ホーム画面に追加</button>';
+    box.querySelector('button').addEventListener('click', promptInstall);
+  } else if (isIos()) {
+    box.innerHTML = '<p class="state">Safariの共有ボタン → 「ホーム画面に追加」</p>';
+  } else {
+    box.innerHTML = '<p class="state">ブラウザのメニュー → 「ホーム画面に追加」または「アプリをインストール」</p>';
+  }
+}
+document.getElementById('history').insertAdjacentHTML('afterend', `<section class="card" id="install">
+    <div class="card__band card__band--data">📲 ホーム画面に追加</div>
+    <div class="card__body"></div>
+  </section>`);
+const install = document.querySelector('#install .card__body');
+showInstall(install);
+onInstallChange(() => showInstall(install));

@@ -1,6 +1,7 @@
 // 県の切替。今のサイトと同じく ?pref= → 前回選んだ県 → 東京都 の順で決め、localStorage の 'pref' に残す。
 // 全ページで読むので、上部の検索窓もここから読み込む。
 import './search.js';
+import './pwa.js';
 
 const select = document.getElementById('pref');
 const values = [...select.options].map((o) => o.value);
