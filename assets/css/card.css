@@ -190,6 +190,10 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 }
 
 /* ①のカレンダー。日のマスはどれも押せる(黒枠) */
+.cal-fold { margin: 0 0 6px; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0 10px; }
+.cal-fold > summary { cursor: pointer; padding: 10px 0; font-weight: 700; font-size: 14px; }
+.cal-fold[open] > summary { border-bottom: 1px solid var(--line, #ddd); margin-bottom: 8px; }
+.cond-heading { margin: 18px 0 8px; padding-top: 14px; border-top: 3px solid var(--line, #ddd); font-size: 16px; }
 .cal-nav { align-items: center; margin-bottom: 8px; }
 .cal-nav__title { margin: 0; font-size: 17px; text-align: center; }
 .cal {

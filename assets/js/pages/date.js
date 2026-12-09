@@ -154,7 +154,11 @@ const TABS = [
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
-  <section id="calendar" aria-label="カレンダー"></section>
+  <details class="cal-fold"${(new URLSearchParams(location.search).has('m') || window.innerWidth > 600) ? ' open' : ''}>
+    <summary>📅 カレンダー(日をタップするとその日のページへ)</summary>
+    <section id="calendar" aria-label="カレンダー"></section>
+  </details>
+  <h2 class="cond-heading">条件で探す</h2>
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
   <div id="conditions"></div>
   <section id="list" aria-live="polite"></section>`);
