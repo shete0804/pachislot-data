@@ -1,6 +1,6 @@
-// ① 今日・明日: 今日・明日・今週の周年・カレンダーを小タブで切り替える。ほかの日は日ページ(day/?d=)
+// ① 今日・明日: 今日・明日・カレンダーを小タブで切り替える。ほかの日は日ページ(day/?d=)
 import { calendarView, parseMonth } from '../calendar.js';
-import { dayList, weekList } from '../daylist.js';
+import { dayList } from '../daylist.js';
 import { dayLabel, toISODate } from '../format.js';
 
 const app = document.getElementById('app');
@@ -8,12 +8,11 @@ const prefSelect = document.getElementById('pref');
 const TABS = [
   { key: 'today', label: '今日', offset: 0 },
   { key: 'tomorrow', label: '明日', offset: 1 },
-  { key: 'week', label: '今週', offset: 0 },
   { key: 'calendar', label: 'カレンダー', offset: 0 },
 ];
 
 app.insertAdjacentHTML('beforeend', `
-  <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
+  <div class="sub-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
   <a class="day-link" id="other-day" href="day/">ほかの日を見る →</a>
   <section id="list" aria-live="polite"></section>`);
 // タブごとに別の入れ物に描く(切り替え前の読み込みが後から終わっても混ざらない)
@@ -23,7 +22,6 @@ const view = (create) => {
   return { box, show: create(box) };
 };
 const dayView = view(dayList);
-const weekView = view(weekList);
 const monthView = view((box) => calendarView(box, (month) => {
   // 月はURLに残す(日ページから「戻る」で同じ月に帰る)
   history.replaceState(null, '', `#calendar/${month}`);
@@ -57,7 +55,7 @@ function render() {
     monthView.show(prefSelect.value, parseMonth(hashParts()[1]));
     return;
   }
-  const { box, show } = active.key === 'week' ? weekView : dayView;
+  const { box, show } = dayView;
   list.replaceChildren(box);
   show(prefSelect.value, dateOf(active));
 }

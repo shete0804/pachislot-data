@@ -4,7 +4,7 @@ import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth } from '../calendar.js';
 import { moreList, storeCard } from '../components.js';
 import { rankByLast } from '../daylist.js';
-import { matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
+import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml } from '../format.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -200,9 +200,10 @@ function toCard(t, index, ranked, pref, condition, numbers) {
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
     rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}の${condition.title}で第${index + 1}位(${ranked}店中)` : '',
-    lastLabel: t.anniv ? '前回周年' : '前回',
+    lastLabel: lastLabelFor(t),
     last: t.last,
     recent: t.recent,
+    compact: true,
   };
 }
 

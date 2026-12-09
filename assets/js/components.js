@@ -40,8 +40,27 @@ function recentHtml(recs, unit) {
 export function storeCard(card) {
   const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
   const unit = card.kind === 'anniv' ? '年' : '回';
+  const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}</div>`;
+  if (card.compact) {
+    // 低いカード: 左に店名・エリア・順位、右に前回の枚数
+    const right = card.figure ?? (card.last
+      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${slashDate(card.last.date)}</span>`
+      : `<span class="pill">${escapeHtml(card.lastLabel)}の記録なし</span>`);
+    return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
+    ${band}
+    <div class="card__body card__body--compact">
+      <div class="card__main">
+        <div class="card__name">${escapeHtml(card.name)}${card.area ? ` <span class="card__area">${escapeHtml(card.area)}</span>` : ''}</div>
+        ${card.rank ? rankBadge(card.rank) : ''}
+      </div>
+      <div class="card__side">${right}</div>
+    </div>
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
+    ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
+  </article>`;
+  }
   return `<article class="card${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
-    <div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}</div>
+    ${band}
     <div class="card__body">
       ${card.rank ? rankBadge(card.rank) : ''}
       <div class="card__name">${escapeHtml(card.name)}</div>

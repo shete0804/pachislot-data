@@ -29,13 +29,12 @@ export function parseMonth(text) {
 
 function counts(stores, date) {
   let anniv = 0;
-  let all = 0;
+  let special = 0;
   for (const store of stores) {
-    const hit = isAnniversary(store, date);
-    if (hit) anniv++;
-    if (hit || matchingPatterns(store.event_days, date).length) all++;
+    if (isAnniversary(store, date)) anniv++;
+    else if (matchingPatterns(store.event_days, date).length) special++;
   }
-  return { anniv, all };
+  return { anniv, special };
 }
 
 // その日に当たる店のうち、前回の同じ月日の平均差枚が一番高い店の値
@@ -51,15 +50,16 @@ function topValue(stores, date, best) {
 }
 
 function cell(date, today, stores, best) {
-  const { anniv, all } = stores ? counts(stores, date) : { anniv: 0, all: 0 };
+  const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
   const top = stores && best ? topValue(stores, date, best) : null;
   const iso = toISODate(date);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${all ? ` 全${all}店` : ''}${top != null ? ` 前回最高${signedMai(top)}` : ''}`;
+  const topText = top == null ? '' : signedMai(top);
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定日${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${date.getDate()}</b>
-      ${anniv ? `<span class="cal__anniv">周年${anniv}</span>` : ''}
-      ${all ? `<span class="cal__all">${all}店</span>` : ''}
-      ${top != null ? `<span class="cal__top">${signedMai(top)}</span>` : ''}
+      ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : ''}
+      ${special ? `<span class="cal__all">特定日${special}店</span>` : ''}
+      ${top == null ? '' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText}</span>`}
     </a>`;
 }
 

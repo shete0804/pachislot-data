@@ -1,7 +1,7 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { moreList, storeCard } from './components.js';
-import { isAnniversary, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
+import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
 
 const V2_URL = new URL('../../', import.meta.url);
@@ -82,9 +82,10 @@ function toCard(t, index, ranked, pref, date, numbers) {
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
     rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}で第${index + 1}位(${ranked}店中)` : '',
-    lastLabel: t.anniv ? '前回周年' : '前回',
+    lastLabel: lastLabelFor(t),
     last: t.last,
     recent: t.recent,
+    compact: true,
   };
 }
 
@@ -139,9 +140,3 @@ export const dayList = (list) => storeList(list, {
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 
-export const weekList = (list) => storeList(list, {
-  load: loadWeek,
-  heading: (pref, date, targets) => `<h2 class="list-title">今週の周年</h2>
-      <p class="list-sub">${pref} ${targets.length}店・前回の差枚が多い順</p>`,
-  empty: (pref) => `${pref}に今週が周年の店はありません`,
-});
