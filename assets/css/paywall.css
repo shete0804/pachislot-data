@@ -24,3 +24,13 @@
 
 /* 会員でない人に出すダミー値。本物の数字は入れない */
 .paywall__mask { letter-spacing: -1px; }
+
+/* ランキング3位以内の有料3項目。会員には同じ黄色枠で本物の値を出す(押せない) */
+.paywall--open { padding-right: 10px; cursor: default; }
+.paywall--open::before { content: "★ " attr(data-label); }
+.paywall--open::after { content: none; }
+.top3__row { display: block; margin-top: 3px; }
+.top3__label { margin-right: 8px; font-weight: normal; }
+.top3__win { color: #c0392b; }
+.top3__lose { color: #1f5fa8; }
+.top3__win, .top3__lose { margin-right: 4px; }

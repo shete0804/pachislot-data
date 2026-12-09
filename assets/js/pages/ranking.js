@@ -3,9 +3,9 @@
 // (店ページから戻っても同じ画面)
 // 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
 // カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
-import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchMemberRank, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchMemberRank, fetchMemberTop3, fetchRanking, fetchStoreNumbers, fetchStores, fetchTop3Stores } from '../api.js';
 import { member } from '../auth.js';
-import { paywallBox } from '../paywall.js';
+import { mask, paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
@@ -377,6 +377,7 @@ async function renderPick(mine, tab) {
     name: byNumber.get(no)?.name || index.stores.find((s) => s.no === no)?.name || '',
     area: byNumber.get(no)?.ward || '',
     figure: `<div class="card__figure">${diffNumberHtml(avg)} <span class="pill">勝率 ${rate}%</span> <span class="pill">延べ${units.toLocaleString('ja-JP')}台</span></div>`,
+    extra: i < FREE_TOP ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: tab.key, m: name });
@@ -385,10 +386,52 @@ async function renderPick(mine, tab) {
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る →</a>`;
   if (full) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
+    fillTop3(mine);
     return;
   }
   list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.map(card).join('')}</div>${
     !member && count > top.length ? paywallBox(`4位以下(残り${count - top.length}店)の順位を見る`, '有料限定') : ''}`);
+  fillTop3(mine);
+}
+
+// 3位以内のカードの有料3項目(その日に強い機種・強い末尾・直近6回の勝ち負け。「その日」は今日と同じ日にち)。
+// 枠の場所だけカードに置き、あとから埋める。データが無い店は枠ごと消す。
+// 会員でない人には中身を取りに行かず、ダミー値の黄色枠だけを出す(本物の数字は静的ファイルにも未ログインの応答にもない)
+const top3Slot = (number) => (number ? `<div class="top3" data-no="${number}"></div>` : '');
+const top3Row = (label, value) => `<span class="top3__row"><span class="top3__label">${label}</span>${value}</span>`;
+const top3Lock = () => paywallBox([
+  top3Row('強い機種', mask('████████ / ████████')),
+  top3Row('強い末尾', mask('末尾█ / 末尾█')),
+  top3Row('直近6回(新しい順)', mask('□□□□□□')),
+].join(''), '今日に強い機種・末尾(有料)');
+const top3Open = (day, item) => {
+  const rows = [];
+  if (item.m) rows.push(top3Row('強い機種', escapeHtml(item.m.join(' / '))));
+  if (item.t) rows.push(top3Row('強い末尾', escapeHtml(item.t.join(' / '))));
+  if (item.r) {
+    const marks = item.r.map(([ym, win]) => `<span class="top3__${win ? 'win' : 'lose'}" title="20${String(ym).slice(0, 2)}年${Number(String(ym).slice(2))}月">${win ? '○' : '×'}</span>`).join('');
+    rows.push(top3Row('直近6回(新しい順)', marks));
+  }
+  return `<div class="paywall paywall--open" data-label="${day}日に強い機種・末尾">${rows.join('')}</div>`;
+};
+async function fillTop3(mine) {
+  const slots = [...list.querySelectorAll('.top3[data-no]')];
+  if (!slots.length) return;
+  const has = await once('top3-has', fetchTop3Stores);
+  if (mine !== seq) return;
+  const day = new Date().getDate();
+  await Promise.all(slots.map(async (slot) => {
+    const number = Number(slot.dataset.no);
+    if (!has.has(number)) {
+      slot.remove();
+    } else if (!member) {
+      slot.innerHTML = top3Lock();
+    } else {
+      const item = (await once(`top3:${number}`, () => fetchMemberTop3(number)))?.d?.[day];
+      if (item) slot.innerHTML = top3Open(day, item);
+      else slot.remove();
+    }
+  }));
 }
 
 let seq = 0;
@@ -445,6 +488,7 @@ async function render() {
         area: bySlug.get(r.slug).ward,
         lead: leadHtml,
         figure: `<div class="card__figure">${figure}</div>`,
+        extra: i < FREE_TOP ? top3Slot(numbers[r.slug]) : '',
       });
     };
     const sub = [place, data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');
@@ -457,6 +501,7 @@ async function render() {
       list.insertAdjacentHTML('beforeend', `<div class="card-grid">${shown.map(card).join('')}</div>${
         rows.length > shown.length ? paywallBox('', '4位以下は有料限定') : ''}`);
     }
+    fillTop3(mine);
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;

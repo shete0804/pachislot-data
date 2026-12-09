@@ -71,6 +71,7 @@ export function storeCard(card) {
   return `<article class="card${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
     ${body}
+    ${card.extra || ''}
     ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
   </article>`;

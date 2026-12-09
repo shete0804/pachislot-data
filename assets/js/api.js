@@ -189,6 +189,19 @@ export const fetchMemberHidden = (number) => memberFile(`hidden/${number}.json`)
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 
+// ランキング3位以内の有料3項目(強い機種・強い末尾・直近6回の勝ち負け。形は v2_build/top3.py)
+export const fetchMemberTop3 = (number) => memberFile(`top3/${number}.json`);
+
+// その有料3項目がある店の番号(公開。数字は入っていない。枠を出す店かの判定だけに使う)。読めなければ空
+export async function fetchTop3Stores() {
+  try {
+    const res = await fetch(new URL('../rank/top3.json', import.meta.url));
+    return res.ok ? new Set(await res.json()) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 // 店×日の台番ごとのデータ(その日の成績。2026-12-09 A案で無料)。Storage の公開バケット kishu の
 // kishu/<店キー>/<ISO週>.json.gz(店キー = "s" + SHA-1(店名)の先頭16桁。kishu_upload.py の store_key と同じ)。
 // 置き場がまだ非公開などで読めないときは null(画面は「データがありません」を出す)
