@@ -1,13 +1,12 @@
-// ④ ランキング: 直近30日(旧「総合」。画面では総合と呼ばない) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店) / 機種別 / シリーズ別
+// ④ ランキング: 直近30日(旧「総合」。画面では総合と呼ばない) / 直近7日の好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店) / 機種別 / シリーズ別
 // 選んだ表示は #overall/win ・#trend ・#pattern/d7 ・#day/diff/2026-12-06 の形でURLに残し、市区は ?ward= に残す
 // (店ページから戻っても同じ画面)
-// 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。差枚・平均差枚・勝率は全員に出す
-import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchDays,fetchLatestDate, fetchMemberRank, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+// 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
+// カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
+import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchMemberRank, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { paywallBox } from '../paywall.js';
-import { diffNumberHtml, fullAverage, maiHtml, moreList, periodText, storeCard } from '../components.js';
-import { pastPatternDates } from '../events.js';
-import { daysAgo } from './store-parts.js';
+import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
 import { byKana, fold, loadIndex, tokensOf } from '../search.js';
@@ -44,12 +43,17 @@ function once(key, load) {
   return cache.get(key);
 }
 
-// 直近31日(公開データの「直近の1日」を探す範囲)
-const recentDates = () => Array.from({ length: 31 }, (_, i) => {
-  const now = new Date();
-  return toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
-});
-
+const FREE_TOP = 3; // 無料で見せる順位
+const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
+const maiOf = (v) => (v == null ? null : Math.round(Number(v)));
+const rateOf = (r) => (r.total_days ? Math.round((100 * r.win_days) / r.total_days) : null);
+const lead = (label, big, sub) => `<span class="lead-label">${label}</span>${big}${sub ? `<span class="lead-sub">${sub}</span>` : ''}`;
+const winLead = (r) => lead('勝率', `<span class="big-num">${rateOf(r) ?? '-'}%</span>`, `${r.win_days}/${r.total_days}日`);
+const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), `${r.total_days}日`);
+// 左に出していない方の数字を札にする
+const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) ?? '-'}%(${r.win_days}/${r.total_days}日)</span>`;
+const avgPill = (r) => `<span class="pill">平均差枚 ${maiHtml(maiOf(r.avg_diff))}</span>`;
+const plusPill = (r) => `<span class="pill">プラス日の平均 ${maiHtml(maiOf(r.avg_diff_positive))}</span>`;
 
 const PATTERNS = [
   ...Array.from({ length: 10 }, (_, n) => ({ key: `d${n}`, label: `${n}の日`, text: `${n}のつく日`, title: `${n}のつく日` })),
@@ -62,7 +66,7 @@ const PATTERNS = [
 async function loadPattern(text) {
   const load = async (days) => ({
     days,
-    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: days, top_n: 5000, target_pref: pref() }, 'slug,total_days,win_days'),
+    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: days, top_n: 5000, target_pref: pref() }, COLUMNS),
   });
   try {
     return await load(90);
@@ -74,44 +78,41 @@ async function loadPattern(text) {
 
 // 県で絞って取る(全県いっぺんだと時間切れになる)
 const pref = () => document.getElementById('pref').value;
-const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, 'slug,total_days,win_days'));
+const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, COLUMNS));
 
-// 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位。
-// 日別(daily)は renderDay で出す
+// 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位、
+// card(row) は店カードの { lead(左の大きい数字), figure(右の札) }。日別(daily)は renderDay で出す
 const TABS = [
   {
     key: 'overall',
     label: '直近30日',
     className: 'chips--two',
     options: [
-      { key: 'win', label: '勝率順', text: '勝率が高い順', order: byWin },
+      { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は下げる)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
       // 関数が返す順が平均差枚の高い順
-      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順', order: enoughDays },
+      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: enoughDays, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
     ],
     preferred: () => 'win',
     view: (option) => ({
       load: async () => ({ rows: await loadOverall() }),
       order: option.order,
-      top: 10,
       title: '直近30日ランキング',
       sub: `直近30日・${option.text}`,
-      summary: (recs) => `過去30日 ${periodText(recs)}`,
+      card: (r) => ({ lead: option.lead(r), figure: option.pills(r) }),
     }),
   },
   {
     key: 'trend',
-    label: '直近好調',
+    label: '直近7日の好調',
     view: () => ({
-      load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug')) }),
+      load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug,avg_short,avg_long,diff')) }),
       order: (rows) => rows,
-      top: 5,
-      title: '直近好調の店',
+      title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
-      summary: (recs) => {
-        const week = fullAverage(recs.filter((r) => r.date >= daysAgo(7)));
-        const month = fullAverage(recs);
-        return `7日平均 ${maiHtml(week)}・30日比 ${maiHtml(week == null || month == null ? null : week - month)}`;
-      },
+      card: (r) => ({
+        lead: lead('30日比', diffNumberHtml(maiOf(r.diff)), '直近7日'),
+        figure: `<span class="pill">7日平均 ${maiHtml(maiOf(r.avg_short))}</span> <span class="pill">30日平均 ${maiHtml(maiOf(r.avg_long))}</span>`,
+      }),
     }),
   },
   {
@@ -122,19 +123,9 @@ const TABS = [
     view: (pattern) => ({
       load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text)),
       order: byWin,
-      top: 3,
       title: `${pattern.title}の強い店`,
-      sub: '日付のパターン別(Nのつく日・ゾロ目など)・勝率が高い順',
-      summary: (recs, days) => `過去${days}日 ${periodText(recs)}`,
-      // 期間の集計に使う、期間内のそのパターンの日。集計の RPC と同じく今日も入れる
-      periodDates: (days) => {
-        const now = new Date();
-        const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        return pastPatternDates([pattern.text], tomorrow, days + 1).filter((d) => d >= daysAgo(days));
-      },
-      // 大きな数字は、そのパターンの前回の日
-      dates: pastPatternDates([pattern.text], new Date()),
-      patternText: pattern.text,
+      sub: '日付のパターン別(Nのつく日・ゾロ目など)・勝率が高い順(日数が少ない店は下げる)',
+      card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
     }),
   },
   {
@@ -214,15 +205,6 @@ function readHash() {
   const tab = TABS.find((t) => t.key === tabKey) || TABS[0];
   const option = tab.options?.find((o) => o.key === key) || tab.options?.find((o) => o.key === tab.preferred());
   return { tab, option, date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : '' };
-}
-
-// 店ごとに、dates の中でいちばん新しい公開データ
-function latestRecords(rows) {
-  const out = new Map();
-  for (const row of rows) {
-    if (!out.has(row.slug) || out.get(row.slug).date < row.date) out.set(row.slug, row);
-  }
-  return out;
 }
 
 const storeHref = (number) => (number ? new URL(`s/${number}/`, V2_URL).href : '');
@@ -425,36 +407,36 @@ async function render() {
     const view = tab.view(option);
     const data = await view.load();
     if (mine !== seq) return;
-    const rows = view.order(data.rows.filter((r) => bySlug.has(r.slug))).slice(0, view.top);
+    const rows = view.order(data.rows.filter((r) => bySlug.has(r.slug)));
     if (!rows.length) {
       list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
       return;
     }
-    // 期間の集計は、前回の数字と同じ読み込みで取る
-    const period = view.periodDates ? view.periodDates(data.days) : null;
-    const dates = view.dates || recentDates();
-    const fetched = await fetchDays(rows.map((r) => r.slug), period ? [...new Set([...dates, ...period])] : dates);
-    const latest = latestRecords(fetched.filter((r) => dates.includes(r.date)));
-    const periodRecords = (slug) => fetched.filter((r) => r.slug === slug && (!period || period.includes(r.date)));
     const numbers = await storeNumbers;
     if (mine !== seq) return;
 
-    const cards = rows.map((r, i) => {
-      const store = bySlug.get(r.slug);
+    const card = (r, i) => {
+      const { lead: leadHtml, figure } = view.card(r);
       return storeCard({
         href: storeHref(numbers[r.slug]),
         kind: 'data',
         title: `第${i + 1}位`,
-        name: store.name,
-        area: store.ward,
-        lastLabel: view.dates ? (view.patternText ? `前回の${view.patternText}` : '前回') : '直近',
-        last: latest.get(r.slug),
-        summary: view.summary(periodRecords(r.slug), data.days),
+        name: bySlug.get(r.slug).name,
+        area: bySlug.get(r.slug).ward,
+        lead: leadHtml,
+        figure: `<div class="card__figure">${figure}</div>`,
       });
-    });
+    };
     const sub = [place, data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');
-    list.innerHTML = `<h2 class="list-title">${view.title} TOP${rows.length}</h2>
-      <p class="list-sub">${escapeHtml(sub)}</p><div class="card-grid">${cards.join('')}</div>`;
+    const shown = member ? rows : rows.slice(0, FREE_TOP);
+    list.innerHTML = `<h2 class="list-title">${view.title}${member ? '' : ` TOP${shown.length}`}</h2>
+      <p class="list-sub">${escapeHtml(sub)}</p>`;
+    if (member) {
+      moreList(list, rows.map((r, i) => [r, i]), ([r, i]) => card(r, i));
+    } else {
+      list.insertAdjacentHTML('beforeend', `<div class="card-grid">${shown.map(card).join('')}</div>${
+        rows.length > shown.length ? paywallBox('', '4位以下は有料限定') : ''}`);
+    }
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;

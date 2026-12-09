@@ -60,14 +60,17 @@ export function storeCard(card) {
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
-  return `<article class="card${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
-    ${band}
-    <div class="card__body">
-      ${card.rank ? rankBadge(card.rank) : ''}
+  const main = `${card.rank ? rankBadge(card.rank) : ''}
       <div class="card__name">${escapeHtml(card.name)}</div>
       ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
-      ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}
-    </div>
+      ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}`;
+  // lead(順位の根拠の数字)を渡すと、左に大きく出し、右に店名・ほかの数字を出す
+  const body = card.lead
+    ? `<div class="card__body card__body--lead"><div class="card__lead">${card.lead}</div><div class="card__main">${main}</div></div>`
+    : `<div class="card__body">${main}</div>`;
+  return `<article class="card${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
+    ${band}
+    ${body}
     ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
   </article>`;

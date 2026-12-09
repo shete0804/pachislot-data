@@ -81,7 +81,7 @@ export async function fetchStoreNumbers() {
 }
 
 // ④ランキングの集計(読むだけの RPC を GET で呼ぶ)。1000行ずつ最後まで読む。
-// order は付けない: 関数が返す順(総合=平均差枚の高い順、好調=伸びの大きい順)をそのまま順位に使うので、金額の列は受け取らない
+// order は付けない: 関数が返す順(直近30日=平均差枚の高い順、直近7日の好調=伸びの大きい順)をそのまま順位に使うので、金額の列は受け取らない
 export async function fetchRanking(name, params, columns) {
   const rows = [];
   for (;;) {

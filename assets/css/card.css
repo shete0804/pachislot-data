@@ -554,3 +554,13 @@ h2.chip-title { font-size: 12px; }
 .geo-tools .more-button::after { content: none; }
 .geo-box { margin-bottom: 12px; }
 .geo-map { width: 100%; }
+
+/* 順位の根拠の数字(勝率など)を左に大きく出すカード。375px幅でも左右が折り返さない */
+.card__body--lead { display: flex; align-items: center; gap: 12px; }
+.card__lead { flex: none; min-width: 84px; padding: 4px 8px; border-radius: 8px; background: var(--soft); text-align: center; line-height: 1.2; }
+.card__lead .big-num { display: block; font-size: 32px; }
+.card__lead .lead-label { display: block; font-size: 11px; font-weight: bold; color: var(--sub); }
+.card__lead .lead-sub { display: block; font-size: 11px; color: var(--sub); }
+.card__body--lead .card__name { margin-top: 0; }
+.card__body--lead .card__figure .pill { margin-bottom: 2px; }
+.sub-tabs--three button { padding: 2px 4px; line-height: 1.25; }
