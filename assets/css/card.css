@@ -533,3 +533,17 @@ h2.chip-title { font-size: 12px; }
 .card--compact .card__go::after { content: none; }
 .card--compact .card__area { display: inline-block; white-space: nowrap; }
 
+
+/* 店ページ上部(2026-12-09): 要約タイルに色、小タブを大きく色付き、押せる所はボタンらしく */
+.summary-tiles .tile[data-tile="next"] { background: var(--anniv-bg); color: var(--anniv-ink); border-color: var(--anniv-ink); }
+.summary-tiles .tile[data-tile="rate"] { background: var(--data-bg); color: var(--data-ink); border-color: var(--data-ink); }
+.summary-tiles .tile[data-tile="weekday"] { background: var(--event-bg); color: var(--event-ink); border-color: var(--event-ink); }
+.summary-tiles .tile[data-tile="tail"] { background: var(--rank-bg); color: var(--rank-ink); border-color: var(--rank-ink); }
+.summary-tiles .tile small { color: inherit; }
+.store-tabs:not(.cuts) button { min-height: 52px; font-size: 15px; border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
+.store-tabs:not(.cuts) button[aria-selected="true"] { background: var(--event-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+.store-tabs.cuts button { min-height: 44px; border-color: var(--data-ink); background: var(--data-bg); color: var(--data-ink); }
+.store-tabs.cuts button[aria-selected="true"] { background: var(--data-ink); color: #fff; }
+.chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
+.chips--two button[data-tab]::after { content: " ›"; }
+.info-grid:empty { display: none; }
