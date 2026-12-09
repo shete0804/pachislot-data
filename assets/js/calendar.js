@@ -1,10 +1,12 @@
-// ①「カレンダー」: 月の表。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
+// 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
 import { fetchStores } from './api.js';
 import { isAnniversary, matchingPatterns } from './events.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
 const MONTHS_AHEAD = 12;
+// 置くページ(直下・date/)によらず同じ日ページへ飛ぶ
+const DAY_URL = new URL('../../day/', import.meta.url).pathname;
 const pad = (n) => String(n).padStart(2, '0');
 
 const monthKey = (month) => `${month.getFullYear()}-${pad(month.getMonth() + 1)}`;
@@ -34,7 +36,7 @@ function cell(date, today, stores) {
   const { anniv, all } = stores ? counts(stores, date) : { anniv: 0, all: 0 };
   const iso = toISODate(date);
   const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${all ? ` 全${all}店` : ''}`;
-  return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="day/?d=${iso}" aria-label="${label}">
+  return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${date.getDate()}</b>
       ${anniv ? `<span class="cal__anniv">周年${anniv}</span>` : ''}
       ${all ? `<span class="cal__all">${all}店</span>` : ''}

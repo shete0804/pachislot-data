@@ -1,6 +1,7 @@
 // ② 日付条件で探す: 周年(月) / Nのつく日・ゾロ目・毎月N日 / 曜日 を選び、当たる店を前回の差枚が多い順に出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
+import { calendarView, parseMonth } from '../calendar.js';
 import { moreList, storeCard } from '../components.js';
 import { rankByLast } from '../daylist.js';
 import { matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
@@ -107,6 +108,7 @@ const TABS = [
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
+  <section id="calendar" aria-label="カレンダー"></section>
   <div class="sub-tabs" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
   <div id="conditions"></div>
   <section id="list" aria-live="polite"></section>`);
@@ -123,6 +125,17 @@ function loadStores(pref) {
     }));
   }
   return storesByPref.get(pref);
+}
+
+// カレンダーの月は ?m=YYYY-MM に残す(日ページから「戻る」で同じ月に帰る。# は下の条件が使う)
+const showMonth = calendarView(document.getElementById('calendar'), (month) => {
+  const url = new URL(location.href);
+  url.searchParams.set('m', month);
+  history.replaceState(null, '', url);
+  renderCalendar();
+});
+function renderCalendar() {
+  showMonth(prefSelect.value, parseMonth(new URLSearchParams(location.search).get('m')));
 }
 
 function readHash() {
@@ -215,5 +228,9 @@ conditionsBox.addEventListener('click', (event) => {
   if (button && button.getAttribute('aria-pressed') !== 'true') go(`${readHash().tab.key}/${button.dataset.key}`);
 });
 window.addEventListener('hashchange', render);
-document.addEventListener('prefchange', render);
+document.addEventListener('prefchange', () => {
+  renderCalendar();
+  render();
+});
+renderCalendar();
 render();
