@@ -134,6 +134,7 @@ const TABS = [
       },
       // 大きな数字は、そのパターンの前回の日
       dates: pastPatternDates([pattern.text], new Date()),
+      patternText: pattern.text,
     }),
   },
   {
@@ -436,7 +437,7 @@ async function render() {
         title: `第${i + 1}位`,
         name: store.name,
         area: store.ward,
-        lastLabel: view.dates ? '前回' : '直近',
+        lastLabel: view.dates ? (view.patternText ? `前回の${view.patternText}` : '前回') : '直近',
         last: latest.get(r.slug),
         summary: view.summary(periodRecords(r.slug), data.days),
       });
