@@ -16,7 +16,7 @@ import {
   bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, withMemberReport, yearCard,
 } from './store-more.js';
 import {
-  bestCounts, machineCard, panels, selectTab, summaryTiles, tabBar, tailCard,
+  bestCounts, machineCard, panels, selectTab, selectCut, summaryTiles, tabBar, tailCard, trendCuts,
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
@@ -245,15 +245,14 @@ async function load(box) {
     kishu: kishuDayCard(kishuTop, undefined, undefined, full) + kishuMonthCard(kishuMonth, full)
       + kishuRateCard(kishuRate, undefined, undefined, full) + machineCard(best.machines, hasOlder ? report : null),
     daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
-    trend: [
-      trendCard(days),
-      distCard(dist, undefined, full),
-      recentCard(days),
-      prefCard(store.pref || '', slug, stores, ranking, storeRate, recent),
-      recent.length ? compareCard() : '',
-      scatterCard(days),
-      calendarCard(days, weeksBack),
-    ].join(''),
+    trend: trendCuts([
+      ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
+      ['daily', '日別', recentCard(days)],
+      ['dates', '日付・<span>曜日</span>', trendCard(days)],
+      ['dist', '分布', distCard(dist, undefined, full) + scatterCard(days)],
+      ['compare', '比較', prefCard(store.pref || '', slug, stores, ranking, storeRate, recent)
+        + (recent.length ? compareCard() : '')],
+    ]),
   });
   box.querySelector('.info-grid').append(...infoCards);
   bindHistory(box.querySelector('#history'), days, number, report);
@@ -263,9 +262,11 @@ async function load(box) {
     const button = event.target.closest('button');
     if (!button) return;
     const { tab, weeks, compare, sort, period, dist: distPeriod, kishuCond: cond, kishuPeriod: span } = button.dataset;
-    const { rateMachine: machine, ratePeriod: rateSpan } = button.dataset;
+    const { rateMachine: machine, ratePeriod: rateSpan, cut } = button.dataset;
     if (tab) {
       selectTab(box, tab);
+    } else if (cut) {
+      selectCut(box, cut);
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
       ratePeriod = rateSpan ? Number(rateSpan) : ratePeriod;

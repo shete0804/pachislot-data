@@ -67,6 +67,18 @@ export function selectTab(box, key) {
   for (const panel of box.querySelectorAll('[data-panel]')) panel.hidden = panel.dataset.panel !== key;
 }
 
+// 傾向タブの切り口。contents は [キー, 名前, 中身] で、先頭を最初に出す
+export const trendCuts = (contents) => `<div class="sub-tabs store-tabs trend-cuts">${contents.map(([key, label], i) => `
+  <button type="button" data-cut="${key}" aria-selected="${i === 0}">${label}</button>`).join('')}</div>${contents.map(([key, , html], i) => `
+  <div data-cut-panel="${key}"${i ? ' hidden' : ''}>${html}</div>`).join('')}`;
+
+export function selectCut(box, key) {
+  for (const button of box.querySelectorAll('[data-cut]')) {
+    button.setAttribute('aria-selected', String(button.dataset.cut === key));
+  }
+  for (const panel of box.querySelectorAll('[data-cut-panel]')) panel.hidden = panel.dataset.cutPanel !== key;
+}
+
 // 会員は全部の名前を、期間ごとの回数で出す(30日の多い順、同じなら長い期間の多い順)
 const PERIODS = [30, 90, 180, 365];
 
