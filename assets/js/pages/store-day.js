@@ -1,8 +1,7 @@
 // 店×日: day/?s=<店番号>&d=YYYY-MM-DD(d が無いときはいちばん新しい日)
-// 無料は全体の数字と強かった機種・末尾(直近30日)。機種別の表と台番ごとの表は有料なので、
+// 無料は全体の数字と強かった機種・末尾(全期間)。機種別の表と台番ごとの表は有料なので、
 // データは読まずにダミー値だけを出す。
-import { member } from '../auth.js';
-import { fetchMemberReport, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
+import { fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
 import { mask, paywallBox } from '../paywall.js';
 import { MACHINE_HEAD } from './store-day-machines.js';
@@ -25,7 +24,7 @@ function dayNav(number, prev, next) {
   </nav>`;
 }
 
-function totalCard(day, wins, units, total, recent) {
+function totalCard(day, wins, units, total) {
   const tile = (name, num, sub = '') => `<div class="tile"><small>${name}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   let totalText = '-';
   if (day.avg_diff == null) totalText = hiddenValue();
@@ -40,9 +39,8 @@ function totalCard(day, wins, units, total, recent) {
 }
 
 // "☆機種名 ◯末尾4" の形。機種名に空白があるので、印の前だけで区切る
-function bestCard(best, shown) {
+function bestCard(best) {
   const title = '🏅 強かった機種・末尾';
-  if (!shown) return card('data', 'best', title, paywallBox('31日より前の優秀機種・末尾を見る'));
   const items = (best || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean);
   const isTail = (item) => item.slice(1).startsWith('末尾');
   const group = (name, list) => (list.length
@@ -71,7 +69,7 @@ async function load(app, number) {
     app.innerHTML = '<h1 class="page-title">店が見つかりません</h1><a class="day-link" href="../stores/">店を探す →</a>';
     return;
   }
-  const [days, report, older] = await Promise.all([fetchStoreDays(slug), fetchReport(number), fetchMemberReport(number)]);
+  const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number)]);
   const date = new URLSearchParams(location.search).get('d') || days[0]?.date || '';
   const day = days.find((r) => r.date === date);
   // days は新しい順。データが無い日を指定されても、前後の日へは移れるようにする
@@ -90,8 +88,8 @@ async function load(app, number) {
     parts.push('<p class="state">この日のデータはありません</p>');
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
-    const [wins, units, best, total] = (recent && report?.[date]) || [];
-    parts.push(totalCard(day, wins, units, total, recent), bestCard(recent ? best : older?.[date], recent || member));
+    const [wins, units, best, total] = report?.[date] || [];
+    parts.push(totalCard(day, wins, units, total), bestCard(best));
     // 台番号のデータが残っているのは直近30日だけ
     if (recent) {
       parts.push(

@@ -173,7 +173,7 @@ export function historyCard(store, latest) {
 }
 
 // 差枚のぼかしは classic.html の実績一覧と同じ(非公開の日だけ)
-// 勝率と優秀機種・末尾は build_report.py が直近30日分だけを書き出したファイルから読む
+// 勝率と優秀機種・末尾は build_report.py が全期間分を書き出したファイルから読む
 export async function fetchReport(number) {
   try {
     const response = await fetch(new URL(`../../report/${number}.json`, import.meta.url));
@@ -184,14 +184,6 @@ export async function fetchReport(number) {
   }
 }
 
-// 会員は31日より前の優秀機種・末尾も足す(直近30日の分は公開のファイルのまま)
-export function withMemberReport(free, older) {
-  if (!older) return free;
-  const out = { ...free };
-  for (const [date, best] of Object.entries(older)) out[date] ||= [null, null, best];
-  return out;
-}
-
 function reportTable(rows, number, report) {
   const cells = (r) => [
     `<a href="../../day/?s=${number}&d=${r.date}">${slashDate(r.date)}(${DOW[toDate(r.date).getDay()]}) ›</a>`,
@@ -199,7 +191,6 @@ function reportTable(rows, number, report) {
     r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
   ];
   if (!report) return table(['日付', '平均差枚', '平均G'], rows.map(cells));
-  const free = daysAgo(30); // これより前は有料。ファイルにも入っていない
   const winCell = (r) => {
     const [wins, units] = report[r.date] || [];
     if (units) return `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>`;
@@ -213,7 +204,7 @@ function reportTable(rows, number, report) {
   return `<table class="data-table">
     <thead><tr>${['日付', '平均差枚', '平均G', '勝率'].map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${body}</tbody>
-  </table>${!member && rows.some((r) => r.date < free) ? paywallBox('31日より前の優秀機種・末尾を見る') : ''}`;
+  </table>`;
 }
 
 export function bindHistory(root, days, number, report) {

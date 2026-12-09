@@ -7,7 +7,6 @@ import { card, daysAgo, table } from './store-parts.js';
 const TABS = [
   ['top', 'まとめ'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
 ];
-const TOP_COUNT = 3;
 
 // 今日から先で最初の周年日か特定日
 function nextTarget(store) {
@@ -22,7 +21,7 @@ function nextTarget(store) {
 
 // build_report.py の "☆機種名 ◯末尾4" を直近30日分数える。[[名前, 回数], …] の多い順
 export function bestCounts(report, period = 30) {
-  const since = daysAgo(period);
+  const since = period === Infinity ? '' : daysAgo(period);
   const machines = new Map();
   const tails = new Map();
   for (const [date, row] of Object.entries(report || {})) {
@@ -79,31 +78,23 @@ export function selectCut(box, key) {
   for (const panel of box.querySelectorAll('[data-cut-panel]')) panel.hidden = panel.dataset.cutPanel !== key;
 }
 
-// 会員は全部の名前を、期間ごとの回数で出す(30日の多い順、同じなら長い期間の多い順)
-const PERIODS = [30, 90, 180, 365];
+// 全部の名前を期間ごとの回数で出す(30日の多い順、同じなら全期間の多い順)。どの期間も無料
+const PERIODS = [30, 90, 180, 365, Infinity];
 
 function periodTable(head, report, key) {
   const maps = PERIODS.map((n) => new Map(bestCounts(report, n)[key]));
+  const last = PERIODS.length - 1;
   const at = (name, i) => maps[i].get(name) || 0;
-  const names = [...maps[PERIODS.length - 1].keys()].sort((a, b) => at(b, 0) - at(a, 0)
-    || at(b, PERIODS.length - 1) - at(a, PERIODS.length - 1) || a.localeCompare(b, 'ja'));
+  const names = [...maps[last].keys()].sort((a, b) => at(b, 0) - at(a, 0)
+    || at(b, last) - at(a, last) || a.localeCompare(b, 'ja'));
   if (!names.length) return '<p class="state">データがありません</p>';
   const rows = names.map((name) => [...PERIODS.map((n, i) => `${at(name, i)}回`), escapeHtml(name)]);
-  const heads = [...PERIODS.map((n) => `${n}日`), head];
+  const heads = [...PERIODS.map((n) => (n === Infinity ? '全期間' : `${n}日`)), head];
   return table(heads, rows.slice(0, 10)) + (rows.length > 10
     ? `<details><summary class="more-button">残り${rows.length - 10}件を見る</summary>${table(heads, rows.slice(10))}</details>` : '');
 }
 
-// full は会員向けの全期間の文を足した日別レポート(会員で置き場が読めたときだけ)
-function countCard(id, title, head, counts, more, full, key) {
-  if (full) return card('data', id, title, periodTable(head, full, key));
-  const body = counts.length
-    ? table([head, '回数'], counts.slice(0, TOP_COUNT).map(([name, n]) => [escapeHtml(name), `${n}回`]))
-    : '<p class="state">直近30日のデータがありません</p>';
-  return card('data', id, title, body + paywallBox(more));
-}
-
-export const machineCard = (counts, full) => countCard('best-machines', `🎰 優秀機種に入った回数${full ? '' : '（30日）'}`, '機種', counts,
-  'すべての機種と長い期間を見る', full, 'machines');
-export const tailCard = (counts) => countCard('best-tails', '🔢 強い末尾に入った回数（30日）', '末尾', counts,
-  '台番ごとの成績を見る');
+export const machineCard = (report) => card('data', 'best-machines', '🎰 優秀機種に入った回数',
+  periodTable('機種', report, 'machines'));
+export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
+  periodTable('末尾', report, 'tails') + paywallBox('台番ごとの成績を見る'));

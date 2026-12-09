@@ -156,8 +156,6 @@ async function memberFile(path) {
   }
 }
 
-// 優秀機種・末尾の全期間 {日付: 文}
-export const fetchMemberReport = (number) => memberFile(`report/${number}.json`);
 // 長い期間の差枚の分布と全機種の表(形は upload_member_report.py)
 export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 

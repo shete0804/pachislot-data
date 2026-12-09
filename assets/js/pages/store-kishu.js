@@ -1,12 +1,14 @@
-// 店ページの機種タブ: 日付の末尾・ゾロ目ごとの強い機種。集計は build_report.py が直近30日の上位3機種だけ作る
-// 全機種と長い期間は有料(site_structure_plan.md 22章)。有料の分はダミーを出し、
-// 会員は置き場の中身(full。upload_member_report.py)があれば実数を出す。
+// 店ページの機種タブ: 日付の末尾・ゾロ目ごとの強い機種など。集計は build_report.py が上位3機種だけ作る
+// 全機種は有料(site_structure_plan.md 22章)。期間では区切らない。
+// 会員は置き場の中身(full。upload_member_report.py)があれば全機種を出す。
 import { escapeHtml } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { card, colored, daysAgo, locked, table } from './store-parts.js';
+import { card, colored, daysAgo, table } from './store-parts.js';
 
 const FREE_DAYS = 30;
-const PERIODS = [FREE_DAYS, 90, 180, 365];
+const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
+const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
+const spanName = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
 const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n)]), ['z', 'ゾロ目']];
 const HEAD = ['平均差枚', '平均G', '延べ台数', '機種'];
 const FIRST_ROWS = 10;
@@ -15,8 +17,8 @@ const FIRST_ROWS = 10;
 const longTable = (head, rows) => table(head, rows.slice(0, FIRST_ROWS)) + (rows.length > FIRST_ROWS
   ? `<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${
     table(head, rows.slice(FIRST_ROWS))}</details>` : '');
-const periodChips = (name, period, full) => PERIODS.map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${
-  n === period}">${n === FREE_DAYS || full ? '' : '🔒'}${n}日</button>`).join('');
+const periodChips = (name, period) => PERIODS.map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${
+  n === period}">${periodName(n)}</button>`).join('');
 
 async function fetchJson(dir, number) {
   try {
@@ -66,7 +68,7 @@ function rateBody(machine) {
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, days], period) {
-  const hit = days.filter(([date]) => date >= daysAgo(period));
+  const hit = period === 'all' ? days : days.filter(([date]) => date >= daysAgo(period));
   if (!hit.length) return null;
   const rate = (diff, g) => Math.round(((g * 3 + diff) / (g * 3)) * 1000) / 10;
   const sum = (i) => hit.reduce((s, d) => s + d[i], 0);
@@ -77,39 +79,26 @@ function memberMachine([name, days], period) {
   };
 }
 
-function memberRate(full, index, period) {
-  const machines = full.rate.map((m) => memberMachine(m, period)).filter(Boolean);
-  if (!machines.length) return `<p class="state">直近${period}日の台ごとのデータがありません</p>`;
+// rows は [[機種, 日ごと]]。無料の分は build_report.py が台数の多い3機種だけ作る
+function rateList(rows, index, period) {
+  const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean);
+  if (!machines.length) return `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
   const options = machines.map((m, i) => `<option value="${i}"${i === at ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
   return `<label class="ward-pick"><span>機種</span><select class="rate-select">${options}</select></label>${rateBody(machines[at])}`;
 }
 
-// 無料の集計は build_report.py が台数の多い3機種だけ作る
+// 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
-  let content;
-  if (full) {
-    content = memberRate(full, index, period);
-  } else if (period !== FREE_DAYS) {
-    content = table(RATE_HEAD, [0, 1, 2].map(() => ['██/██', locked('███', '%'), '███G', '██台']))
-      + paywallBox('90日・180日・365日の出率の推移を見る');
-  } else {
-    const machines = (data || []).map((m, i) => `<button type="button" data-rate-machine="${i}" aria-pressed="${
-      i === index}">${escapeHtml(m.name)}</button>`).join('');
-    content = (data?.length
-      ? `<div class="chips chips--rate">${machines}</div>${rateBody(data[index])}`
-      : '<p class="state">直近30日の台ごとのデータがありません</p>') + paywallBox('すべての機種の出率の推移を見る');
-  }
-  return card('data', 'kishu-rate', '📈 出率・G数の推移',
-    `<div class="chips chips--period">${periodChips('rate-period', period, full)}</div>${content}`);
+  const rows = (full && period !== 'all' ? full.rate : data) || [];
+  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>${
+    rateList(rows, index, period)}${full ? '' : paywallBox('すべての機種の出率の推移を見る')}`);
 }
-
-const dummy = () => table(HEAD,[0, 1, 2].map(() => [locked('+███', '枚'), '███G', '██台', '████████']));
 
 function body(top, cond, period, all) {
   const name = cond === 'z' ? 'ゾロ目(11・22日)' : `${cond}のつく日`;
   const hit = top && top[cond];
-  if (!hit) return `<p class="state">直近${period}日の${name}の台ごとのデータがありません</p>`;
+  if (!hit) return `<p class="state">${spanName(period)}の${name}の台ごとのデータがありません</p>`;
   const rows = hit.rows.map(([machine, diff, g, units]) => [
     colored(diff), g == null ? '-' : `${g.toLocaleString('ja-JP')}G`, `${units}台`, escapeHtml(machine),
   ]);
@@ -120,10 +109,9 @@ function body(top, cond, period, all) {
 export function kishuDayCard(top, cond = String(new Date().getDate() % 10), period = FREE_DAYS, full = null) {
   const conds = CONDS.map(([key, label]) => `<button type="button" data-kishu-cond="${key}" aria-pressed="${
     key === cond}">${label}</button>`).join('');
-  let content;
-  if (full) content = body(full.top[period], cond, period, true);
-  else if (period === FREE_DAYS) content = body(top, cond, period) + paywallBox('すべての機種を見る');
-  else content = dummy() + paywallBox('90日・180日・365日の機種の成績を見る');
+  const all = Boolean(full) && period !== 'all';
+  const content = body(all ? full.top[period] : top?.[period], cond, period, all)
+    + (full ? '' : paywallBox('すべての機種を見る'));
   return card('data', 'kishu-days', '🎯 日付の末尾ごとの強い機種',
-    `<div class="chips chips--period">${periodChips('kishu-period', period, full)}</div><div class="chips chips--conds">${conds}</div>${content}`);
+    `<div class="chips chips--period">${periodChips('kishu-period', period)}</div><div class="chips chips--conds">${conds}</div>${content}`);
 }

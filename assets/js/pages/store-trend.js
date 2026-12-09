@@ -1,11 +1,10 @@
 // 店ページの傾向タブ: 曜日・日付末尾・日付ごとの勝率(プラスの日 ÷ 日数)
-// 無料は30日だけ(site_structure_plan.md 22章)。長い期間は会員だけ集計し、ほかの人にはダミーを出す。
-import { member } from '../auth.js';
-import { paywallBox } from '../paywall.js';
-import { card, daysAgo, locked, toDate, value } from './store-parts.js';
+// どの期間も無料(site_structure_plan.md 22章)
+import { card, daysAgo, toDate, value } from './store-parts.js';
 
 const FREE_DAYS = 30;
-const PERIODS = [FREE_DAYS, 90, 180, 365];
+const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
+const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 
 const isMonthEnd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getDate() === 1;
@@ -35,21 +34,10 @@ function bars(recs) {
     }).join('')}</ul>`).join('');
 }
 
-// 有料の期間。実際の数字は使わない
-const dummy = () => `<ul class="trend-bars trend-bars--dummy">${SECTIONS[0][1]
-  .map(([label], i) => row(label, 30 + ((i * 17) % 50), locked('██', '%', ''))).join('')}</ul>
-  ${paywallBox('90日・180日・365日の傾向を見る')}`;
-
 export function trendCard(days, period = FREE_DAYS) {
-  const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${
-    n === FREE_DAYS || member ? '' : '🔒'}${n}日</button>`).join('');
-  let body;
-  if (period === FREE_DAYS || member) {
-    const since = daysAgo(period);
-    const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
-    body = recs.length ? bars(recs) : `<p class="state">直近${period}日のデータがありません</p>`;
-  } else {
-    body = dummy();
-  }
+  const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
+  const since = period === 'all' ? '' : daysAgo(period);
+  const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
+  const body = recs.length ? bars(recs) : `<p class="state">直近${period}日のデータがありません</p>`;
   return card('data', 'trend-dates', '📆 日付・曜日の傾向', `<div class="chips chips--period">${chips}</div>${body}`);
 }

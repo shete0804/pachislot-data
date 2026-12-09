@@ -419,7 +419,7 @@ h2.chip-title { font-size: 12px; }
 }
 
 /* 傾向タブの日付・曜日の横棒 */
-.chips--period { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips--period { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .trend-bars { margin: 0; padding: 0; list-style: none; }
 .trend-bars li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 6.8em; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .trend-bars i { height: 12px; border-radius: 4px; background: var(--soft); }
@@ -464,3 +464,7 @@ h2.chip-title { font-size: 12px; }
 .login-email { overflow-wrap: anywhere; font-weight: bold; }
 /* 会員のカードの直近の実績 */
 .card__recent { padding: 8px 12px; font-weight: 700; text-align: center; }
+
+/* 回数の表は5期間+名前。数字の列を詰めて名前に幅を残す */
+:is(#best-machines, #best-tails) th:not(:last-child) { width: 12%; }
+:is(#best-machines, #best-tails) td:not(:last-child) { padding-left: 1px; padding-right: 1px; font-size: 12px; white-space: nowrap; }

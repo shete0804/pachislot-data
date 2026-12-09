@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberKishu, fetchMemberReport, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberKishu, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -10,10 +10,10 @@ import { fullAverage, maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, signedMai, dayLabel } from '../format.js';
 import {
-  average, card, colored, daysAgo, dayValue, eventPatterns, hiddenValue, locked, lockedMai, memberAvg, round1, table, toDate, upsell, value,
+  average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, memberAvg, round1, table, toDate, upsell, value,
 } from './store-parts.js';
 import {
-  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, withMemberReport, yearCard,
+  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 import {
   bestCounts, machineCard, panels, selectTab, selectCut, summaryTiles, tabBar, tailCard, trendCuts,
@@ -30,6 +30,7 @@ import { lockedAnnivCard } from './store-anniv.js';
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
 const COUNT_OPTIONS = [3, 6, 12, 24, 50];
+const toPeriod = (v) => (v === 'all' ? v : Number(v));
 
 function plusAvg(recs) {
   const pos = recs.map(value).filter((v) => v > 0);
@@ -99,17 +100,14 @@ function patternCard(entry, count) {
   const freeRecs = recs.slice(0, free);
   const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], [
     [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), memberAvg(freeRecs), winRate(freeRecs, unit)],
-    [`直近${shown.length}${unit}`, anniv && !member ? lockedMai() : plusAvg(shown), memberAvg(shown), winRate(shown, unit)],
+    [`直近${shown.length}${unit}`, plusAvg(shown), memberAvg(shown), winRate(shown, unit)],
   ]);
   const thisYear = new Date().getFullYear();
-  const list = shown.map((r, i) => {
+  const list = shown.map((r) => {
     const date = toDate(r.date);
     const ago = thisYear - date.getFullYear();
     const when = !anniv ? `${date.getMonth() + 1}/${date.getDate()}` : ago <= 0 ? '今年' : ago === 1 ? '前年' : `${ago}年前`;
-    const negative = r.avg_diff == null || r.avg_diff < 0;
-    const text = member || i < free ? dayValue(r)
-      : negative ? hiddenValue() : locked('+██', '枚');
-    return `<li><span>${when}</span> ${text}</li>`;
+    return `<li><span>${when}</span> ${dayValue(r)}</li>`;
   }).join('');
   const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
     .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>直近${n}回分</option>`).join('')}</select>`;
@@ -117,7 +115,7 @@ function patternCard(entry, count) {
     ? '周年日が近い(前後7日)ホールと比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
     `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${select}`,
-    `${summary}<ul class="day-chips">${list}</ul>${recs.length > free ? upsell('過去の差枚と平均差枚を見る') : ''}${compare}`);
+    `${summary}<ul class="day-chips">${list}</ul>${upsell('マイナスの日の差枚と平均差枚を見る')}${compare}`);
 }
 
 // 周年日を先頭に、特定日は差枚の平均が高い順(classic.html と同じ並び)
@@ -194,17 +192,13 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  let hasOlder = false;
   const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
     // 県平均が読めなくても、ほかの表は出す
     loadRanking().catch(() => []),
-    Promise.all([fetchReport(number), fetchMemberReport(number)]).then(([free, older]) => {
-      hasOlder = Boolean(older);
-      return withMemberReport(free, older);
-    }),
+    fetchReport(number),
     fetchDist(number),
     fetchKishuTop(number),
     fetchKishuMonth(number),
@@ -243,13 +237,13 @@ async function load(box) {
       ...entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)),
     ].join(''),
     kishu: kishuDayCard(kishuTop, undefined, undefined, full) + kishuMonthCard(kishuMonth, full)
-      + kishuRateCard(kishuRate, undefined, undefined, full) + machineCard(best.machines, hasOlder ? report : null),
-    daiban: tailCard(best.tails) + lockedTailMatrixCard() + lockedUnitTotalCard(),
+      + kishuRateCard(kishuRate, undefined, undefined, full) + machineCard(report),
+    daiban: tailCard(report) + lockedTailMatrixCard() + lockedUnitTotalCard(),
     trend: trendCuts([
       ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
       ['daily', '日別', recentCard(days)],
       ['dates', '日付・<span>曜日</span>', trendCard(days)],
-      ['dist', '分布', distCard(dist, undefined, full) + scatterCard(days)],
+      ['dist', '分布', distCard(dist) + scatterCard(days)],
       ['compare', '比較', prefCard(store.pref || '', slug, stores, ranking, storeRate, recent)
         + (recent.length ? compareCard() : '')],
     ]),
@@ -269,16 +263,16 @@ async function load(box) {
       selectCut(box, cut);
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
-      ratePeriod = rateSpan ? Number(rateSpan) : ratePeriod;
+      ratePeriod = rateSpan ? toPeriod(rateSpan) : ratePeriod;
       box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
     } else if (cond || span) {
       kishuCond = cond || kishuCond;
-      kishuPeriod = span ? Number(span) : kishuPeriod;
+      kishuPeriod = span ? toPeriod(span) : kishuPeriod;
       box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod, full);
     } else if (period) {
-      box.querySelector('#trend-dates').outerHTML = trendCard(days, Number(period));
+      box.querySelector('#trend-dates').outerHTML = trendCard(days, toPeriod(period));
     } else if (distPeriod) {
-      box.querySelector('#diff-dist').outerHTML = distCard(dist, Number(distPeriod), full);
+      box.querySelector('#diff-dist').outerHTML = distCard(dist, toPeriod(distPeriod));
     } else if (weeks) {
       weeksBack = Math.max(0, weeksBack + Number(weeks));
       box.querySelector('#five-weeks').outerHTML = calendarCard(days, weeksBack);
