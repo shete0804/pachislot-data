@@ -584,3 +584,12 @@ h2.chip-title { font-size: 12px; }
 .share__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; max-width: 720px; margin: 10px 0 0; }
 .share__btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: bold; text-decoration: none; cursor: pointer; }
 .sub-tabs--three button[data-key="week"] { grid-column: 1 / -1; }
+
+/* 機種ページ k/ */
+.kishu-lead, .kishu-prefs { margin: 0 0 12px; max-width: 720px; line-height: 1.6; }
+.kishu-prefs a { display: inline-block; padding: 4px 0; margin-right: 2px; }
+.kishu-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; max-width: 720px; }
+.kishu-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.kishu-list a { flex: 1; display: flex; align-items: center; min-height: 44px; font-weight: bold; overflow-wrap: anywhere; }
+.kishu-list span { flex: none; color: var(--muted, #666); font-size: 13px; }
+.kishu-members { max-width: 720px; margin-top: 20px; }
