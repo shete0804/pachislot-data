@@ -24,7 +24,8 @@ export const maiHtml = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus'
 // 平均差枚と勝率の文
 export function periodText(recs) {
   const avg = fullAverage(recs);
-  const rate = avg == null ? '-' : `${Math.round((recs.filter((r) => r.avg_diff > 0).length / recs.length) * 100)}%`;
+  const wins = recs.filter((r) => r.avg_diff > 0).length;
+  const rate = `${Math.round((wins / recs.length) * 100)}%`;
   return `平均 ${maiHtml(avg)}・勝率 ${rate}`;
 }
 

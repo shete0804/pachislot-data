@@ -37,16 +37,33 @@ function counts(stores, date) {
   return { anniv, special };
 }
 
-// その日に当たる店のうち、前回の同じ月日の平均差枚が一番高い店の値
+// その日に当たる店ごとに「前回」の値(周年は前回の同じ月日、特定日は前回の当たった日)を出し、一番高いものを返す
 function topValue(stores, date, best) {
   const key = toMMDD(date);
   let top = null;
-  for (const store of stores) {
-    if (!isAnniversary(store, date) && !matchingPatterns(store.event_days, date).length) continue;
-    const value = best[store.slug]?.[key];
+  const take = (value) => {
     if (value != null && (top == null || value > top)) top = value;
+  };
+  for (const store of stores) {
+    const data = best[store.slug];
+    if (!data) continue;
+    if (isAnniversary(store, date)) take(data.m?.[key]);
+    if (matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
   }
   return top;
+}
+
+// 店の直近の記録(新しい順)から、その日より前で特定日に当たった一番新しい日の値
+function lastPatternValue(store, rows, date) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const [iso, avg] = rows[i];
+    const [y, m, d] = iso.split('-').map(Number);
+    const past = new Date(y, m - 1, d);
+    if (past < new Date(date.getFullYear(), date.getMonth(), date.getDate()) && matchingPatterns(store.event_days, past).length) {
+      return avg;
+    }
+  }
+  return null;
 }
 
 function cell(date, today, stores, best) {
@@ -54,11 +71,11 @@ function cell(date, today, stores, best) {
   const top = stores && best ? topValue(stores, date, best) : null;
   const iso = toISODate(date);
   const topText = top == null ? '' : signedMai(top);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定日${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${date.getDate()}</b>
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : ''}
-      ${special ? `<span class="cal__all">特定日${special}店</span>` : ''}
+      ${special ? `<span class="cal__all">特定${special}店</span>` : ''}
       ${top == null ? '' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText}</span>`}
     </a>`;
 }
