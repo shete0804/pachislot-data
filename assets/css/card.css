@@ -593,3 +593,6 @@ h2.chip-title { font-size: 12px; }
 .kishu-list a { flex: 1; display: flex; align-items: center; min-height: 44px; font-weight: bold; overflow-wrap: anywhere; }
 .kishu-list span { flex: none; color: var(--muted, #666); font-size: 13px; }
 .kishu-members { max-width: 720px; margin-top: 20px; }
+.guide-steps { margin: 6px 0 16px; padding-left: 22px; max-width: 720px; line-height: 1.7; }
+.guide-steps li { margin-bottom: 8px; overflow-wrap: anywhere; }
+.guide-steps a { text-decoration: underline; }

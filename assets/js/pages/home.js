@@ -16,6 +16,7 @@ const TABS = [
 app.insertAdjacentHTML('beforeend', `
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
   <a class="day-link" id="other-day" href="day/">ほかの日を見る →</a>
+  <a class="day-link" href="guide/">使い方 朝・夜に見る所 →</a>
   <section id="list" aria-live="polite"></section>`);
 // タブごとに別の入れ物に描く(切り替え前の読み込みが後から終わっても混ざらない)
 const list = document.getElementById('list');

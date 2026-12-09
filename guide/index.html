@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>使い方 朝・夜に見る所 | パチスロ周年日検索</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/nav.css">
+<link rel="stylesheet" href="../assets/css/card.css">
+<link rel="stylesheet" href="../assets/css/paywall.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header__in">
+    <a class="site-logo" href="../">パチスロ周年日検索</a>
+    <select class="pref-select" id="pref" aria-label="都道府県">
+      <option value="東京都">東京都</option>
+      <option value="神奈川県">神奈川県</option>
+      <option value="埼玉県">埼玉県</option>
+      <option value="千葉県">千葉県</option>
+      <option value="茨城県">茨城県</option>
+      <option value="栃木県">栃木県</option>
+      <option value="群馬県">群馬県</option>
+      <option value="京都府">京都府</option>
+      <option value="滋賀県">滋賀県</option>
+      <option value="大阪府">大阪府</option>
+      <option value="奈良県">奈良県</option>
+      <option value="兵庫県">兵庫県</option>
+      <option value="和歌山県">和歌山県</option>
+    </select>
+    <label class="search-jump" for="q"><span aria-hidden="true">🔍</span><span class="visually-hidden">検索</span></label>
+  </div>
+</header>
+<nav class="global-nav" aria-label="メニュー">
+  <a href="../"><span class="global-nav__icon" aria-hidden="true">🏠</span><span>今日・明日</span></a>
+  <a href="../date/"><span class="global-nav__icon" aria-hidden="true">📅</span><span>日付条件で探す</span></a>
+  <a href="../stores/"><span class="global-nav__icon" aria-hidden="true">🏪</span><span>店を探す</span></a>
+  <a href="../stores/?by=machine"><span class="global-nav__icon" aria-hidden="true">🎰</span><span>機種から探す</span></a>
+  <a href="../ranking/"><span class="global-nav__icon" aria-hidden="true">🏆</span><span>ランキング</span></a>
+  <a href="../my/"><span class="global-nav__icon" aria-hidden="true">👤</span><span>マイページ</span></a>
+</nav>
+<form class="search-bar" role="search" action="../stores/" method="get">
+  <input type="search" id="q" name="q" placeholder="🔍 店名・機種・シリーズ・7のつく日" aria-label="店名・市区・機種名・シリーズ・日付の言葉で検索" autocomplete="off" enterkeyhint="search">
+</form>
+<main id="app">
+  <h1 class="page-title">使い方 朝・夜に見る所</h1>
+  <p class="kishu-lead">朝は「今日どこへ行くか」、夜は「次にどこを狙うか」を決めます。</p>
+  <h2 class="list-title">朝(開店前)</h2>
+  <ol class="guide-steps">
+    <li><a href="../">今日・明日</a>の「今日」タブで、今日が周年日・特定日の店を見ます。強さランクが高い店が候補です。</li>
+    <li>候補の店ページで、上部の「次の狙い目」と「周年日」「特定日」の履歴を見ます。過去に何回プラスだったかが根拠です。回数が少ない店は参考程度にします。</li>
+    <li>候補が複数なら、<a href="../day/">日ページ</a>で同じ日の店を並べて比べます。</li>
+    <li>狙う機種や末尾は、店ページの「日付 末尾」「末尾」と、<a href="../stores/?by=machine">機種から探す</a>で絞ります。</li>
+  </ol>
+  <h2 class="list-title">夜(閉店後)</h2>
+  <ol class="guide-steps">
+    <li><a href="../">今日・明日</a>の「昨日」タブで、最新日に強かった店を平均差枚の多い順に見ます。</li>
+    <li>狙っていた店は、店ページの履歴で実際の差枚と平均Gを確かめます。外れた日も記録になります。</li>
+    <li>「明日」タブとカレンダーで、次の周年日・特定日を確認します。<a href="../my/">マイページ</a>のお気に入りには、次の狙い日までの日数が出ます。</li>
+    <li><a href="../ranking/">ランキング</a>の「直近7日の好調」で、最近強い店を翌日以降の候補に足します。</li>
+  </ol>
+  <h2 class="list-title">数字の見方</h2>
+  <ul class="guide-steps">
+    <li>強さランクは、周年日・特定日が過去にプラスだった割合で決まります。回数が少ないと判定しません。</li>
+    <li>平均差枚は、勝率と回数と一緒に見ます。1回だけ大きく出た日は当てになりません。</li>
+  </ul>
+</main>
+<script type="module" src="../assets/js/nav.js"></script>
+</body>
+</html>
