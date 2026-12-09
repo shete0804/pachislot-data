@@ -34,7 +34,6 @@ export function pastAnniversaryDates(date) {
   return out;
 }
 
-// その日より前で patterns のどれかに当たる日(新しい順に count 回)
 // 「前回」の札の文字。周年なら「前回の周年」、特定日なら実際に当たった表記「前回の8のつく日」
 export function lastLabelFor(t) {
   if (t.anniv) return '前回の周年';
@@ -43,6 +42,7 @@ export function lastLabelFor(t) {
   return hit ? `前回の${hit}` : '前回';
 }
 
+// その日より前で patterns のどれかに当たる日(新しい順に count 回)
 export function pastPatternDates(patterns, date, count = 3) {
   const text = patterns.join('、');
   const out = [];
