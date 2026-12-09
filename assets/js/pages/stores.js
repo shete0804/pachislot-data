@@ -4,6 +4,7 @@
 import { fetchAllStores, fetchStoreNumbers } from '../api.js';
 import { moreList } from '../components.js';
 import { escapeHtml } from '../format.js';
+import { currentPosition, distanceKm } from '../geo.js';
 import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
 
 const ALL = 'all';   // 県の全部の店
@@ -163,14 +164,6 @@ function renderStep(stores, step, input) {
 
 const hasPos = (s) => s.lat != null && s.lng != null;
 
-function distanceKm(lat1, lng1, lat2, lng2) {
-  const rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad;
-  const dLng = (lng2 - lng1) * rad;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.sqrt(a));
-}
-
 let leafletLoading;
 function loadLeaflet() {
   leafletLoading ||= new Promise((resolve, reject) => {
@@ -186,13 +179,6 @@ function loadLeaflet() {
     document.head.append(script);
   });
   return leafletLoading;
-}
-
-function currentPosition() {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
-    navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: false, timeout: 10000 });
-  });
 }
 
 function setupGeo(tools, out, all, stores, pref) {
