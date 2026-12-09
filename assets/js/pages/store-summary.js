@@ -1,11 +1,11 @@
 // 店ページの上部: 要約4タイルと小タブ。機種・末尾タブの中身(直近30日の優秀機種・末尾の回数)
 import { isAnniversary, matchingPatterns } from '../events.js';
-import { escapeHtml } from '../format.js';
+import { dayLabel, escapeHtml } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { card, daysAgo, table } from './store-parts.js';
+import { avgHtml, card, dayValue, daysAgo, table, toDate, value } from './store-parts.js';
 
 const TABS = [
-  ['top', 'まとめ'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
+  ['top', 'まとめ'], ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
 ];
 
 // 今日から先で最初の周年日か特定日
@@ -104,3 +104,28 @@ export const machineCard = (report) => card('data', 'best-machines', '🎰 優�
   periodTable('機種', report, 'machines'));
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
   periodTable('末尾', report, 'tails') + paywallBox('台番ごとの成績を見る'));
+
+// まとめタブ: その店の要点だけ。日ごとの表は「日別データ」、他店との横断は傾向タブの比較へ
+export function summaryCard({ days, entries, report }) {
+  const rows = days.filter((r) => r.date >= daysAgo(30));
+  const rate = (recs) => `${Math.round((100 * recs.filter((r) => value(r) > 0).length) / recs.length)}%<small>（${recs.filter((r) => value(r) > 0).length}/${recs.length}）</small>`;
+  const week = days.filter((r) => r.date >= daysAgo(7));
+  const recent = rows.length
+    ? `<h3 class="data-sub">直近30日</h3>${table(['平均差枚', '勝率', '直近7日'],
+      [[avgHtml(rows), rate(rows), week.length ? avgHtml(week) : '-']])}` : '';
+  // 周年日・特定日は無料の範囲(周年1年、特定日3回)だけ
+  const events = entries.filter((e) => e.recs.length).slice(0, 4).map((e) => {
+    const free = e.recs.slice(0, e.anniv ? 1 : 3);
+    return [`<b>${escapeHtml(e.label)}</b>`, rate(free), avgHtml(free)];
+  });
+  const eventTable = events.length
+    ? `<h3 class="data-sub">周年日・特定日</h3>${table(['', '勝率', '平均差枚'], events)}` : '';
+  const latest = days.slice(0, 5).map((r) => [dayLabel(toDate(r.date)), dayValue(r), escapeHtml((report?.[r.date]?.[2] || '').replace(/\s+/g, ' '))]);
+  const latestTable = `<h3 class="data-sub">最近の日</h3>${table(['日付', '平均差枚', '優秀機種・末尾'], latest)}`;
+  const best = bestCounts(report);
+  const top = (list) => (list.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}（${n}）`).join('、') || '-');
+  const bestTable = table(['', '直近30日の優秀回数'], [['強い機種', top(best.machines)], ['強い末尾', top(best.tails)]]);
+  const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日別データ</button>
+    <button type="button" data-tab="trend">傾向・比較</button></div>`;
+  return card('data', 'summary', '📌 この店のまとめ', recent + eventTable + latestTable + bestTable + links);
+}

@@ -15,7 +15,7 @@ import {
   bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 import {
-  bestCounts, machineCard, panels, selectTab, selectCut, summaryTiles, tabBar, tailCard, cutTabs,
+  bestCounts, machineCard, panels, selectTab, selectCut, summaryCard, summaryTiles, tabBar, tailCard, cutTabs,
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
@@ -232,8 +232,9 @@ async function load(box) {
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   box.innerHTML = summaryTiles({
     store, winRate: storeRate, wins, total: recent.length, weekday: bestWeekday(days), tails: best.tails,
-  }) + '<div class="info-grid"></div>' + tabBar() + panels({
-    top: historyCard(store, days[0].date),
+  }) + tabBar() + panels({
+    top: `${summaryCard({ days, entries, report })}<div class="info-grid"></div>`,
+    daily: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: cutTabs([
       ['year', '直近1年', yearCard(days)],
@@ -253,7 +254,7 @@ async function load(box) {
     ]),
     trend: cutTabs([
       ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
-      ['daily', '日別', recentCard(days)],
+      ['daily', '30日', recentCard(days)],
       ['dates', '日付・<span>曜日</span>', trendCard(days)],
       ['dist', '分布', distCard(dist) + scatterCard(days)],
       ['compare', '比較', prefCard(store.pref || '', slug, stores, ranking, storeRate, recent)
