@@ -6,7 +6,7 @@
 import { once } from './cache.js';
 import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
-import { fetchAvgG, fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { fetchAvgG, fetchDayAll, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
@@ -78,10 +78,11 @@ const TABS = [
   {
     key: 'overall',
     label: '直近30日',
-    className: 'chips--two',
+    className: 'chips--three',
     options: [
       { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は下げる)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
       // 関数が返す順が平均差枚の高い順
+      { key: 'plus', label: 'プラス台順', text: 'プラス台の割合が高い順', plus: true },
       { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: enoughDays, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
     ],
     preferred: () => 'win',
@@ -347,6 +348,56 @@ async function renderPick(mine, tab) {
   }
 }
 
+// プラス台の割合の順位(直近30日・台番号データ)。公開ファイルは県の上位3店だけ、全順位は会員の置き場(v2_build/plus_rank.py)
+// 形は [店番号, 割合%, プラス台, 延べ台数, 日数]
+const loadPlus = (prefNo) => once(`plus:${prefNo}`, async () => {
+  const res = await fetch(new URL(`../../rank/plus/${prefNo}.json`, import.meta.url));
+  if (!res.ok) throw new Error(`plus: ${res.status}`);
+  return res.json();
+});
+
+async function renderPlus(mine, pref, bySlug, place) {
+  const prefNo = prefSelect.selectedIndex;
+  const [data, numbers, full] = await Promise.all([
+    loadPlus(prefNo), storeNumbers, member ? once(`member-plus:${prefNo}`, () => fetchMemberPlus(prefNo)) : null,
+  ]);
+  if (mine !== seq) return;
+  const bySlugNumber = new Map([...bySlug.values()].map((s) => [numbers[s.slug], s]));
+  const own = full?.rows || data.top;
+  const rows = own.filter((r) => bySlugNumber.has(r[0]));
+  const title = '直近30日 プラス台の割合ランキング';
+  const sub = `${place}・直近30日・プラス台の割合が高い順`;
+  if (!rows.length && !(full || data.count > data.top.length)) {
+    list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
+    return;
+  }
+  const card = ([no, rate, plus, units, days], i) => {
+    const s = bySlugNumber.get(no);
+    return storeCard({
+      href: storeHref(no),
+      kind: 'data',
+      title: `第${i + 1}位`,
+      name: s.name,
+      area: s.ward,
+      lead: lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`),
+      figure: `<div class="card__figure"><span class="pill">${days}日分</span>${realPill(no)}</div>`,
+      extra: i < FREE_TOP ? top3Slot(no) : '',
+    });
+  };
+  if (full) {
+    list.innerHTML = `<h2 class="list-title">${title}</h2><p class="list-sub">${escapeHtml(sub)}</p>`;
+    if (rows.length) moreList(list, rows.map((r, i) => [r, i]), ([r, i]) => card(r, i));
+    else list.insertAdjacentHTML('beforeend', `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`);
+    fillTop3(list, () => mine === seq);
+    return;
+  }
+  // 無料: 県全体の上位3店。市区で絞ると順位が変わるので、その市区の分は出さず有料の枠だけ
+  const free = place === pref ? rows : [];
+  list.innerHTML = `<h2 class="list-title">${title}${free.length ? ` TOP${free.length}` : ''}</h2><p class="list-sub">${escapeHtml(sub)}</p>${
+    free.length ? `<div class="card-grid">${free.map(card).join('')}</div>` : ''}${paywallBox('', free.length ? '4位以下は有料限定' : '市区ごとの順位は有料限定')}`;
+  fillTop3(list, () => mine === seq);
+}
+
 let seq = 0;
 async function render() {
   const mine = ++seq; // 後から呼んだ分が勝つ
@@ -372,6 +423,13 @@ async function render() {
     }
     if (tab.pick) {
       await renderPick(mine, tab);
+      return;
+    }
+    if (option?.plus) {
+      const stores = await loadPrefStores(pref);
+      if (mine !== seq) return;
+      const ward = fillWards(pref, stores);
+      await renderPlus(mine, pref, new Map(stores.filter((s) => !ward || s.ward === ward).map((s) => [s.slug, s])), ward ? `${pref} ${ward}` : pref);
       return;
     }
     // 集計の読み込みは店一覧と同時に始める(店一覧を待ってから始めると、その分だけ遅れる)

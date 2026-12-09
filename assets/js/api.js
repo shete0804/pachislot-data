@@ -214,6 +214,9 @@ export const fetchMemberChange = (number) => memberFile(`change/${number}.json`)
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 
+// プラス台の割合の全順位(形は v2_build/plus_rank.py)
+export const fetchMemberPlus = (prefNo) => memberFile(`plus/${prefNo}.json`);
+
 // ランキング3位以内の有料3項目(強い機種・強い末尾・直近6回の勝ち負け。形は v2_build/top3.py)
 export const fetchMemberTop3 = (number) => memberFile(`top3/${number}.json`);
 
