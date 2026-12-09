@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberHidden, fetchMemberKishu, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -30,6 +30,8 @@ import { lockedTailMatrixCard } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
 import { fetchHiddenCount, hiddenCard, lockedHiddenCard } from './store-hidden.js';
+import { fetchRealIndex, realBadge } from '../real.js';
+import { lockedRealCard, realCard } from './store-real.js';
 
 const RECENT_DAYS = DEFAULT_SPAN; // まとめの基本期間(180日)。県平均との比較・状態バッジもこの期間
 const LIST_ROWS = 30;
@@ -116,7 +118,7 @@ function patternCard(entry, count) {
   const compare = `<button type="button" class="more-button" data-compare="${id}">${anniv
     ? '周年日が近い(前後7日)ホールと比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
-    `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${gradeBadge(entryGrade(entry))} ${select}`,
+    `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${gradeBadge(entryGrade(entry))}${realBadge(entry.real)} ${select}`,
     `${summary}<ul class="day-chips">${list}</ul>${compare}`);
 }
 
@@ -195,7 +197,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -212,7 +214,10 @@ async function load(box) {
     fetchMemberHidden(number),
     fetchChangeCount(number),
     fetchMemberChange(number),
+    fetchRealIndex(),
+    fetchMemberReal(number),
   ]);
+  const real = realIndex[number];
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
     app.append(box);
@@ -226,6 +231,7 @@ async function load(box) {
   const badges = statusBadges(storeRate, recent.length, wins);
   if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
   const entries = patternEntries(store, days, annivValues);
+  for (const e of entries) if (!e.anniv) e.real = real?.p[e.label];
   let weeksBack = 0;
   let kishuCond;
   let kishuPeriod;
@@ -255,6 +261,7 @@ async function load(box) {
       ['year', '数字', yearCard(days, span)],
       ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)],
       ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')
+        + (member ? realCard(realFull) : lockedRealCard(real))
         + (member ? hiddenCard(hiddenFull) : lockedHiddenCard(hiddenCount))
         + (member ? changeCard(changeFull) : lockedChangeCard(changeCount))],
     ]),

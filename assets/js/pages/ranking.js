@@ -13,6 +13,7 @@ import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
+import { fetchRealIndex, realBadge } from '../real.js';
 import { byKana, fold, loadIndex, tokensOf } from '../search.js';
 
 const DAY_MIN = '2019-01-01'; // 今のサイトの日別ランキングと同じ下限
@@ -163,6 +164,10 @@ const list = document.getElementById('list');
 
 const storeNumbers = fetchStoreNumbers();
 
+// 特定日の本物度(店の判定。回数が少ない店は無い)。ランキングの札に添える
+let realIndex = {};
+const realPill = (number) => realBadge(realIndex[number]?.v, '特定日 ');
+
 // 市区は③店を探す・店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。辞書が読めなければ DB の ward
 const loadPrefStores = (pref) => once(`stores:${pref}`, async () => {
   const [rows, numbers, index] = await Promise.all([
@@ -241,7 +246,7 @@ function dayCard({ row, store, rank }, option, numbers) {
     title: rank ? `第${rank}位` : none,
     name: store.name,
     area: store.ward,
-    figure: `<div class="card__figure">${figure}</div>`,
+    figure: `<div class="card__figure">${figure}${realPill(numbers[row.slug])}</div>`,
   });
 }
 
@@ -345,6 +350,8 @@ async function renderPick(mine, tab) {
 let seq = 0;
 async function render() {
   const mine = ++seq; // 後から呼んだ分が勝つ
+  realIndex = await fetchRealIndex();
+  if (mine !== seq) return;
   const pref = prefSelect.value;
   const { tab, option } = readHash();
   for (const button of app.querySelectorAll('.sub-tabs button')) {
@@ -401,7 +408,7 @@ async function render() {
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
-      return `${g ? ` <span class="pill">平均G ${g.toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
+      return `${realPill(numbers[slug])}${g ? ` <span class="pill">平均G ${g.toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
     };
 
     const card = (r, i) => {

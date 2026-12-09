@@ -202,6 +202,9 @@ export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 // 登録されていない強い日と登録された特定日の比較(build_hidden.py)
 export const fetchMemberHidden = (number) => memberFile(`hidden/${number}.json`);
 
+// 特定日の本物度の根拠の数字(build_real_days.py)
+export const fetchMemberReal = (number) => memberFile(`real/${number}.json`);
+
 // 傾向の傾向(特定日の強さの変化・周年の翌日。build_trend_change.py)
 export const fetchMemberChange = (number) => memberFile(`change/${number}.json`);
 
