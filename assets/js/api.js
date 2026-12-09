@@ -133,6 +133,22 @@ export const fetchDayTotals = async (date) => (member
   : dayExtra('public_days_view', 'slug,total_diff', date));
 export const fetchDayWins = (date) => dayExtra('day_win_stats', 'slug,unit_count,win_count', date);
 
+// ランキングに添える稼働: 店ごとの「since 以降の平均G」の平均(Gが無い日・0の日は除く)。Map(slug → G)
+export async function fetchAvgG(slugs, since) {
+  const size = 30; // 1店31日以内 × 30店 < 1回の上限
+  const requests = [];
+  for (let i = 0; i < slugs.length; i += size) {
+    requests.push(selectDays({ select: 'slug,avg_g', slug: inList(slugs.slice(i, i + size)), date: `gte.${since}`, limit: PAGE_ROWS }));
+  }
+  const sum = new Map();
+  for (const r of (await Promise.all(requests)).flat()) {
+    if (!r.avg_g) continue;
+    const t = sum.get(r.slug) || [0, 0];
+    sum.set(r.slug, [t[0] + r.avg_g, t[1] + 1]);
+  }
+  return new Map([...sum].map(([slug, [total, n]]) => [slug, Math.round(total / n)]));
+}
+
 // 指定した店×指定した日の公開データ。avg_diff が null の日は非公開(マイナス)。
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];

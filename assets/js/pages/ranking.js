@@ -6,7 +6,7 @@
 import { once } from './cache.js';
 import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
-import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
+import { fetchAvgG, fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
@@ -390,10 +390,23 @@ async function render() {
       return;
     }
     const numbers = await storeNumbers;
+    // 稼働(直近30日の平均G)と台数(置いている機種の台数の合計)を札に添える。無料は3位までなので3店ぶんだけ取る
+    const shownRows = member ? rows : rows.slice(0, FREE_TOP);
+    const [avgG, index] = await Promise.all([
+      once(`avgg:${shownRows.length}:${shownRows[0].slug}:${shownRows.at(-1).slug}`, () => fetchAvgG(shownRows.map((r) => r.slug), shiftDay(toISODate(new Date()), -30))).catch(() => new Map()),
+      loadIndex().catch(() => ({ stores: [] })),
+    ]);
     if (mine !== seq) return;
+    const unitsOf = new Map(index.stores.map((s) => [s.no, s.units.reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
+    const workPills = (slug) => {
+      const g = avgG.get(slug);
+      const units = unitsOf.get(numbers[slug]);
+      return `${g ? ` <span class="pill">平均G ${g.toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
+    };
 
     const card = (r, i) => {
-      const { lead: leadHtml, figure } = view.card(r);
+      const { lead: leadHtml, figure: baseFigure } = view.card(r);
+      const figure = baseFigure + workPills(r.slug);
       return storeCard({
         href: storeHref(numbers[r.slug]),
         kind: 'data',
