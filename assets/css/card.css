@@ -459,7 +459,7 @@ h2.chip-title { font-size: 12px; }
 /* 傾向タブの日付・曜日の横棒 */
 .chips--period { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .trend-bars { margin: 0; padding: 0; list-style: none; }
-.trend-bars li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 6.8em; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.trend-bars li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 8.6em; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .trend-bars i { height: 12px; border-radius: 4px; background: var(--soft); }
 .trend-bars b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
 .trend-bars--dummy i { filter: blur(4px); }
@@ -469,7 +469,7 @@ h2.chip-title { font-size: 12px; }
 .dist-rates dt small { display: block; color: var(--sub); font-size: 10px; }
 .dist-rates dd { margin: 0; font-size: 18px; font-weight: bold; }
 .trend-bars em { font-style: normal; font-weight: bold; text-align: right; white-space: nowrap; }
-.trend-bars small { margin-left: 4px; color: var(--sub); font-size: 10px; font-weight: normal; }
+.trend-bars small { display: block; margin: 0; color: var(--sub); font-size: 10px; font-weight: normal; }
 @media (min-width: 768px) {
   .chips--period, .trend-bars, .dist-rates { max-width: 720px; }
 }
@@ -561,6 +561,9 @@ h2.chip-title { font-size: 12px; }
 .summary-tiles .tile small { color: inherit; }
 .store-tabs:not(.cuts) button { min-height: 52px; font-size: 15px; border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
 .store-tabs:not(.cuts) button[aria-selected="true"] { background: var(--event-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+@media (max-width: 359px) {
+  .store-tabs:not(.cuts) button { font-size: 12px; }
+}
 .store-tabs.cuts button { min-height: 44px; border-color: var(--data-ink); background: var(--data-bg); color: var(--data-ink); }
 .store-tabs.cuts button[aria-selected="true"] { background: var(--data-ink); color: #fff; }
 .chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
