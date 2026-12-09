@@ -1,13 +1,12 @@
 // 店×日: day/?s=<店番号>&d=YYYY-MM-DD(d が無いときはいちばん新しい日)
-// 無料は全体の数字と強かった機種・末尾(全期間)。機種別の表と台番ごとの表は有料なので、
-// データは読まずにダミー値だけを出す。
-import { fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
+// その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番ごと・台番末尾の表。
+// 有料なのは他の日と混ぜた分析(店ページ側)。
+import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
-import { mask, paywallBox } from '../paywall.js';
-import { MACHINE_HEAD } from './store-day-machines.js';
-import { UNIT_HEAD } from './store-day-units.js';
+import { machineCard } from './store-day-machines.js';
+import { tailCard, unitCard } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
-import { card, daysAgo, dayValue, table, toDate } from './store-parts.js';
+import { card, daysAgo, dayValue, toDate } from './store-parts.js';
 
 const FREE_DAYS = 30;
 const SAME_DAY_LINKS = 12;
@@ -45,11 +44,6 @@ function bestCard(best) {
     ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '');
   const body = group('機種', items.filter((i) => !isTail(i))) + group('末尾', items.filter(isTail));
   return card('data', 'best', title, body || '<p class="state">この日の優秀機種・末尾はありません</p>');
-}
-
-function paidCard(id, title, head, text) {
-  const dummy = head.map((h, i) => mask(h === '機種' ? '●●●●' : h.includes('差枚') ? '+███' : '███'));
-  return card('data', id, title, paywallBox(`${table(head, [dummy, dummy, dummy])}${text}`));
 }
 
 function sameDayCard(number, days, date) {
@@ -90,10 +84,9 @@ async function load(app, number) {
     parts.push(totalCard(day, wins, units, total), bestCard(best));
     // 台番号のデータが残っているのは直近30日だけ
     if (recent) {
-      parts.push(
-        paidCard('machines', '🎰 機種別の表', MACHINE_HEAD, '機種別の表を見る'),
-        paidCard('units', '🔢 台番ごとの表', UNIT_HEAD, '台番ごとの表を見る'),
-      );
+      const units = await fetchDayUnits(slug, date);
+      if (units?.length) parts.push(machineCard(units), tailCard(units), unitCard(units));
+      else parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表', '<p class="state">この日の機種別・台番ごとのデータはありません</p>'));
     }
     parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
   }

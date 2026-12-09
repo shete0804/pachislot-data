@@ -13,7 +13,7 @@
   font-weight: bold;
   text-decoration: none;
 }
-.paywall::before { content: "🔒 有料限定"; margin-right: 8px; }
+.paywall::before { content: "🔒 " attr(data-label); margin-right: 8px; }
 .paywall::after {
   content: "→";
   position: absolute;

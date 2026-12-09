@@ -186,6 +186,32 @@ export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 
+// 店×日の台番ごとのデータ(その日の成績。2026-12-09 A案で無料)。Storage の公開バケット kishu の
+// kishu/<店キー>/<ISO週>.json.gz(店キー = "s" + SHA-1(店名)の先頭16桁。kishu_upload.py の store_key と同じ)。
+// 置き場がまだ非公開などで読めないときは null(画面は「データがありません」を出す)
+const isoWeek = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); // その週の木曜
+  const week = Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+};
+async function storeKey(slug) {
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(slug));
+  return `s${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16)}`;
+}
+export async function fetchDayUnits(slug, date) {
+  try {
+    const url = `${SUPABASE_URL}/storage/v1/object/public/kishu/${await storeKey(slug)}/${isoWeek(date)}.json.gz`;
+    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    if (!res.ok) return null;
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(text).days?.[date]?.units || null;
+  } catch (error) {
+    console.warn(error);
+    return null;
+  }
+}
+
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
 export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
 

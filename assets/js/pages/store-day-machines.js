@@ -1,5 +1,5 @@
-// 店×日の機種別の表(会員向け)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
-// days[日付].units を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
+// 店×日の機種別の表(無料)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
+// days[日付].units を受け取って描くだけで、ここではデータを読まない。
 import { escapeHtml } from '../format.js';
 import { average, card, colored, table } from './store-parts.js';
 

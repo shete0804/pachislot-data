@@ -389,7 +389,7 @@ async function renderPick(mine, tab) {
     return;
   }
   list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.map(card).join('')}</div>${
-    !member && count > top.length ? paywallBox(`4位以下(残り${count - top.length}店)の順位を見る`) : ''}`);
+    !member && count > top.length ? paywallBox(`4位以下(残り${count - top.length}店)の順位を見る`, '有料限定') : ''}`);
 }
 
 let seq = 0;

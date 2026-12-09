@@ -364,7 +364,7 @@ export async function patternCompareHtml(store, stores, entry, numbers) {
   const head = entry.anniv ? ['前回周年', '直近6年'] : ['平均差枚', '勝率'];
   const cells = entry.anniv ? [lockedMai(), lockedMai()] : [lockedMai(), locked('██', '%')];
   const item = `<li><div class="rank-row__name">${locked('●●●●店', '', '')}</div>${table(head, [cells])}</li>`;
-  return `<ul class="rank-rows">${item.repeat(count)}</ul>${paywallBox('他店の名前と数字を見る')}`;
+  return `<ul class="rank-rows">${item.repeat(count)}</ul>${paywallBox('他店の名前と数字を見る', '有料限定')}`;
 }
 
 // ---- 近くの店 ----
