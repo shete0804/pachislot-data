@@ -213,7 +213,6 @@ async function load(box) {
   const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
-  const best = bestCounts(report);
   const badges = statusBadges(storeRate, recent.length);
   if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
   const entries = patternEntries(store, days, annivValues);
@@ -227,12 +226,13 @@ async function load(box) {
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   // まとめの期間(基本180日)。タブで切り替えると、要約・まとめ・数字・成績の4か所を作り直す
   let span = DEFAULT_SPAN;
+  const spanBest = () => bestCounts(report, span);
   const tiles = () => {
     const inSpan = days.filter((r) => r.date >= sinceOf(span));
     const spanWins = inSpan.filter((r) => value(r) > 0).length;
     return summaryTiles({
       store, winRate: inSpan.length ? Math.round((spanWins / inSpan.length) * 100) : null, wins: spanWins, total: inSpan.length,
-      weekday: bestWeekday(days, span), tails: best.tails, span,
+      weekday: bestWeekday(days, span), tails: spanBest().tails, tailDays: spanBest().days, span,
     });
   };
   box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({
