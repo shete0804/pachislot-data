@@ -58,6 +58,18 @@ export async function fetchAllStores() {
   }
 }
 
+// 指定した店だけ(お気に入りの一覧)
+export async function fetchStoresBySlugs(slugs) {
+  const parts = [];
+  for (let i = 0; i < slugs.length; i += SLUGS_PER_REQUEST) {
+    parts.push(select('stores', {
+      select: 'slug,name,pref,ward,anniversary_date',
+      slug: inList(slugs.slice(i, i + SLUGS_PER_REQUEST)),
+    }));
+  }
+  return (await Promise.all(parts)).flat();
+}
+
 // 店ページの番号 {slug: 番号}(build_v2.py が作る)。読めなくても一覧は出せるので空にする
 export async function fetchStoreNumbers() {
   try {

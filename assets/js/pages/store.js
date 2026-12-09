@@ -5,6 +5,7 @@ import {
   fetchMemberKishu, fetchMemberReport, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
+import { favoriteButton } from '../favorites.js';
 import { fullAverage, maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, signedMai, dayLabel } from '../format.js';
@@ -178,6 +179,8 @@ async function load(box) {
     box.innerHTML = '';
     return;
   }
+  // 再読み込みで2つ付かないようにする
+  if (!app.querySelector('.fav-button')) app.querySelector('.page-title').after(favoriteButton(slug, '../../my/'));
   // 県の直近30日の集計。県平均と他店との比較で使う。失敗したら次に読み直す
   let rankingRequest;
   const loadRanking = () => {
