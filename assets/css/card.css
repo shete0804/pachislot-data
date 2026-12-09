@@ -373,6 +373,7 @@ h2.chip-title { font-size: 12px; }
 .heat--2 { background: #81c784; color: #1b5e20; }
 .heat--3 { background: #43a047; color: #fff; }
 .heat--4 { background: #1b5e20; color: #fff; }
+.heat--none { background: #eee; color: #666; }
 .chips--wd { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 .history-rows { margin-bottom: 8px; }
 .history-rows tbody tr { cursor: pointer; }

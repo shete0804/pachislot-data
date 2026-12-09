@@ -7,7 +7,7 @@ import { mask, paywallBox } from '../paywall.js';
 import { MACHINE_HEAD } from './store-day-machines.js';
 import { UNIT_HEAD } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
-import { card, daysAgo, dayValue, hiddenValue, table, toDate, upsell } from './store-parts.js';
+import { card, daysAgo, dayValue, table, toDate } from './store-parts.js';
 
 const FREE_DAYS = 30;
 const SAME_DAY_LINKS = 12;
@@ -27,15 +27,13 @@ function dayNav(number, prev, next) {
 function totalCard(day, wins, units, total) {
   const tile = (name, num, sub = '') => `<div class="tile"><small>${name}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   let totalText = '-';
-  if (day.avg_diff == null) totalText = hiddenValue();
-  // 総差枚のファイルはプラスの日だけ。会員が見るマイナスの日は「-」のまま
-  else if (total != null) totalText = `<span class="plus">${signedMai(total)}</span>`;
+  if (total != null) totalText = `<span class="${total >= 0 ? 'plus' : 'minus'}">${signedMai(total)}</span>`;
   return card('data', 'total', '📊 全体の数字', `<div class="stat-tiles stat-tiles--two">
       ${tile('総差枚', totalText)}
       ${tile('平均差枚', dayValue(day))}
       ${tile('平均G', day.avg_g == null ? '-' : `${day.avg_g.toLocaleString('ja-JP')}G`)}
       ${tile('勝率', units ? `${Math.round((100 * wins) / units)}%` : '-', units ? `${wins}/${units}台` : '')}
-    </div>${day.avg_diff == null ? upsell('マイナスの日の差枚を見る') : ''}`);
+    </div>`);
 }
 
 // "☆機種名 ◯末尾4" の形。機種名に空白があるので、印の前だけで区切る

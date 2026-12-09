@@ -8,7 +8,7 @@ import { escapeHtml, slashDate, toISODate, toMMDD } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, memberAvg, table, toDate, upsell, value,
+  average, card, colored, daysAgo, dayValue, eventPatterns, locked, lockedMai, avgHtml, table, toDate, value,
 } from './store-parts.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -44,7 +44,7 @@ function statTiles(st, enough = true) {
   const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   return `<div class="stat-tiles">
     ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `${st.win_days}/${st.total_days}日`)}
-    ${tile('平均差枚', enough ? memberAvg(st.recs) : '-')}
+    ${tile('平均差枚', enough ? avgHtml(st.recs) : '-')}
     ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '-')}
   </div>`;
 }
@@ -74,10 +74,9 @@ export function yearCard(days) {
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     groups.map((g) => [`<b>${g.label}</b>`,
-      `${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}/${g.st.total_days}日）</small>`, memberAvg(g.st.recs)]))}` : '');
+      `${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}/${g.st.total_days}日）</small>`, avgHtml(g.st.recs)]))}` : '');
   return card('data', 'year', '🗓️ この店の数字（直近1年）', `<p class="data-note">${period(rows)}</p>${statTiles(all)}
-    <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>
-    ${upsell('平均差枚を見る')}`);
+    <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>`);
 }
 
 // ---- G数×平均差枚の分布(直近90日) ----
@@ -95,17 +94,10 @@ export function scatterCard(days) {
   const diffMax = (known.length ? Math.max(...known) : 100) * 1.1 || 1;
   const x = (g) => (PAD + (g / gMax) * (W - PAD * 1.5)).toFixed(1);
   const y = (diff) => (H / 2 - (diff / diffMax) * (H / 2 - PAD / 2)).toFixed(1);
-  const dots = points.map((p) => {
-    if (p.diff != null) {
-      return `<circle cx="${x(p.g)}" cy="${y(p.diff)}" r="4" fill="${p.diff > 0 ? '#2e7d32' : '#c62828'}" fill-opacity="0.6"/>`;
-    }
-    // 非公開の日は縦の位置をダミーにしてぼかす(実数は使わない)
-    return `<circle class="dummy" cx="${x(p.g)}" cy="${y(-diffMax * (0.15 + Math.random() * 0.5))}" r="5" fill="#c62828" fill-opacity="0.55" filter="url(#scatter-blur)"/>`;
-  }).join('');
-  const hidden = points.some((p) => p.diff == null);
+  const shown = points.filter((p) => p.diff != null);
+  const dots = shown.map((p) => `<circle cx="${x(p.g)}" cy="${y(p.diff)}" r="4" fill="${p.diff > 0 ? '#2e7d32' : '#c62828'}" fill-opacity="0.6"/>`).join('');
   return card('data', 'scatter', title, `
     <svg class="scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="横がG数、縦が平均差枚の散布図">
-      <defs><filter id="scatter-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.5"/></filter></defs>
       <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#ccc"/>
       <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc"/>
       <text x="${PAD}" y="${H - 6}">0G</text>
@@ -114,8 +106,7 @@ export function scatterCard(days) {
       <text x="4" y="${H - PAD / 2}">-${Math.round(diffMax)}</text>
       ${dots}
     </svg>
-    <p class="data-note">緑=プラス・赤=マイナス${hidden ? '・ぼかし=非公開の日' : ''}（${points.length}日分）</p>
-    ${hidden ? upsell('非公開の日の位置を見る') : ''}`);
+    <p class="data-note">緑=プラス・赤=マイナス（${shown.length}日分）</p>`);
 }
 
 // ---- 直近5週間のカレンダー ----
@@ -130,12 +121,12 @@ export function calendarCard(days, offset) {
   const [first, last] = [toISODate(from), toISODate(end)];
   const byDate = new Map(days.filter((r) => r.date >= first && r.date <= last).map((r) => [r.date, value(r)]));
   const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
-  const level = (v) => (v == null || v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
+  const level = (v) => (v == null ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
   const cells = [];
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
     cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b><span>${v != null
-      ? `${v >= 0 ? '+' : ''}${v}` : member ? '-' : locked('-███', '', '')}</span></div>`);
+      ? `${v >= 0 ? '+' : ''}${v}` : '-'}</span></div>`);
   }
   return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
     <div class="date-nav date-nav--two">
@@ -144,8 +135,7 @@ export function calendarCard(days, offset) {
     </div>
     <p class="heat-label">${md(from)}〜${md(end)}</p>
     <div class="heat-grid">${DOW.map((n) => `<div class="cal__dow">${n}</div>`).join('')}${cells.join('')}</div>
-    <p class="data-note">赤=マイナス(非公開を含む)・緑が濃いほどプラスが大きい日</p>
-    ${upsell('マイナスの日の差枚を見る')}`);
+    <p class="data-note">赤=マイナス・緑が濃いほどプラスが大きい日</p>`);
 }
 
 // ---- 日別レポート(全期間)。行を押すと店×日のページへ ----
@@ -274,15 +264,14 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
     const store = bySlug.get(r.slug);
     const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-',
       // 値が欠けた日がある店の平均は偏るので出さない
-      !member ? lockedMai() : r.sample_count === r.total_days ? colored(r.avg_diff) : '-',
+      r.sample_count === r.total_days ? colored(r.avg_diff) : '-',
       `${r.win_rate}%<small>（${r.win_days}/${r.total_days}日）</small>`];
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');
   return `<div class="chips chips--two">${sorts}</div>
     ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店がありません</p>'}
-    <p class="data-note">過去30日・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>
-    ${upsell('平均差枚を見る')}`;
+    <p class="data-note">過去30日・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>`;
 }
 
 const NEAR_DAYS = 7;

@@ -1,15 +1,12 @@
 // ④ ランキング: 総合(過去30日) / 直近好調(直近7日と過去30日の差) / パターン別 / 日別(1日ぶんの全店)
 // 選んだ表示は #overall/win ・#trend ・#pattern/d7 ・#day/diff/2026-12-06 の形でURLに残し、市区は ?ward= に残す
 // (店ページから戻っても同じ画面)
-// 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。期間の平均差枚・勝率は黄色枠(会員には実数)
-// 日別の平均差枚・平均G・総差枚・勝率は今のサイトと同じ公開範囲(マイナスの日の差枚はぼかし、勝率は全員)
+// 出す件数は今のサイトと同じ(総合10・好調5・パターン3、日別は全店)。差枚・平均差枚・勝率は全員に出す
 import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchDays,fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { diffNumberHtml, fullAverage, maiHtml, moreList, periodText, storeCard } from '../components.js';
 import { pastPatternDates } from '../events.js';
 import { daysAgo } from './store-parts.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
-import { member } from '../auth.js';
-import { mask } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import { loadIndex } from '../search.js';
 
@@ -51,7 +48,6 @@ const recentDates = () => Array.from({ length: 31 }, (_, i) => {
   return toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i));
 });
 
-const hidden = (label) => `${label} 平均 ${mask('+███')}枚・勝率 ${mask('██')}%`;
 
 const PATTERNS = [
   ...Array.from({ length: 10 }, (_, n) => ({ key: `d${n}`, label: `${n}の日`, text: `${n}のつく日`, title: `${n}のつく日` })),
@@ -97,8 +93,7 @@ const TABS = [
       top: 10,
       title: '総合ランキング',
       sub: `過去30日・${option.text}`,
-      paid: () => hidden('過去30日'),
-      memberText: (recs) => `過去30日 ${periodText(recs)}`,
+      summary: (recs) => `過去30日 ${periodText(recs)}`,
     }),
   },
   {
@@ -110,8 +105,7 @@ const TABS = [
       top: 5,
       title: '直近好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
-      paid: () => `7日平均 ${mask('+███')}枚・30日比 ${mask('+███')}`,
-      memberText: (recs) => {
+      summary: (recs) => {
         const week = fullAverage(recs.filter((r) => r.date >= daysAgo(7)));
         const month = fullAverage(recs);
         return `7日平均 ${maiHtml(week)}・30日比 ${maiHtml(week == null || month == null ? null : week - month)}`;
@@ -129,10 +123,9 @@ const TABS = [
       top: 3,
       title: `${pattern.title}の強い店`,
       sub: '勝率が高い順',
-      paid: (days) => hidden(`過去${days}日`),
-      memberText: (recs, days) => `過去${days}日 ${periodText(recs)}`,
-      // 会員の集計に使う、期間内のそのパターンの日。集計の RPC と同じく今日も入れる
-      memberDates: (days) => {
+      summary: (recs, days) => `過去${days}日 ${periodText(recs)}`,
+      // 期間の集計に使う、期間内のそのパターンの日。集計の RPC と同じく今日も入れる
+      periodDates: (days) => {
         const now = new Date();
         const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         return pastPatternDates([pattern.text], tomorrow, days + 1).filter((d) => d >= daysAgo(days));
@@ -247,8 +240,7 @@ function syncDayNav() {
 // 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
   const g = row.avg_g == null ? '-' : `${row.avg_g.toLocaleString('ja-JP')}G`;
-  const hidden = member ? '-' : `-${mask('███')}枚`;
-  const diff = row.avg_diff == null ? hidden : signedMai(row.avg_diff);
+  const diff = row.avg_diff == null ? '-' : signedMai(row.avg_diff);
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
   const rate = row.win_rate == null ? '-' : `${Math.round(row.win_rate * 100)}%`;
   const units = row.win_rate == null ? '' : ` <span class="pill">${row.win_count}/${row.unit_count}台</span>`;
@@ -258,11 +250,11 @@ function dayCard({ row, store, rank }, option, numbers) {
     total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
     rate: () => `<span class="big-num">${rate}</span>${units} ${diffPill}`,
   }[option.key]();
-  // 順位が無い理由。差枚はマイナスの日が非公開
+  // 順位が無い理由
   const none = {
-    diff: 'マイナス',
+    diff: '差枚の記録なし',
     g: '平均Gの記録なし',
-    total: row.avg_diff == null || row.avg_diff < 0 ? 'マイナス' : '総差枚の記録なし',
+    total: '総差枚の記録なし',
     rate: '勝率の記録なし',
   }[option.key];
   return storeCard({
@@ -272,7 +264,6 @@ function dayCard({ row, store, rank }, option, numbers) {
     name: store.name,
     area: store.ward,
     figure: `<div class="card__figure">${figure}</div>`,
-    paid: row.avg_diff == null && !member ? `この日の実差枚 ${mask('-███')}枚` : null,
   });
 }
 
@@ -361,8 +352,8 @@ async function render() {
       list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
       return;
     }
-    // 会員の期間の集計は、前回の数字と同じ読み込みで取る
-    const period = member && view.memberDates ? view.memberDates(data.days) : null;
+    // 期間の集計は、前回の数字と同じ読み込みで取る
+    const period = view.periodDates ? view.periodDates(data.days) : null;
     const dates = view.dates || recentDates();
     const fetched = await fetchDays(rows.map((r) => r.slug), period ? [...new Set([...dates, ...period])] : dates);
     const latest = latestRecords(fetched.filter((r) => dates.includes(r.date)));
@@ -380,8 +371,7 @@ async function render() {
         area: store.ward,
         lastLabel: view.dates ? '前回' : '直近',
         last: latest.get(r.slug),
-        paid: view.paid(data.days),
-        memberText: member ? view.memberText(periodRecords(r.slug), data.days) : '',
+        summary: view.summary(periodRecords(r.slug), data.days),
       });
     });
     const sub = [place, data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');

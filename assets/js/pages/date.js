@@ -198,7 +198,7 @@ function toCard(t, index, ranked, pref, condition, numbers) {
     chips: [t.anniv ? countdown(t.next) : `次は ${dayLabel(t.next)}`],
     name: t.store.name,
     area: t.store.ward,
-    // 非公開(マイナス)の店どうしは順番が分からないので、札はプラスの店だけ
+    // 値が無い店には順位の札を付けない
     rank: t.last?.avg_diff != null ? `前回の差枚 ${pref}の${condition.title}で第${index + 1}位(${ranked}店中)` : '',
     lastLabel: t.anniv ? '前回周年' : '前回',
     last: t.last,
@@ -259,7 +259,7 @@ async function render() {
     const numbers = await storeNumbers;
     if (mine !== seq) return;
 
-    // 下限: 非公開(マイナス)の店は外す。記録が無い店は classic.html と同じく残す
+    // 下限: 前回の値が無い店は外す。記録が無い店は classic.html と同じく残す
     if (date?.min) targets = targets.filter((t) => !t.last || (t.last.avg_diff ?? -Infinity) >= date.min);
     if (!targets.length) {
       list.innerHTML = `<p class="state">${escapeHtml(pref)}の${selected.title}に当てはまる店はありません</p>`;
