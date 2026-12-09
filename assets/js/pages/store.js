@@ -2,8 +2,9 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberKishu, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberHidden, fetchMemberKishu, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
+import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
 import { fullAverage, maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
@@ -25,6 +26,7 @@ import {
 import { lockedUnitTotalCard } from './store-units-total.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
+import { fetchHiddenCount, hiddenCard, lockedHiddenCard } from './store-hidden.js';
 
 const RECENT_DAYS = 30;
 const TREND_DAYS = 7;
@@ -194,7 +196,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -207,6 +209,8 @@ async function load(box) {
     fetchKishuRate(number),
     fetchAnnivCount(number),
     fetchMemberKishu(number),
+    fetchHiddenCount(number),
+    fetchMemberHidden(number),
   ]);
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -239,7 +243,8 @@ async function load(box) {
     aim: cutTabs([
       ['year', '直近1年', yearCard(days)],
       ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)],
-      ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')],
+      ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')
+        + (member ? hiddenCard(hiddenFull) : lockedHiddenCard(hiddenCount))],
     ]),
     kishu: cutTabs([
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],

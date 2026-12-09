@@ -183,6 +183,9 @@ async function memberFile(path) {
 // 長い期間の差枚の分布と全機種の表(形は upload_member_report.py)
 export const fetchMemberKishu = (number) => memberFile(`kishu/${number}.json`);
 
+// 登録されていない強い日と登録された特定日の比較(build_hidden.py)
+export const fetchMemberHidden = (number) => memberFile(`hidden/${number}.json`);
+
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 
