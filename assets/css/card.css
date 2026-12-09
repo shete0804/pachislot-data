@@ -416,6 +416,11 @@ h2.chip-title { font-size: 12px; }
 .near-list a { display: block; padding: 10px 0; font-weight: bold; }
 .near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
 .near-list li > span { white-space: nowrap; }
+.history-rows .year-row th { padding: 6px 4px; border-top: 0; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; text-align: left; }
+.history-rows .row-plus { background: #f1faf3; }
+.history-rows .dow-sat { color: #1a62c9; }
+.history-rows .dow-sun { color: #d33; }
+.history-rows a span { font-size: 12px; font-weight: 400; }
 .history-rows tr.report-sub td { height: auto; border-top: 0; padding-top: 0; padding-bottom: 8px; font-size: 12px; line-height: 1.5; text-align: left; white-space: normal; }
 
 /* 店×日のページ */
@@ -523,3 +528,4 @@ h2.chip-title { font-size: 12px; }
 .card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
 .card--compact .card__go::after { content: none; }
 .card--compact .card__area { display: inline-block; white-space: nowrap; }
+

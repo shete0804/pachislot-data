@@ -174,32 +174,40 @@ export async function fetchReport(number) {
   }
 }
 
-// 今年は 月/日(曜)、前の年は先頭に年を2けたで付ける(25/12/8(月))
+// 日付は 月/日(曜)。年は日が変わる所の見出し行(2025年)に出す。土は青、日は赤
 function shortDate(iso) {
   const date = toDate(iso);
-  const label = `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})`;
-  return date.getFullYear() === new Date().getFullYear() ? label : `<small>${String(date.getFullYear()).slice(2)}/</small>${label}`;
+  const dow = date.getDay();
+  const cls = dow === 6 ? ' class="dow-sat"' : dow === 0 ? ' class="dow-sun"' : '';
+  return `${date.getMonth() + 1}/${date.getDate()}<span${cls}>(${DOW[dow]})</span>`;
 }
 
 function reportTable(rows, number, report) {
-  const cells = (r) => [
-    `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
-    dayValue(r),
-    r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
-  ];
-  if (!report) return table(['日付', '平均差枚', '平均G'], rows.map(cells));
-  const winCell = (r) => {
-    const [wins, units] = report[r.date] || [];
-    if (units) return `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>`;
-    return '-';
-  };
+  const cols = report ? 4 : 3;
+  const head = ['日付', '平均差枚', '平均G', ...(report ? ['勝率'] : [])];
+  let year = '';
   const body = rows.map((r) => {
-    const best = report[r.date]?.[2];
-    return `<tr>${[...cells(r), winCell(r)].map((c) => `<td>${c}</td>`).join('')}</tr>${
-      best ? `<tr class="report-sub"><td colspan="4">${escapeHtml(best)}</td></tr>` : ''}`;
+    const parts = [];
+    if (r.date.slice(0, 4) !== year) {
+      year = r.date.slice(0, 4);
+      parts.push(`<tr class="year-row"><th colspan="${cols}">${year}年</th></tr>`);
+    }
+    const cells = [
+      `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
+      dayValue(r),
+      r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
+    ];
+    if (report) {
+      const [wins, units] = report[r.date] || [];
+      cells.push(units ? `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>` : '-');
+    }
+    parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
+    const best = report?.[r.date]?.[2];
+    if (best) parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${escapeHtml(best)}</td></tr>`);
+    return parts.join('');
   }).join('');
   return `<table class="data-table">
-    <thead><tr>${['日付', '平均差枚', '平均G', '勝率'].map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+    <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${body}</tbody>
   </table>`;
 }
@@ -243,7 +251,7 @@ export function bindHistory(root, days, number, report) {
     if (event.target.closest('a')) return;
     let row = event.target.closest('tbody tr');
     if (row?.classList.contains('report-sub')) row = row.previousElementSibling;
-    row?.querySelector('a').click();
+    row?.querySelector('a')?.click();
   });
   more.addEventListener('click', () => {
     shown += PAGE;

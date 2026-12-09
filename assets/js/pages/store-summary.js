@@ -43,7 +43,7 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails }) {
   const tail = tails[0];
   return `<div class="summary-tiles">
     ${next
-    ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}`,
+    ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
       `${escapeHtml(next.label)}・${next.ahead ? `あと${next.ahead}日` : '今日'}`)
     : tile('next', 'aim', '次の狙い目', '-')}
     ${tile('rate', 'trend', '勝率（30日）', winRate == null ? '-' : `${winRate}%`, total ? `${wins}/${total}日` : '')}
