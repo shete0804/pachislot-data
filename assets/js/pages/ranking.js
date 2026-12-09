@@ -124,7 +124,7 @@ const TABS = [
       order: byWin,
       top: 3,
       title: `${pattern.title}の強い店`,
-      sub: '勝率が高い順',
+      sub: '日付のパターン別(Nのつく日・ゾロ目など)・勝率が高い順',
       summary: (recs, days) => `過去${days}日 ${periodText(recs)}`,
       // 期間の集計に使う、期間内のそのパターンの日。集計の RPC と同じく今日も入れる
       periodDates: (days) => {
