@@ -39,20 +39,20 @@ export async function renderRankList(list, ctx) {
   if (!count) return false;
   const full = member ? (await once(`member-rank:${prefNo}`, () => fetchMemberRank(prefNo)))?.items[key] : null;
   if (!current()) return true;
-  const card = ([no, avg, rate, units], i) => storeCard({
+  const card = ([no, avg, rate, units, days], i) => storeCard({
     href: storeHref(no),
     kind: 'data',
     title: `第${i + 1}位`,
     name: storeOf(no)?.name || '',
     area: storeOf(no)?.ward || '',
-    figure: `<div class="card__figure">${diffNumberHtml(avg)} <span class="pill">勝率 ${rate}%</span> <span class="pill">延べ${units.toLocaleString('ja-JP')}台</span></div>`,
+    figure: `<div class="card__figure">${diffNumberHtml(avg)} <span class="pill">勝率 ${rate}%</span> <span class="pill">延べ${units.toLocaleString('ja-JP')}台</span>${days ? ` <span class="pill">${days}日</span>` : ''}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
   list.innerHTML = `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>
-    <p class="list-sub">${escapeHtml(pref)}・直近30日・1台の平均差枚が高い順</p>
+    <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順(台数と日数が少ない店は下げた順)</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る →</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ →</a>` : ''}`;
   if (full) {
