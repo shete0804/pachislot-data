@@ -30,3 +30,30 @@ select.addEventListener('change', () => {
   }
   document.dispatchEvent(new CustomEvent('prefchange', { detail: select.value }));
 });
+
+// 左上の☰。入口は固定メニューから写すので、どの階層のページでも行き先が合う。
+const entries = [...document.querySelectorAll('.global-nav a')];
+const menu = document.createElement('dialog');
+menu.className = 'side-menu';
+menu.setAttribute('aria-label', 'メニュー');
+menu.innerHTML = '<button type="button" class="side-menu__close">✕ 閉じる</button>';
+menu.append(...entries.map((a) => a.cloneNode(true)));
+const login = entries.at(-1).cloneNode(true); // 最後の入口がマイページ(ログイン欄がある)
+login.removeAttribute('aria-current');
+login.href += '#login';
+login.innerHTML = '<span aria-hidden="true">🔑</span><span>ログイン</span>';
+menu.append(login);
+
+const opener = document.createElement('button');
+opener.type = 'button';
+opener.className = 'menu-button';
+opener.textContent = '☰';
+opener.setAttribute('aria-label', 'メニューを開く');
+opener.addEventListener('click', () => menu.showModal());
+document.querySelector('.site-header__in').prepend(opener);
+document.body.append(menu);
+
+// 閉じる: ✕、外側、行き先を押したとき(同じページ内の移動では画面が残るため)
+menu.addEventListener('click', (e) => {
+  if (e.target === menu || e.target.closest('a, .side-menu__close')) menu.close();
+});
