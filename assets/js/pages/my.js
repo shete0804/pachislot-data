@@ -7,6 +7,7 @@ import { nextTarget, pastRecord } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
 import { buildIcs, downloadIcs, targetEntries } from '../ics.js';
 import { canPrompt, isInstalled, isIos, onInstallChange, promptInstall } from '../pwa.js';
+import { compareHtml, compareStats, lockedCompareHtml } from '../compare.js';
 
 const body = document.getElementById('login-body');
 
@@ -106,6 +107,7 @@ async function showFavorites(box) {
       ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>
         <button type="button" class="more-button" id="ics-button">📅 狙い日をカレンダーに登録(前日9時に通知)</button>`
       : '<p class="state">店ページの☆から登録できます</p>';
+    showCompare(compareBox, stores);
     if (stores.length) {
       fillNextTargets(box, stores);
       box.querySelector('#ics-button').addEventListener('click', () => {
@@ -123,7 +125,67 @@ async function showFavorites(box) {
     console.error(error);
     box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';
     box.querySelector('button').addEventListener('click', () => showFavorites(box));
+    showCompare(compareBox, null);
   }
+}
+
+// 2店比較(有料)。会員だけ、お気に入りから2店を選んで比べる。日別は選んだ店だけ読み、店ごとに覚えておく
+const daysCache = new Map();
+async function loadStats(store) {
+  if (!daysCache.has(store.slug)) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    daysCache.set(store.slug, fetchStoreDays(store.slug).then((days) => compareStats(store, days, today)));
+  }
+  try {
+    return { store, stats: await daysCache.get(store.slug) };
+  } catch (error) {
+    daysCache.delete(store.slug);
+    throw error;
+  }
+}
+
+function showCompare(box, stores) {
+  if (!member) {
+    box.innerHTML = lockedCompareHtml();
+    return;
+  }
+  if (!stores) {
+    box.innerHTML = '<p class="state">読み込めませんでした</p>';
+    return;
+  }
+  if (stores.length < 2) {
+    box.innerHTML = '<p class="state">お気に入りを2店以上登録すると比べられます</p>';
+    return;
+  }
+  const options = (selected) => stores.map((s, i) => `<option value="${i}"${i === selected ? ' selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
+  box.innerHTML = `<label class="ward-pick">店1<select name="a" aria-label="1店目">${options(0)}</select></label>
+    <label class="ward-pick">店2<select name="b" aria-label="2店目">${options(1)}</select></label>
+    <div class="cmp-result"></div>`;
+  const [selectA, selectB] = box.querySelectorAll('select');
+  const result = box.querySelector('.cmp-result');
+  let version = 0;
+  async function render() {
+    const mine = ++version;
+    const [a, b] = [stores[selectA.value], stores[selectB.value]];
+    if (a === b) {
+      result.innerHTML = '<p class="state">違う2店を選んでください</p>';
+      return;
+    }
+    result.innerHTML = '<p class="state">読み込み中…</p>';
+    try {
+      const [left, right] = await Promise.all([loadStats(a), loadStats(b)]);
+      if (mine === version) result.innerHTML = compareHtml(left, right);
+    } catch (error) {
+      console.error(error);
+      if (mine !== version) return;
+      result.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';
+      result.querySelector('button').addEventListener('click', render);
+    }
+  }
+  selectA.addEventListener('change', render);
+  selectB.addEventListener('change', render);
+  render();
 }
 
 if (email) showAccount();
@@ -133,9 +195,17 @@ document.getElementById('login').insertAdjacentHTML('afterend', `<section class=
     <div class="card__band card__band--anniv">★ お気に入り（周年が近い順）</div>
     <div class="card__body"></div>
   </section>`);
+document.getElementById('favorites').insertAdjacentHTML('afterend', `<section class="card" id="compare">
+    <div class="card__band card__band--event">⚖ 2店比較（お気に入りの2店）</div>
+    <div class="card__body"></div>
+  </section>`);
+const compareBox = document.querySelector('#compare .card__body');
 const favorites = document.querySelector('#favorites .card__body');
 if (loggedIn) showFavorites(favorites);
-else favorites.innerHTML = '<p class="state">ログインすると表示されます</p>';
+else {
+  favorites.innerHTML = '<p class="state">ログインすると表示されます</p>';
+  showCompare(compareBox, null);
+}
 
 // 閲覧履歴(この端末だけ。新しい順)
 function showHistory(box) {
@@ -154,7 +224,7 @@ function showHistory(box) {
     showHistory(box);
   });
 }
-document.getElementById('favorites').insertAdjacentHTML('afterend', `<section class="card" id="history">
+document.getElementById('compare').insertAdjacentHTML('afterend', `<section class="card" id="history">
     <div class="card__band card__band--data">🕘 閲覧履歴（この端末・新しい順）</div>
     <div class="card__body"></div>
   </section>`);

@@ -1,0 +1,46 @@
+// 店ページの機種タブ: 新台(有料)。その店にそれまで出ていない機種が現れた日を導入日にして、導入後の成績を出す。作り方は build_new_machines.py。
+// 無料は直近90日に入った新台の機種数だけ(new_machine_count/<店番号>.json = [機種数])。機種名と数字は会員だけ。
+import { paywallBox } from '../paywall.js';
+import { escapeHtml, signedMai } from '../format.js';
+import { card, locked, table } from './store-parts.js';
+
+const TITLE = '🆕 新台';
+const md = (iso) => iso.slice(5).split('-').map(Number).join('/');
+
+export async function fetchNewMachineCount(number) {
+  try {
+    const response = await fetch(new URL(`../../new_machine_count/${number}.json`, import.meta.url));
+    return response.ok ? await response.json() : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+// 会員でない人の表示。機種数は本当の値、機種名と数字はダミー
+export function lockedNewMachineCard(counts) {
+  const [count] = counts || [0];
+  if (!count) return '';
+  const dummy = [1, 2, 3].map(() => [locked('██████████', '', ''), locked('██/██', '', ''), locked('-███', '枚', 'minus'), locked('██', '%', '')]);
+  return card('data', 'new-machines', TITLE,
+    `<p class="state">直近90日に入った新台が${count}機種あります</p>`
+    + table(['機種', '導入', '平均差枚', '勝率'], dummy)
+    + paywallBox('新台の成績を見る'));
+}
+
+const rate = (v) => (v == null ? '-' : `${v}%`);
+const mai = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+
+// 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
+export function newMachineCard(full) {
+  if (!full?.list?.length) return '';
+  const rows = full.list.map((m) => [
+    `${escapeHtml(m.machine)}<small>${m.units}台</small>`,
+    `${md(m.from)}<small>${m.days}日目</small>`,
+    `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '-' : signedMai(m.storeAvg)}</small>`,
+    `${rate(m.win)}<small>店平均 ${rate(m.storeWin)}</small>`,
+  ]);
+  const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';
+  return card('data', 'new-machines', `${TITLE}(${md(full.asof)}まで・導入が新しい順)`,
+    table(['機種', '導入', '導入後の平均差枚', '勝率'], rows) + more);
+}

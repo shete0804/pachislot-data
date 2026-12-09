@@ -1,8 +1,10 @@
 // 店ページの特定日タブ: 傾向の傾向(有料)。過去データの検証(docs/trend_of_trend_result.txt)で差が出た2つだけ。
 //   変化: 直近90日の特定日のプラス率が、その前の9か月から20ポイント以上動いた(検証では変化の約44%が次の1か月も続いた)
 //   ずらし: 周年日の翌日も強い(検証では周年の翌日は普通の日より約+10ポイント)
+//   癖の変化: 強い曜日が変わった・強くなった機種(habit_change.py。検証 docs/habit_change_result.txt)
 // 作り方は build_trend_change.py。無料は件数だけ(change_count/<店番号>.json = [件数])。数字と中身は会員だけ。
 import { paywallBox } from '../paywall.js';
+import { escapeHtml, signedMai } from '../format.js';
 import { card, locked, table } from './store-parts.js';
 
 const TITLE = '🔄 傾向の傾向';
@@ -33,7 +35,7 @@ export function lockedChangeCard(counts) {
 
 // 会員の表示。full = member_out/change/<店番号>.json(build_trend_change.py)
 export function changeCard(full) {
-  if (!full || !(full.change || full.next)) return '';
+  if (!full || !(full.change || full.next || full.weekday || full.machine?.length)) return '';
   const parts = [];
   if (full.change) {
     const c = full.change;
@@ -50,6 +52,22 @@ export function changeCard(full) {
       `${n.anniv_plus}/${n.years}年プラス`,
       pct(n.base),
     ]])}`);
+  }
+  if (full.weekday) {
+    const w = full.weekday;
+    const row = (day, recent, before, n1, n2) => [`${day}曜`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
+    parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(プラス率)', '直近90日', 'その前9か月'], [
+      row(`${w.now}`, w.now_recent, w.now_before, w.recent_n, w.before_n),
+      row(`${w.was}`, w.was_recent, w.was_before, 0, 0),
+    ])}`);
+  }
+  if (full.machine?.length) {
+    parts.push(`<h3 class="data-sub">強くなった機種</h3>${table(['機種(平均差枚)', '直近90日', 'その前9か月', '変化'], full.machine.map((m) => [
+      escapeHtml(m.name),
+      `${signedMai(m.recent)}<small>(${m.recent_n}日)</small>`,
+      `${signedMai(m.before)}<small>(${m.before_n}日)</small>`,
+      `<span class="${cls(m.diff)}">${signedMai(m.diff)}</span>`,
+    ]))}`);
   }
   return card('event', 'trend-change', TITLE, parts.join(''));
 }

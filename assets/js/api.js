@@ -211,6 +211,12 @@ export const fetchMemberEvidence = (number) => memberFile(`evidence/${number}.js
 // 傾向の傾向(特定日の強さの変化・周年の翌日。build_trend_change.py)
 export const fetchMemberChange = (number) => memberFile(`change/${number}.json`);
 
+// 凹み台リスト(同じ機種で負けが続いている台。build_dent_units.py)
+export const fetchMemberDent = (number) => memberFile(`dent/${number}.json`);
+
+// 新台の成績(その店に新しく入った機種の導入後の数字。build_new_machines.py)
+export const fetchMemberNewMachine = (number) => memberFile(`new_machine/${number}.json`);
+
 // 機種・シリーズの全順位(形は v2_build/series.py)
 export const fetchMemberRank = (prefNo) => memberFile(`machine/${prefNo}.json`);
 

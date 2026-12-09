@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberEvidence, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -26,6 +26,8 @@ import {
   fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, rateOptions,
 } from './store-kishu.js';
 import { lockedUnitTotalCard } from './store-units-total.js';
+import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
+import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
@@ -198,7 +200,7 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull] = await Promise.all([
+  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
@@ -219,6 +221,10 @@ async function load(box) {
     fetchMemberReal(number),
     fetchEvidenceCount(number),
     fetchMemberEvidence(number),
+    fetchDentCount(number),
+    fetchMemberDent(number),
+    fetchNewMachineCount(number),
+    fetchMemberNewMachine(number),
   ]);
   const real = realIndex[number];
   if (!days.length) {
@@ -274,11 +280,13 @@ async function load(box) {
       ['kmonth', '月間<span>累計</span>', kishuMonthCard(kishuMonth, full)],
       ['krate', '推移', kishuRateCard(kishuRate, undefined, undefined, full)],
       ['kbest', '優秀<span>回数</span>', machineCard(report)],
+      ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]),
     daiban: cutTabs([
       ['tails', '末尾', tailCard(report)],
       ['matrix', '大盤×<span>末日</span>', lockedTailMatrixCard()],
       ['units', '台番<span>累計</span>', lockedUnitTotalCard()],
+      ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]),
     trend: cutTabs([
       ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
