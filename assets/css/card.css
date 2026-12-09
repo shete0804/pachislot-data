@@ -1,3 +1,10 @@
+/* 店ページの札(好調・苦戦中・データ少なめ)。色は classic.html と同じ */
+.status-badges { margin: 0 0 8px; }
+.status-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: bold; }
+.status-badge--good { background: #d32f2f; }
+.status-badge--bad { background: #757575; }
+.status-badge--few { background: #999; }
+
 /* お気に入り: 店ページの☆ボタンとマイページの一覧 */
 .fav-button {
   display: block;

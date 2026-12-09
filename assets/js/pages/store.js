@@ -58,6 +58,15 @@ function recentCard(days) {
   return card('data', 'recent', '📊 直近30日', summary + trend + daily);
 }
 
+// 店名の下の札。条件は classic.html の renderStoreStatusBadges と同じ(直近30日の日が無い店には出さない)
+function statusBadges(winRate, total) {
+  if (!total) return '';
+  const badge = (kind, text) => `<span class="status-badge status-badge--${kind}">${text}</span>`;
+  if (total < 5) return badge('few', 'データ少なめ');
+  if (winRate >= 60) return badge('good', '好調');
+  return winRate <= 30 ? badge('bad', '苦戦中') : '';
+}
+
 // 県の店の直近30日を日数で重みをつけて合算する
 // storeRate は直近30日の表と同じ、自店の日別から出した勝率
 function prefCard(pref, slug, stores, ranking, storeRate, recent) {
@@ -210,6 +219,8 @@ async function load(box) {
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
   const best = bestCounts(report);
+  const badges = statusBadges(storeRate, recent.length);
+  if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
   const entries = patternEntries(store, days, annivValues);
   let weeksBack = 0;
   let kishuCond;
