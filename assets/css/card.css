@@ -576,3 +576,11 @@ h2.chip-title { font-size: 12px; }
 .list-title .grade { font-size: 12px; }
 .real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .card__side .real-tag { margin: 2px 0 0; }
+
+/* 今週の周年ランキングの共有画像 */
+.share { margin: 16px 0 0; }
+.share__title { margin: 0 0 8px; font-size: 16px; }
+.share__img { display: block; width: 100%; max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.share__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; max-width: 720px; margin: 10px 0 0; }
+.share__btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: bold; text-decoration: none; cursor: pointer; }
+.sub-tabs--three button[data-key="week"] { grid-column: 1 / -1; }

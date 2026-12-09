@@ -7,6 +7,7 @@ import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchMember
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
+import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
 import { byKana, fold, loadIndex, tokensOf } from '../search.js';
@@ -160,6 +161,7 @@ const TABS = [
   },
   { key: 'machine', label: '機種別', pick: '機種' },
   { key: 'series', label: 'シリーズ別', pick: 'シリーズ' },
+  { key: 'week', label: '今週の周年(画像でシェア)', week: true },
 ];
 
 const app = document.getElementById('app');
@@ -447,8 +449,14 @@ async function render() {
     : '';
   dayNav.hidden = !tab.daily;
   list.innerHTML = '<p class="state">読み込み中...</p>';
-  wardSelect.parentElement.hidden = Boolean(tab.pick); // 機種別・シリーズ別は県ごと
+  wardSelect.parentElement.hidden = Boolean(tab.pick || tab.week); // 機種別・シリーズ別・今週の周年は県ごと
   try {
+    if (tab.week) {
+      const box = document.createElement('div');
+      list.replaceChildren(box);
+      await weekList(box)(pref, new Date());
+      return;
+    }
     if (tab.pick) {
       await renderPick(mine, tab);
       return;

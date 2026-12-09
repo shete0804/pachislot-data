@@ -3,6 +3,7 @@ import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
+import { showShare } from './share-image.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 const RECENT = 6; // 会員のカードに出す回数(周年は年数)
@@ -57,6 +58,8 @@ export async function rankByLast(targets) {
   return targets.sort((a, b) => (key(b) === key(a) ? Number(b.anniv) - Number(a.anniv) : key(b) - key(a)));
 }
 
+const weekEnd = (from) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
+
 // 今日から7日先まで(今のサイトの「今週の周年」と同じ範囲)が周年の店。1店は1回だけ出る
 async function loadWeek(pref, from) {
   const stores = await fetchStores(pref);
@@ -91,7 +94,7 @@ function toCard(t, index, ranked, pref, date, numbers) {
 
 // list の中身を描く関数を返す。後から呼んだ分が勝つ
 // load で対象の店を読み、heading で見出し、empty で0店のときの文を作る
-function storeList(list, { load, heading, empty }) {
+function storeList(list, { load, heading, empty, after }) {
   const storeNumbers = fetchStoreNumbers();
   let seq = 0;
   return async function render(pref, date) {
@@ -118,6 +121,7 @@ function storeList(list, { load, heading, empty }) {
     list.innerHTML = heading(escapeHtml(pref), date, targets);
     // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
     moreList(list, targets.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers)), storeCard);
+    after?.(list, targets, pref, date);
   };
 }
 
@@ -143,5 +147,19 @@ export const dayList = (list) => storeList(list, {
       <h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
       <p class="list-sub">${pref}・前回の差枚が多い順</p>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
+});
+
+// 今週(今日から7日先まで)の周年の店を、前回の平均差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す
+export const weekList = (list) => storeList(list, {
+  load: loadWeek,
+  heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>
+      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の平均差枚が多い順</p>
+      <div class="share"></div>`,
+  empty: (pref) => `${pref}の今週に周年日の店はありません`,
+  after: (box, targets, pref, from) => {
+    const rows = targets.filter((t) => t.last?.avg_diff != null)
+      .map((t) => ({ name: t.store.name, date: t.date, avg: t.last.avg_diff }));
+    showShare(box.querySelector('.share'), rows, { pref, from, to: weekEnd(from) });
+  },
 });
 
