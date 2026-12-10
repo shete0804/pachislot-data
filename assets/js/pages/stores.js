@@ -1,4 +1,4 @@
-// ③ 店を探す: 県 → 市区 → 店の順に絞る一覧と、キーワードの絞り込み。
+// ③ 店を探す: 地方 → 県(複数) → 市区町村(県が1つの時だけ・複数)の順に絞る一覧と、キーワードの絞り込み。
 // 上部の検索窓で決定したとき(?q=)は、検索結果の全件を出す。
 // 店と県は今のサイト(index.html)と同じ DB の stores。市区は店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。
 import { fetchAllStores, fetchStoreNumbers } from '../api.js';
@@ -11,6 +11,17 @@ import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLi
 const ALL = 'all';   // 県の全部の店
 const NONE = 'none'; // 市区が分からない店
 const LIST_STEP = 20; // 「もっと見る」1回分
+
+// 地方 → 県。ヘッダーの県の選択肢にある県だけを出す(全国に広げても表だけ足せばよい)
+const REGIONS = [
+  ['北海道・東北', ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県']],
+  ['関東', ['東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県']],
+  ['甲信越・北陸', ['新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県']],
+  ['東海', ['愛知県', '静岡県', '岐阜県', '三重県']],
+  ['近畿', ['大阪府', '京都府', '兵庫県', '滋賀県', '奈良県', '和歌山県']],
+  ['中国・四国', ['鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県']],
+  ['九州・沖縄', ['福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県']],
+];
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
@@ -27,6 +38,7 @@ app.insertAdjacentHTML('beforeend', `<div class="tiers">${tier('kind', '探し�
 app.append(box);
 
 let seq = 0;
+let syncing = false; // 県のボタンからヘッダーの県を合わせている間は prefchange で作り直さない
 
 function showError(target, retry) {
   target.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
@@ -99,11 +111,11 @@ function daysHtml({ anniversary_date: anniv, event_days: events }) {
 }
 
 // 店番号がまだ無い店は店ページが無いので、押せない見た目で出す
-function storeRow(store) {
+function storeRow(store, withPref = false) {
   const tag = store.no ? 'a' : 'div';
   return `<${tag} class="result${store.no ? '' : ' result--off'}"${store.no ? ` href="${storeUrl(store.no)}"` : ''}>
     <span class="result__name">${escapeHtml(store.name)}</span>
-    ${store.ward ? `<span class="result__area">${escapeHtml(store.ward)}</span>` : ''}${daysHtml(store)}
+    ${store.ward ? `<span class="result__area">${escapeHtml(withPref ? `${store.pref} ${store.ward}` : store.ward)}</span>` : ''}${daysHtml(store)}
   </${tag}>`;
 }
 
@@ -118,46 +130,44 @@ function setUrl(values, push = false) {
   history[push ? 'pushState' : 'replaceState'](null, '', url);
 }
 
-// 選んでいる県の中の表示(市区の選択 / 店の一覧 / 絞り込みの結果)
-function renderStep(stores, step, input) {
-  const pref = prefSelect.value;
-  const wards = wardCounts(stores);
-  // URL の市区が今の県に無ければ、市区の選択を出す
-  const asked = param('ward');
-  const ward = asked === ALL || wards.some(([key]) => key === asked) ? asked : '';
-  const one = ward && ward !== ALL;
-  const inWard = one ? stores.filter((s) => wardKey(s) === ward) : stores;
-  const place = one ? `${pref} ${wardLabel(ward)}` : pref;
-  input.placeholder = one ? `${wardLabel(ward)}の店名で絞り込む` : `${pref}の店名・市区で絞り込む`;
+// 選んでいる県の中の表示(市区町村の選択 / 店の一覧 / 絞り込みの結果)。
+// 市区町村は県が1つの時だけ。URL の ward は選んだ市区町村のカンマ区切り(all = 県の全部)
+function renderStep(stores, step, input, prefs) {
+  const single = prefs.length === 1;
+  const pref = prefs.join('・');
+  const wards = single ? wardCounts(stores) : [];
+  const asked = param('ward').split(',').filter(Boolean);
+  const all = single && asked.includes(ALL);
+  const picked = single && !all ? asked.filter((key) => wards.some(([w]) => w === key)) : [];
+  const inWard = picked.length ? stores.filter((s) => picked.includes(wardKey(s))) : stores;
+  const place = picked.length ? `${pref} ${picked.map(wardLabel).join('・')}` : pref;
+  input.placeholder = picked.length ? `${place}の店名で絞り込む` : `${pref}の店名${single ? '・市区町村' : ''}で絞り込む`;
   const tokens = tokensOf(input.value);
+  const listed = !single || all || picked.length || tokens.length; // 一覧まで出すか(県が1つで市区町村が未選択の間は選択だけ)
 
-  step.innerHTML = ward ? '<button type="button" class="back-button">← 市区を選び直す</button>' : '';
-  step.querySelector('.back-button')?.addEventListener('click', () => {
-    input.value = '';
-    setUrl({ ward: '', k: '' }, true);
-    renderStep(stores, step, input);
-  });
-
-  if (tokens.length || ward) {
-    const hits = tokens.length
-      ? inWard.filter((s) => tokens.every((t) => s.nameKey.includes(t) || s.areaKey.includes(t)))
-      : inWard;
-    step.insertAdjacentHTML('beforeend', hits.length
-      ? `<h2 class="list-title">${escapeHtml(place)}の店</h2><p class="list-sub" data-count="${hits.length}">${hits.length}店・店名順</p>`
-      : `<p class="state" data-count="0">${escapeHtml(place)}に当てはまる店はありません</p>`);
-    if (hits.length) moreList(step, hits, storeRow, LIST_STEP);
-    return;
+  step.innerHTML = '';
+  if (single) {
+    const label = `市区町村(${escapeHtml(pref)} ${stores.length}店・店が多い順・複数選べる)`;
+    step.insertAdjacentHTML('beforeend', `<div class="lv lv3"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
+      <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${count}店</small></button>`).join('')}</div>`)}</div></div>`);
+    for (const button of step.querySelectorAll('button[data-ward]')) {
+      button.addEventListener('click', () => {
+        const key = button.dataset.ward;
+        const next = key === ALL ? (all ? [] : [ALL]) : (picked.includes(key) ? picked.filter((w) => w !== key) : [...picked, key]);
+        setUrl({ ward: next.join(',') }, true);
+        renderStep(stores, step, input, prefs);
+      });
+    }
   }
 
-  step.insertAdjacentHTML('beforeend', `<div class="tiers">${tier('area', `市区(${escapeHtml(pref)} ${stores.length}店・店が多い順)`, `<button type="button" class="more-button all-button" data-ward="${ALL}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
-    <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}">${escapeHtml(wardLabel(key))}<small>${count}店</small></button>`).join('')}</div>`)}</div>`);
-  for (const button of step.querySelectorAll('button[data-ward]')) {
-    button.addEventListener('click', () => {
-      setUrl({ ward: button.dataset.ward }, true);
-      renderStep(stores, step, input);
-      input.scrollIntoView({ block: 'start' });
-    });
-  }
+  if (!listed) return;
+  const hits = tokens.length
+    ? inWard.filter((s) => tokens.every((t) => s.nameKey.includes(t) || s.areaKey.includes(t)))
+    : inWard;
+  step.insertAdjacentHTML('beforeend', hits.length
+    ? `<h2 class="list-title">${escapeHtml(place)}の店</h2><p class="list-sub" data-count="${hits.length}">${hits.length}店・店名順</p>`
+    : `<p class="state" data-count="0">${escapeHtml(place)}に当てはまる店はありません</p>`);
+  if (hits.length) moreList(step, hits, single ? storeRow : (store) => storeRow(store, true), LIST_STEP);
 }
 
 // ---- 地図と現在地から近い順(現在地は端末の中だけで使い、送らない) ----
@@ -252,6 +262,14 @@ function setupGeo(tools, out, all, stores, pref) {
   });
 }
 
+const regionOf = (pref) => (REGIONS.find(([, list]) => list.includes(pref)) || [])[0] || '';
+
+// 選んでいる県(複数)。URL の p(カンマ区切り)→ 無ければヘッダーの県
+function selectedPrefs(options) {
+  const asked = param('p').split(',').filter((p) => options.includes(p));
+  return asked.length ? asked : [prefSelect.value];
+}
+
 async function renderBrowse() {
   const mine = ++seq;
   box.innerHTML = '<p class="state">読み込み中...</p>';
@@ -264,32 +282,53 @@ async function renderBrowse() {
     return;
   }
   if (mine !== seq) return;
-  const pref = prefSelect.value;
-  const stores = all.filter((s) => s.pref === pref);
-  const prefs = [...prefSelect.options].map((o) => o.value);
+  const options = [...prefSelect.options].map((o) => o.value);
+  const prefs = selectedPrefs(options);
+  const regions = REGIONS.map(([name, list]) => [name, list.filter((p) => options.includes(p))]).filter(([, list]) => list.length);
+  const count = (list) => all.filter((s) => list.includes(s.pref)).length;
+  const region = regions.some(([name]) => name === param('r')) ? param('r') : regionOf(prefs[0]);
+  const regionPrefs = (regions.find(([name]) => name === region) || [, []])[1];
+  const stores = all.filter((s) => prefs.includes(s.pref));
+  const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
 
-  box.innerHTML = `<div class="tiers">${tier('cond', '県', `<div class="chips chips--pref">${prefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${p === pref}">${p}<small>${all.filter((s) => s.pref === p).length}店</small></button>`).join('')}</div>`)}</div>
+  box.innerHTML = `<div class="lv lv1"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `${picks(name)}県選択中・` : ''}${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
+    <div class="lv lv2"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
     <div class="geo-tools"><button type="button" class="more-button" data-geo="near">📍 現在地から近い順</button><button type="button" class="more-button" data-geo="map">🗺 地図で見る</button></div>
     <div class="geo-box" hidden></div>
-    <input type="search" class="filter" aria-label="一覧を店名・市区で絞り込む" autocomplete="off" enterkeyhint="done">
+    <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
-  setupGeo(box.querySelector('.geo-tools'), box.querySelector('.geo-box'), all, stores, pref);
+  setupGeo(box.querySelector('.geo-tools'), box.querySelector('.geo-box'), all, stores, prefs.join('・'));
   const input = box.querySelector('.filter');
   const step = box.querySelector('.step');
   input.value = param('k');
   input.addEventListener('input', () => {
     setUrl({ k: input.value.trim() });
-    renderStep(stores, step, input);
+    renderStep(stores, step, input, prefs);
   });
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') input.blur(); });
-  for (const button of box.querySelectorAll('button[data-pref]')) {
+  for (const button of box.querySelectorAll('button[data-region]')) {
     button.addEventListener('click', () => {
-      if (button.dataset.pref === prefSelect.value) return;
-      prefSelect.value = button.dataset.pref;
-      prefSelect.dispatchEvent(new Event('change')); // 保存と prefchange は nav.js
+      setUrl({ r: button.dataset.region }, true);
+      renderBrowse();
     });
   }
-  renderStep(stores, step, input);
+  for (const button of box.querySelectorAll('button[data-pref]')) {
+    button.addEventListener('click', () => {
+      const pref = button.dataset.pref;
+      const next = prefs.includes(pref) ? prefs.filter((p) => p !== pref) : [...prefs, pref];
+      if (!next.length) return; // 県は最低1つ残す
+      // 県が変わると市区町村の選択は意味が変わるので外す。県が1つになったらヘッダーの県も合わせる
+      setUrl({ p: next.length > 1 ? next.join(',') : '', ward: '', k: '', r: region }, true);
+      if (next.length === 1 && next[0] !== prefSelect.value) {
+        syncing = true;
+        prefSelect.value = next[0];
+        prefSelect.dispatchEvent(new Event('change')); // 保存は nav.js
+        syncing = false;
+      }
+      renderBrowse();
+    });
+  }
+  renderStep(stores, step, input, prefs);
 }
 
 // ---- 機種で / シリーズで(置いている店は全部無料) ----
@@ -381,7 +420,8 @@ if (mode) {
   renderSearch();
 } else {
   document.addEventListener('prefchange', () => {
-    setUrl({ ward: '', k: '' });
+    if (syncing) return;
+    setUrl({ p: '', r: '', ward: '', k: '' }); // ヘッダーで県を変えたら、その県1つに戻す
     renderBrowse();
   });
   window.addEventListener('popstate', renderBrowse);

@@ -683,4 +683,19 @@ h2.chip-title { font-size: 12px; }
 .tier .sub-tabs--flex :is(button, a) { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
 @media (min-width: 768px) { .tiers { max-width: 720px; } }
 
+/* 店を探す: 地方(大・紺)→県(中・緑)→市区町村(小・橙)。下の階層ほど字が小さく、左の縦線で入れ子を示す(2026-12-10) */
+.tier--region { --tier: #1e3a8a; }
+.lv2 { margin-left: 10px; padding-left: 8px; border-left: 3px solid #0f766e; }
+.lv3 { margin-left: 20px; padding-left: 8px; border-left: 3px solid #b45309; }
+.lv1 .tier__label { font-size: 14px; }
+.lv1 .tier .chips button { min-height: 52px; font-size: 17px; }
+.lv1 .chips--region { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.lv2 .tier__label { font-size: 12px; }
+.lv2 .tier .chips button { min-height: 44px; font-size: 14px; }
+.lv3 .tier__label { font-size: 11px; }
+.lv3 .tier .chips button { min-height: 38px; font-size: 12px; }
+.lv3 .tier .all-button { font-size: 12px; border: 2px solid var(--tier); background: #fff; color: var(--tier); }
+.lv3 .tier .all-button[aria-pressed="true"] { background: var(--tier); color: #fff; }
+.lv1 .tier, .lv2 .tier, .lv3 .tier { border-bottom: 0; }
+
 .cal-past { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #555; margin: 4px 0 8px; }
