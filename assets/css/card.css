@@ -653,3 +653,7 @@ h2.chip-title { font-size: 12px; }
 .cmp-table td.cmp-best { background: var(--event-bg); font-weight: bold; }
 #compare .paywall { margin: 8px 0 0; }
 @media (min-width: 768px) { .cmp-table { max-width: 720px; } }
+
+/* 一覧の見出し帯(計画書7章: 色付きの帯+一言の見出し) */
+.list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.list-band .list-title, .list-band .list-sub { color: #fff; }

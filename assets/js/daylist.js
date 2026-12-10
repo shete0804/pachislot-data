@@ -145,8 +145,7 @@ function daySummary(date, targets) {
 export const dayList = (list) => storeList(list, {
   load: loadDay,
   heading: (pref, date, targets) => `${daySummary(date, targets)}
-      <h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2>
-      <p class="list-sub">${pref}・前回の差枚が多い順</p>`,
+      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub">${pref}・前回の差枚が多い順</p></div>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
   // 朝の抽選まとめ: 抽選の時間が分かる店だけ、見出しの下(店のカードの上)に
   after: (box, targets, pref, date, numbers) => {
