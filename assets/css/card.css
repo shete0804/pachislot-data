@@ -1,0 +1,683 @@
+/* 店ページの札(好調・苦戦中・データ少なめ)。色は classic.html と同じ */
+.status-badges { margin: 0 0 8px; }
+.status-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: bold; }
+.status-badge--good { background: #d32f2f; }
+.status-badge--bad { background: #757575; }
+.status-badge--few { background: #999; }
+
+/* お気に入り: 店ページの☆ボタンとマイページの一覧 */
+.fav-button {
+  display: block;
+  min-height: 40px;
+  margin: 0 0 12px;
+  padding: 6px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.fav-button[aria-pressed="true"] { background: var(--anniv-bg); color: var(--anniv-ink); }
+.fav-list { margin: 0; padding: 0; list-style: none; }
+.fav-list li + li { border-top: 1px solid var(--soft); }
+.fav-list li > * { display: flex; align-items: center; gap: 8px; padding: 8px 0; color: inherit; text-decoration: none; }
+.fav-list small { display: block; font-size: 11px; font-weight: normal; }
+.fav-list__name { flex: 1; min-width: 0; font-weight: bold; overflow-wrap: anywhere; }
+.fav-list__when { text-align: right; white-space: nowrap; }
+.fav-list__next { margin-top: 2px; color: var(--anniv-ink); font-weight: bold; }
+
+/* アノスロ型のカード部品: 太い黒枠の角丸カード+色の帯 */
+.card {
+  position: relative;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.card__band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  background: var(--soft);
+  font-weight: bold;
+}
+.card__band--anniv { background: var(--anniv-bg); color: var(--anniv-ink); }
+.card__band--event { background: var(--event-bg); color: var(--event-ink); }
+.card__band--data  { background: var(--data-bg);  color: var(--data-ink); }
+
+.card__body { padding: 8px 10px; }
+
+.card__name { margin-top: 4px; font-size: 16px; font-weight: bold; }
+
+.big-num { font-size: 24px; font-weight: bold; }
+
+.pill {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 11px;
+  font-weight: bold;
+}
+.pill--rank { background: var(--rank-bg); color: var(--rank-ink); }
+.pill--data { background: var(--data-bg); color: var(--data-ink); }
+
+/* カード下の「タップで〜 →」。カード全体が押せる */
+.card__go {
+  display: block;
+  padding: 8px 10px 10px;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: bold;
+  text-decoration: none;
+}
+.card__go::after { content: " →"; }
+.card--link .card__go::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.tile { padding: 7px; border-radius: 10px; background: var(--soft); }
+.tile small { display: block; color: var(--sub); font-size: 11px; }
+
+.more-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.more-button::after { content: " ↓"; }
+summary.more-button { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
+.more-button[hidden] { display: none; }
+#retry::after { content: none; }
+
+.card__band--pay { background: var(--pay-bg); color: var(--pay-ink); }
+.card__area { color: var(--sub); font-size: 12px; }
+.card__figure { margin-top: 4px; }
+
+/* 入口の中の小タブ */
+.sub-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.sub-tabs button {
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+.sub-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.sub-tabs button span { display: inline-block; }
+
+.day-summary { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; text-align: center; }
+.day-summary > div { padding: 8px 4px; border: 1px solid color-mix(in srgb, var(--sub) 35%, transparent); border-radius: 8px; }
+.day-summary dt { color: var(--sub); font-size: 12px; }
+.day-summary dd { margin: 0; font-size: 22px; font-weight: 700; }
+.day-summary small { margin-left: 2px; font-size: 12px; font-weight: 400; }
+.list-title { margin: 0; font-size: 17px; }
+.list-sub { margin: 0 0 10px; color: var(--sub); font-size: 12px; }
+.state { color: var(--sub); text-align: center; }
+.member-list { margin: 0; padding-left: 1.2em; }
+
+/* 店ページの項目表 */
+.info-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.info-table th,
+.info-table td { padding: 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.info-table tr:first-child > * { border-top: 0; }
+.info-table.sum-list th { width: 8em; }
+.sum-list td { font-weight: 700; }
+.sum-list small { margin-left: 2px; color: var(--sub); font-size: 11px; font-weight: 400; }
+.info-table th { width: 5.5em; color: var(--sub); font-size: 12px; font-weight: normal; }
+.pill--event { background: var(--event-bg); color: var(--event-ink); }
+.map-link { display: inline-block; padding: 6px 0 2px; font-weight: bold; }
+
+/* 日ページの前日・翌日と、①の「ほかの日」 */
+.day-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.day-nav a,
+.day-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  color: var(--link);
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+}
+.day-link { margin: 0 0 12px; }
+.day-link[hidden] { display: none; }
+
+/* ①の小タブは4つ。狭い画面でも「カレンダー」が折れないように */
+.sub-tabs--four button { padding: 2px 0; line-height: 1.25; white-space: nowrap; }
+.sub-tabs--four button span { display: inline-block; }
+@media (max-width: 359px) {
+  .sub-tabs--four button { font-size: 12px; }
+}
+@media (max-width: 479px) {
+  .sub-tabs--four button span { display: block; }
+}
+
+/* ①のカレンダー。日のマスはどれも押せる(黒枠) */
+.cal-fold { margin: 0 0 6px; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0 10px 4px; }
+.cal-fold__title { margin: 0 0 8px; padding: 10px 0; border-bottom: 1px solid var(--line, #ddd); font-size: 14px; }
+.cal-nav--week .cal-nav__title { font-size: 15px; }
+.cond-heading { margin: 18px 0 8px; padding-top: 14px; border-top: 3px solid var(--line, #ddd); font-size: 16px; }
+.cal-nav { align-items: center; margin-bottom: 8px; }
+.cal-nav__title { margin: 0; font-size: 17px; text-align: center; }
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 12px;
+}
+.cal__dow { color: var(--sub); font-size: 11px; font-weight: bold; text-align: center; }
+.cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 2px 0;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cal__day--today { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.cal__anniv {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--anniv-bg);
+  color: var(--anniv-ink);
+  font-size: 10px;
+  font-weight: bold;
+}
+.cal__all { color: var(--link); font-size: 10px; }
+/* 「周年14店」「特定日14店」は日の枠(375pxで約48px)に収める。320pxでは2行に折り返す */
+.cal__anniv, .cal__all { font-size: 9px; letter-spacing: -0.03em; }
+@media (max-width: 340px) {
+  .cal__day { white-space: normal; }
+  .cal__anniv, .cal__all { text-align: center; line-height: 1.15; }
+}
+.cal__top { font-size: 10px; font-weight: bold; }
+.cal__top--plus { color: #1a7f37; }
+.cal__top--minus { color: #c62828; }
+
+/* ②の条件の選択(月・日・曜日)。店が無い条件は点線で押せない */
+.chip-title { margin: 0 0 4px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.chips--week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.chips--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chips--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chips button {
+  min-height: 44px;
+  padding: 2px 0;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chips button small { display: block; color: var(--sub); font-size: 10px; font-weight: normal; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.chips button[aria-pressed="true"] small { color: #fff; }
+.chips button:disabled { border: 1px dashed var(--line); color: #aaa; cursor: default; }
+.chips button:disabled small { color: #aaa; }
+
+/* ③の県・市区の選択と、一覧の絞り込み */
+h2.chip-title { font-size: 12px; }
+.chips--pref { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips--ward { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.chips--ward button { white-space: normal; }
+.filter {
+  width: 100%;
+  height: 40px;
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと iPhone が入力時に拡大する */
+  scroll-margin-top: calc(var(--header-h) + 12px);
+}
+.all-button::after { content: " →"; }
+.back-button {
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--link);
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+@media (min-width: 768px) {
+  .filter { scroll-margin-top: calc(var(--header-h) + 56px); }
+}
+
+#member { scroll-margin-top: calc(var(--header-h) + 12px); }
+@media (min-width: 768px) {
+  #member { scroll-margin-top: calc(var(--header-h) + 56px); }
+}
+
+/* ④の市区の選択と、日別の日付送り */
+.ward-pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.ward-pick select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px 未満だと iPhone が拡大する */
+}
+.date-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; margin: 0 0 6px; }
+.date-nav--two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+.date-nav button,
+.date-nav input {
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.date-nav button { padding: 0 10px; color: var(--link); font-weight: bold; white-space: nowrap; cursor: pointer; }
+.date-nav input { width: 100%; min-width: 0; padding: 0 6px; font-size: 16px; }
+.date-nav button:disabled { border: 1px dashed var(--line); color: #aaa; cursor: default; }
+
+/* PC: カードと店の行は2列(1100px 以上は3列)。ボタンや入力欄は横に伸ばしすぎない */
+@media (min-width: 768px) {
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  /* 同じ行のカードは高さがそろうので、「タップで〜」は下端に寄せる */
+  .card-grid > .card { display: flex; flex-direction: column; }
+  .card-grid > .card > .card__go { margin-top: auto; }
+
+  /* 店ページは項目のカードを2列 */
+  main:has(> .card[data-card]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-content: start;
+    align-items: start;
+  }
+  main:has(> .card[data-card]) > .page-title { grid-column: 1 / -1; }
+
+  .sub-tabs, .day-nav, .day-link, .ward-pick, .date-nav, .filter, .chips--week, .chips--two, .chips--three, .all-button, .cal, #member { max-width: 720px; }
+  .chips:not([class*="chips--"]) { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .chips--pref { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .more-button:not(.all-button) { max-width: 480px; margin-inline: auto; }
+}
+@media (min-width: 1100px) {
+  .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 店ページの出玉データ */
+#store-data { grid-column: 1 / -1; min-width: 0; }
+.data-title { margin: 8px 0 10px; font-size: 16px; }
+.data-title small { margin-left: 8px; color: var(--sub); font-size: 12px; font-weight: normal; }
+.data-sub { margin: 10px 0 2px; font-size: 13px; }
+.data-note { margin: 6px 0 0; color: var(--sub); font-size: 12px; }
+.data-table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.data-table th,
+.data-table td { padding: 5px 1px; border-top: 1px solid var(--line); font-size: 13px; }
+.data-table th { border-top: 0; color: var(--sub); font-size: 11px; font-weight: normal; }
+.data-table small { display: block; color: var(--sub); font-size: 10px; white-space: nowrap; }
+#store-data .paywall { margin: 8px 0 0; }
+.locked { display: inline-block; filter: blur(5px); user-select: none; }
+.day-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.day-chips li { padding: 2px 8px; border-radius: 8px; background: var(--soft); font-size: 12px; white-space: nowrap; }
+.count-select { min-height: 36px; margin-left: auto; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; text-align: center; }
+.stat-tiles .tile { padding: 6px 2px; }
+.stat-tiles b { display: block; font-size: 17px; white-space: nowrap; }
+.scatter { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
+.scatter text { fill: #999; font-size: 10px; }
+.heat-label { margin: 0 0 4px; font-weight: bold; text-align: center; }
+.heat-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.heat { overflow: hidden; padding: 2px 0; border-radius: 6px; font-size: 11px; line-height: 1.35; text-align: center; white-space: nowrap; }
+.heat b { display: block; }
+.heat--0 { background: #ffcdd2; color: #b71c1c; }
+.heat--1 { background: #c8e6c9; color: #1b5e20; }
+.heat--2 { background: #81c784; color: #1b5e20; }
+.heat--3 { background: #43a047; color: #fff; }
+.heat--4 { background: #1b5e20; color: #fff; }
+.heat--none { background: #eee; color: #666; }
+.chips--wd { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.history-rows { margin-bottom: 8px; }
+.history-rows tbody tr { cursor: pointer; }
+.history-rows tbody tr:active { background: var(--soft); }
+.history-rows td { height: 40px; }
+.history-rows th:first-child { width: 36%; }
+.history-rows a { display: block; padding: 8px 0; color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.history-rows a small { display: inline; font-size: 11px; font-weight: 400; }
+.history-rows a::after { content: " ›"; color: var(--sub); }
+#store-data .more-button { margin: 8px 0 0; }
+#store-data .more-button[hidden] { display: none; }
+#store-data [data-compare]::after { content: none; }
+.compare-panel .chips { margin: 8px 0 0; }
+.rank-rows, .near-list { margin: 0; padding: 0; list-style: none; }
+.rank-rows li { padding: 8px 0 0; }
+.rank-row__name { font-weight: bold; }
+.rank-row__name small { color: var(--sub); font-weight: normal; }
+.near-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); }
+.near-list li:first-child { border-top: 0; }
+.near-list li > div { min-width: 0; }
+.near-list a { display: block; padding: 10px 0; font-weight: bold; }
+.near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
+.near-list li > span { white-space: nowrap; }
+.history-rows .year-row th { padding: 6px 4px; border-top: 0; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; text-align: left; }
+.history-rows .row-plus { background: #f1faf3; }
+.history-rows .dow-sat { color: #1a62c9; }
+.history-rows .dow-sun { color: #d33; }
+.history-rows a span { font-size: 12px; font-weight: 400; }
+.history-rows tr.report-sub td { height: auto; border-top: 0; padding-top: 0; padding-bottom: 8px; font-size: 12px; line-height: 1.5; text-align: left; white-space: normal; }
+
+/* 店×日のページ */
+.page-title__sub { display: block; color: var(--sub); font-size: 14px; }
+.store-day .stat-tiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.store-day .day-nav a { padding: 2px; font-size: 13px; }
+.store-day .paywall { margin: 8px 0 0; }
+.day-chips--wrap li { white-space: normal; }
+.day-chips--links li { padding: 0; }
+.day-chips--links a { display: block; padding: 10px; font-weight: bold; }
+@media (min-width: 768px) {
+  .store-day { max-width: 720px; }
+}
+
+/* 店ページの要約4タイルと小タブ */
+.summary-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.summary-tiles .tile { min-width: 0; padding: 6px 4px; border: 2px solid var(--ink); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.summary-tiles b { display: block; font-size: 20px; line-height: 1.35; }
+.summary-tiles small:first-child::after { content: " ›"; }
+.store-tabs button { padding: 2px 0; font-size: 13px; line-height: 1.25; white-space: nowrap; }
+@media (max-width: 479px) {
+  .store-tabs button span { display: block; }
+}
+.card__band small { font-size: 11px; font-weight: normal; }
+@media (min-width: 768px) {
+  .summary-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-items: start; }
+}
+
+/* 傾向タブの日付・曜日の横棒 */
+.chips--period { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.trend-bars { margin: 0; padding: 0; list-style: none; }
+.trend-bars li { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 8.6em; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.trend-bars i { height: 12px; border-radius: 4px; background: var(--soft); }
+.trend-bars b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
+.trend-bars--dummy i { filter: blur(4px); }
+.trend-bars .is-minus b { background: #d32f2f; }
+.dist-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0; text-align: center; }
+.dist-rates dt { font-size: 11px; }
+.dist-rates dt small { display: block; color: var(--sub); font-size: 10px; }
+.dist-rates dd { margin: 0; font-size: 18px; font-weight: bold; }
+.trend-bars em { font-style: normal; font-weight: bold; text-align: right; white-space: nowrap; }
+.trend-bars small { display: block; margin: 0; color: var(--sub); font-size: 10px; font-weight: normal; }
+@media (min-width: 768px) {
+  .chips--period, .trend-bars, .dist-rates { max-width: 720px; }
+}
+
+/* 台番ごとの累計 */
+.chips--units { grid-template-columns: repeat(auto-fit, minmax(5em, 1fr)); margin-bottom: 6px; }
+.unit-machine { width: 100%; min-height: 36px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+#unit-totals th:first-child { width: 16%; }
+#unit-totals th:nth-child(2) { width: 34%; }
+#unit-totals td { overflow-wrap: anywhere; }
+.unit-bar { display: block; height: 8px; margin: 2px 4px 0; border-radius: 4px; background: var(--soft); }
+.unit-bar b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
+.unit-bar.is-minus b { background: #d32f2f; }
+.data-table .unit-past { white-space: normal; }
+
+/* 機種タブ: 末尾の数字10個とゾロ目 */
+.chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
+#kishu-days td:last-child, #kishu-month td:last-child { white-space: normal; overflow-wrap: anywhere; }
+#kishu-month td:not(:last-child) { white-space: nowrap; }
+#kishu-month th:first-child { width: 23%; } /* 総差枚は6桁(+221,530枚)まで出る */
+@media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
+@media (min-width: 768px) { .chips--conds { max-width: 720px; } }
+.chips--rate { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+.chips--rate button { padding: 2px 6px; white-space: normal; overflow-wrap: anywhere; }
+.rate-total { margin: 0 0 6px; font-weight: bold; }
+@media (min-width: 768px) { .chips--rate { max-width: 720px; } }
+
+/* マイページのログイン */
+.login-form input { box-sizing: border-box; width: 100%; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
+.login-email { overflow-wrap: anywhere; font-weight: bold; }
+/* マイページの収支メモ */
+.memo-form label { display: block; margin: 0 0 8px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.memo-form input { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; padding: 10px; border: 2px solid #999; border-radius: 8px; font-size: 16px; }
+.memo-form__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.memo-message:empty { display: none; }
+.memo-table th:first-child { width: 34%; overflow-wrap: anywhere; }
+.memo-table tbody th { color: var(--ink); font-size: 12px; font-weight: bold; }
+.memo-table td { overflow-wrap: anywhere; }
+.memo-table .locked { white-space: nowrap; }
+#memo td:has(.locked) { white-space: nowrap; }
+.memo-list { margin-top: 8px; }
+.memo-list .fav-list__when { font-weight: bold; }
+.memo-del { flex: none; padding: 6px 10px; border: 1px solid #999; border-radius: 6px; background: #fff; color: var(--sub); font-size: 12px; }
+.memo-clear { margin-top: 8px; }
+.memo-clear::after { content: none; }
+#memo .paywall { margin: 8px 0 0; }
+@media (min-width: 768px) { .memo-table, .memo-form, .memo-list { max-width: 720px; } }
+/* 会員のカードの直近の実績 */
+.card__recent { padding: 8px 12px; font-weight: 700; text-align: center; }
+
+/* 回数の表は5期間+名前。数字の列を詰めて名前に幅を残す */
+:is(#best-machines, #best-tails) th:not(:last-child) { width: 12%; }
+:is(#best-machines, #best-tails) td:not(:last-child) { padding-left: 1px; padding-right: 1px; font-size: 12px; white-space: nowrap; }
+
+/* ③の探し方の切替と、④の6つのタブ */
+.sub-tabs--three { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.find-tabs a { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font-weight: bold; text-decoration: none; }
+.find-tabs a[aria-current="page"] { background: var(--ink); color: #fff; }
+.result--pick { box-sizing: border-box; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.ward-pick[hidden] { display: none; }
+
+/* 低い店カード(日ページ・今日明日・日付条件): 左に店の情報、右に枚数 */
+.card--compact { margin-bottom: 8px; }
+.card--compact .card__band { padding: 3px 10px; font-size: 13px; }
+.card__body--compact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.card__main { flex: 1; min-width: 0; }
+.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card--compact .card__main { min-width: 0; }
+.card--compact .card__area { margin-left: 4px; font-size: 11px; font-weight: normal; }
+.card--compact .pill--rank { margin-top: 2px; font-size: 10px; }
+.card__side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.2; }
+.card--compact .big-num { font-size: 22px; }
+.card--compact .card__recent { padding: 3px 10px 6px; font-size: 12px; text-align: left; }
+.card--compact .card__main { margin-right: 8px; }
+.card--compact .pill--rank { white-space: nowrap; }
+.card--compact .card__side .pill--data { align-self: flex-end; margin-left: 12px; white-space: nowrap; }
+.recent-num { font-size: 1.4em; }
+.card--compact .card__recent { font-size: 13px; }
+.card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
+.card--compact .card__go::after { content: none; }
+.card--compact .card__area { display: inline-block; white-space: nowrap; }
+
+
+/* 店ページ上部(2026-12-09): 要約タイルに色、小タブを大きく色付き、押せる所はボタンらしく */
+.summary-tiles .tile[data-tile="next"] { background: var(--anniv-bg); color: var(--anniv-ink); border-color: var(--anniv-ink); }
+.summary-tiles .tile[data-tile="rate"] { background: var(--data-bg); color: var(--data-ink); border-color: var(--data-ink); }
+.summary-tiles .tile[data-tile="weekday"] { background: var(--event-bg); color: var(--event-ink); border-color: var(--event-ink); }
+.summary-tiles .tile[data-tile="tail"] { background: var(--rank-bg); color: var(--rank-ink); border-color: var(--rank-ink); }
+.summary-tiles .tile small { color: inherit; }
+.store-tabs:not(.cuts) button { min-height: 52px; font-size: 15px; border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
+.store-tabs:not(.cuts) button[aria-selected="true"] { background: var(--event-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+@media (max-width: 359px) {
+  .store-tabs:not(.cuts) button { font-size: 12px; }
+}
+.store-tabs.cuts button { min-height: 44px; border-color: var(--data-ink); background: var(--data-bg); color: var(--data-ink); }
+.store-tabs.cuts button[aria-selected="true"] { background: var(--data-ink); color: #fff; }
+.chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
+.chips--two button[data-tab]::after { content: " ›"; }
+.info-grid:empty { display: none; }
+
+/* 店を探す: 地図と現在地から近い順 */
+.geo-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.geo-tools .more-button { margin: 0; }
+.geo-tools .more-button::after { content: none; }
+.geo-box { margin-bottom: 12px; }
+.geo-map { width: 100%; }
+
+/* 順位の根拠の数字(勝率など)を左に大きく出すカード。375px幅でも左右が折り返さない */
+.card__body--lead { display: flex; align-items: center; gap: 12px; }
+.card__lead { flex: none; min-width: 84px; padding: 4px 8px; border-radius: 8px; background: var(--soft); text-align: center; line-height: 1.2; }
+.card__lead .big-num { display: block; font-size: 32px; }
+.card__lead .lead-label { display: block; font-size: 11px; font-weight: bold; color: var(--sub); }
+.card__lead .lead-sub { display: block; font-size: 11px; color: var(--sub); }
+.card__body--lead .card__name { margin-top: 0; }
+.card__body--lead .card__figure .pill { margin-bottom: 2px; }
+.sub-tabs--three button { padding: 2px 4px; line-height: 1.25; }
+
+/* 強さランク S〜D と、マイナスの日の実差枚の札 */
+.grade { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: bold; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.grade--S { background: #c62828; }
+.grade--A { background: #ef6c00; }
+.grade--B { background: #f9a825; color: #3b2a00; }
+.grade--C { background: #546e7a; }
+.grade--D { background: #9e9e9e; }
+.day-summary dd .grade { margin: 0; padding: 0 12px; font-size: 18px; }
+.list-title .grade { font-size: 12px; }
+.real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+.card__side .real-tag { margin: 2px 0 0; }
+
+/* 今週の周年ランキングの共有画像 */
+.share { margin: 16px 0 0; }
+.share__title { margin: 0 0 8px; font-size: 16px; }
+.share__img { display: block; width: 100%; max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.share__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; max-width: 720px; margin: 10px 0 0; }
+.share__btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: bold; text-decoration: none; cursor: pointer; }
+.sub-tabs--three button[data-key="week"] { grid-column: 1 / -1; }
+
+/* 機種ページ k/ */
+.kishu-lead, .kishu-prefs { margin: 0 0 12px; max-width: 720px; line-height: 1.6; }
+.kishu-prefs a { display: inline-block; padding: 4px 0; margin-right: 2px; }
+.kishu-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; max-width: 720px; }
+.kishu-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.kishu-list a { flex: 1; display: flex; align-items: center; min-height: 44px; font-weight: bold; overflow-wrap: anywhere; }
+.kishu-list span { flex: none; color: var(--muted, #666); font-size: 13px; }
+.kishu-members { max-width: 720px; margin-top: 20px; }
+.guide-steps { margin: 6px 0 16px; padding-left: 22px; max-width: 720px; line-height: 1.7; }
+.guide-steps li { margin-bottom: 8px; overflow-wrap: anywhere; }
+.guide-steps a { text-decoration: underline; }
+
+/* 特定日の本物度(判定は無料) */
+.real-badge { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: bold; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.real-badge--2 { background: #2e7d32; }
+.real-badge--1 { background: #f9a825; color: #3b2a00; }
+.real-badge--0 { background: #9e9e9e; }
+
+/* 熱い日の根拠(次の周年・特定日ごとの区切り) */
+#evidence h3.data-sub { margin: 16px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+#evidence h3.data-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#evidence h4.data-sub { margin: 8px 0 2px; font-size: 13px; color: var(--sub); }
+#evidence .data-table { margin-bottom: 4px; }
+
+/* 朝の抽選まとめ(今日の狙い店の抽選時間) */
+.lottery { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.lottery-title { margin: 0 0 6px; font-size: 15px; }
+.lottery-title small { margin-left: 4px; color: var(--sub); font-size: 12px; font-weight: 400; }
+.lottery-list { margin: 0; padding: 0; list-style: none; }
+.lottery-item { padding: 8px 0; border-top: 1px solid var(--line); }
+.lottery-item:first-child { border-top: 0; }
+.lottery-name { font-weight: 700; overflow-wrap: anywhere; }
+.lottery-name small { color: var(--sub); font-weight: 400; }
+.lottery-steps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; padding: 0; list-style: none; color: var(--sub); font-size: 13px; }
+.lottery-steps li { overflow-wrap: anywhere; }
+
+/* マイページの2店比較。行見出しの列は狭く、店名の列を広く取る */
+#compare .ward-pick + .ward-pick { margin-top: -4px; }
+#compare .cmp-result { margin-top: 4px; }
+.cmp-table th:first-child { width: 22%; }
+.cmp-table thead th { overflow-wrap: anywhere; color: var(--ink); font-weight: bold; }
+.cmp-table tbody th { color: var(--sub); font-size: 11px; font-weight: normal; }
+.cmp-table td { overflow-wrap: anywhere; }
+.cmp-table td.cmp-best { background: var(--event-bg); font-weight: bold; }
+#compare .paywall { margin: 8px 0 0; }
+@media (min-width: 768px) { .cmp-table { max-width: 720px; } }
+
+/* 一覧の見出し帯(計画書7章: 色付きの帯+一言の見出し) */
+.list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.list-band .list-title, .list-band .list-sub { color: #fff; }
+.recent-sample { font-size: 11px; font-weight: normal; color: #555; margin-left: 4px; }
+
+/* 階層の見分け方(2026-12-10): 期間=紺 / 種類=赤 / 並び=グレー / 条件=緑。同じ階層は同じ行、階層の間に区切り線、行の前に小さい見出し。選んだものは段の色で塗る */
+.tiers { margin: 0 0 12px; }
+.tier { --tier: var(--ink); padding: 6px 0 8px; border-bottom: 1px solid var(--line); }
+.tier--period { --tier: #1e3a8a; }
+.tier--kind { --tier: #c62828; }
+.tier--sort { --tier: #616161; }
+.tier--cond { --tier: #0f766e; }
+.tier--area { --tier: #b45309; }
+.tier .all-button { margin-top: 0; }
+.tier__label { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; color: var(--tier); font-size: 11px; font-weight: bold; line-height: 1.2; }
+.tier__label::before { content: ""; width: 4px; height: 12px; border-radius: 2px; background: var(--tier); }
+.tier :is(.chips, .sub-tabs) { margin: 0; }
+.tier :is(.chips, .sub-tabs) :is(button, a) { min-height: 40px; border-color: var(--tier); background: #fff; color: var(--tier); box-shadow: none; }
+.tier :is(.chips, .sub-tabs) :is(button, a):is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) { background: var(--tier); color: #fff; box-shadow: none; }
+.tier :is(.chips, .sub-tabs) button:disabled { border: 1px dashed var(--line); background: #fff; color: #aaa; }
+.tier :is(.chips, .sub-tabs) small { color: inherit; }
+.tier .chips--flex, .tier .sub-tabs--flex { display: flex; flex-wrap: wrap; }
+.tier :is(.chips--flex, .sub-tabs--flex) :is(button, a) { flex: 1 1 auto; padding: 2px 8px; }
+.tier .sub-tabs--flex :is(button, a) { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
+@media (min-width: 768px) { .tiers { max-width: 720px; } }
+
+.cal-past { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #555; margin: 4px 0 8px; }

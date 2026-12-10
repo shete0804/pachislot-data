@@ -1,0 +1,98 @@
+// 自分の収支メモ(有料): 行った店・日・差枚をこの端末の localStorage だけに残し、店別・日付パターン別に集計する。
+// サーバーへは送らない(通信のコードをここに書かない)。勝ち = 差枚が0以上(サイトの他の勝率と同じ)。
+const KEY = 'v2_my_memo';
+const LIMIT = 2000;
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+
+export function readMemo() {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(list)
+      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Number.isInteger(e.diff) && e.name)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function write(list) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, LIMIT)));
+    return true;
+  } catch {
+    return false; // 保存できない環境(プライベートモードなど)
+  }
+}
+
+// 全角・マイナス記号・カンマ・+ を許して整数にする。読めなければ null
+export function parseDiff(text) {
+  const s = String(text ?? '').normalize('NFKC').replace(/[−‐ー―]/g, '-').replace(/[,\s]/g, '').replace(/枚$/, '');
+  return /^[+-]?\d+$/.test(s) ? Number(s) : null;
+}
+
+const validDate = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  const date = new Date(y, (m || 0) - 1, d || 0);
+  return Boolean(y) && date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
+};
+
+// entry = { date, name, no(店番号。店名が一覧に無ければ null), diff }。新しい日付順に並べて保存
+export function addEntry({ date, name, no, diff }) {
+  const cleanName = String(name ?? '').trim();
+  if (!validDate(date) || !cleanName || !Number.isInteger(diff)) return false;
+  const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date, name: cleanName, no: Number.isInteger(no) ? no : null, diff };
+  const list = [entry, ...readMemo()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return write(list);
+}
+
+export function removeEntry(id) {
+  return write(readMemo().filter((e) => e.id !== id));
+}
+
+export function clearMemo() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // 何もしない
+  }
+}
+
+// その日に当てはまる日付パターン(店に関係なく、日付だけで決まるもの)
+export function patternsOf(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const out = [{ group: '曜日', label: `${DOW[date.getDay()]}曜日`, order: date.getDay() || 7 }];
+  out.push({ group: 'Nのつく日', label: `${d % 10}のつく日`, order: d % 10 });
+  if (m === d) out.push({ group: 'ゾロ目', label: '月と日がゾロ目の日', order: 0 });
+  return out;
+}
+
+function tally(list) {
+  const wins = list.filter((e) => e.diff >= 0).length;
+  const total = list.reduce((s, e) => s + e.diff, 0);
+  return { n: list.length, wins, rate: Math.round((100 * wins) / list.length), total, avg: Math.round(total / list.length) };
+}
+
+// → { all, stores: [{ key, name, no, ...tally }(合計差枚の多い順)], patterns: [{ group, label, ...tally }(区分順) ] }
+export function summarize(entries) {
+  if (!entries.length) return { all: null, stores: [], patterns: [] };
+  const byStore = new Map();
+  const byPattern = new Map();
+  for (const e of entries) {
+    const key = e.no != null ? `n${e.no}` : `t${e.name}`;
+    if (!byStore.has(key)) byStore.set(key, { key, name: e.name, no: e.no, list: [] });
+    byStore.get(key).list.push(e);
+    for (const p of patternsOf(e.date)) {
+      if (!byPattern.has(p.label)) byPattern.set(p.label, { ...p, list: [] });
+      byPattern.get(p.label).list.push(e);
+    }
+  }
+  const GROUPS = ['曜日', 'Nのつく日', 'ゾロ目'];
+  return {
+    all: tally(entries),
+    stores: [...byStore.values()].map(({ list, ...s }) => ({ ...s, ...tally(list) })).sort((a, b) => b.total - a.total || b.n - a.n),
+    patterns: [...byPattern.values()]
+      .map(({ list, ...p }) => ({ ...p, ...tally(list) }))
+      .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.order - b.order),
+  };
+}
