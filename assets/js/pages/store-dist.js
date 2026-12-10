@@ -10,7 +10,7 @@ const BINS = [
   '〜-5000', '-5000〜', '-4000〜', '-3000〜', '-2000〜', '-1000〜',
   '0〜', '+1000〜', '+2000〜', '+3000〜', '+4000〜', '+5000〜',
 ];
-const RATES = [['プラス台', 'plus'], ['チョイ勝ち<small>+2000枚まで</small>', 'small'], ['万枚突破', 'man']];
+const RATES = [['チョイ勝ち<small>+2000枚まで</small>', 'small'], ['万枚突破', 'man']];
 
 export async function fetchDist(number) {
   try {

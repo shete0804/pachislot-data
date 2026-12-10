@@ -82,7 +82,6 @@ const TABS = [
     options: [
       { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は下げる)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
       // 関数が返す順が平均差枚の高い順
-      { key: 'plus', label: 'プラス台順', text: 'プラス台の割合が高い順', plus: true },
       { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: enoughDays, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
       // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py
       { key: 'hole', label: '穴場', hole: true },

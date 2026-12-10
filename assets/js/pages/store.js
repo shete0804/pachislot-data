@@ -187,6 +187,12 @@ async function load(box) {
     return;
   }
   recordVisit(number, store);
+  // 上部の県セレクタを、この店の県に合わせる(前回選んだ県のままだと、神奈川の店で「東京都」と出る)
+  const prefSelect = document.getElementById('pref');
+  if (store.pref && prefSelect.value !== store.pref && [...prefSelect.options].some((o) => o.value === store.pref)) {
+    prefSelect.value = store.pref;
+    try { localStorage.setItem('pref', store.pref); } catch { /* 保存できない環境では覚えないだけ */ }
+  }
   // 再読み込みで2つ付かないようにする
   if (!app.querySelector('.fav-button')) app.querySelector('.page-title').after(favoriteButton(slug, '../../my/'));
   // 県の直近180日の集計。県平均と他店との比較で使う。失敗したら次に読み直す
