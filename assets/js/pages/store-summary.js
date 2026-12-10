@@ -55,10 +55,10 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
     ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})<small>（${next.ahead ? `あと${next.ahead}日` : '今日'}）</small>`,
       `${escapeHtml(next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '-')}
-    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `（${wins}勝 / ${total}日）` : '')}
+    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `（${total}回中${wins}回プラス）` : '')}
     ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',
-    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>（${weekday.st.win_days}勝 / ${weekday.st.total_days}日）</small>` : '')}
-    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `<small>（${tail[1]}勝 / ${tailDays}日）</small>` : '<small>台番・末尾を見る →</small>')}
+    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>（${weekday.st.total_days}回中${weekday.st.win_days}回プラス）</small>` : '')}
+    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `<small>（${tailDays}回中${tail[1]}回）</small>` : '<small>台番・末尾を見る →</small>')}
   </div>`;
 }
 
