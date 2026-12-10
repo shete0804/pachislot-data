@@ -93,8 +93,11 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const samples = sum('sample_count');
   const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
   const selfAvg = self ? fullAverage(recent) : null;
-  const avg = ['平均差枚', maiHtml(selfAvg), maiHtml(prefAvg),
-    maiHtml(selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg))];
+  // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
+  const ad = selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg);
+  const acls = ad == null ? '' : ad >= 0 ? 'plus' : 'minus';
+  const avg = ['平均差枚', selfAvg == null ? '-' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '-' : signedMai(prefAvg),
+    ad == null ? '-' : `<span class="${acls}">${signedMai(ad)}</span>`];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
      <p class="data-note">直近180日・${rows.length}店${total}日分の平均</p>`);
