@@ -128,23 +128,29 @@ function storeList(list, { load, heading, empty, after }) {
 // その日の強さランク: 対象の店の直近の記録(card の recent と同じ)をまとめて、プラスだった割合で決める
 export const groupGrade = (targets) => recentGrade(targets.flatMap((t) => t.recent || []));
 
-// 一覧の上に出す要約: 店舗数・のつく日(日付の末尾)の店数・周年の店数・その日のランク(判定できる時だけ)
-function daySummary(date, targets) {
-  const tail = `${date.getDate() % 10}のつく日`;
+// 一覧の上に出す要約: 周年の店数・特定日の店数・その日のランク(判定できる時だけ)
+function daySummary(targets) {
   const grade = groupGrade(targets);
   const items = [
-    ['店舗数', `${targets.length}<small>店</small>`],
-    [tail, `${targets.filter((t) => t.patterns.includes(tail)).length}<small>店</small>`],
     ['周年', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
+    ['特定', `${targets.filter((t) => t.patterns.length).length}<small>店</small>`],
     ...(grade ? [['強さランク', `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>`]] : []),
   ];
   return `<dl class="day-summary" style="--cols:${items.length}">${items.map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
 }
 
+// 特定日の中身(0のつく日・10日など)ごとの店数。多い順
+function patternBreakdown(targets) {
+  const counts = new Map();
+  targets.forEach((t) => t.patterns.forEach((p) => counts.set(p, (counts.get(p) || 0) + 1)));
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${escapeHtml(p)} ${n}店`).join('・');
+}
+
 export const dayList = (list) => storeList(list, {
   load: loadDay,
-  heading: (pref, date, targets) => `${daySummary(date, targets)}
-      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub">${pref}・前回の差枚が多い順</p></div>`,
+  heading: (pref, date, targets) => `${daySummary(targets)}
+      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub">${pref}・前回の差枚が多い順</p>${
+  patternBreakdown(targets) ? `<p class="list-sub">特定: ${patternBreakdown(targets)}</p>` : ''}</div>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 
