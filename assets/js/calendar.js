@@ -15,6 +15,9 @@ const loadBest = () => {
   return bestPromise;
 };
 
+const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+const WEEKS = 2; // 週表示は「今日を含む1週間と、次の1週間」
+
 const monthKey = (month) => `${month.getFullYear()}-${pad(month.getMonth() + 1)}`;
 const addMonths = (month, n) => new Date(month.getFullYear(), month.getMonth() + n, 1);
 
@@ -25,6 +28,18 @@ export function parseMonth(text) {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(text || '');
   const month = m && new Date(Number(m[1]), Number(m[2]) - 1, 1);
   return month && month >= FIRST_MONTH && month <= addMonths(thisMonth, MONTHS_AHEAD) ? month : thisMonth;
+}
+
+// 日曜始まりの週の頭。'YYYY-MM-DD' が読めない・範囲の外なら今日を含む週
+export function parseWeek(text) {
+  const now = new Date();
+  const start = (d) => addDays(d, -d.getDay());
+  const thisWeek = start(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
+  const date = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const ok = date && toISODate(date) === text && date >= FIRST_MONTH
+    && date <= addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
+  return ok ? start(date) : thisWeek;
 }
 
 function counts(stores, date) {
@@ -66,14 +81,14 @@ function lastPatternValue(store, rows, date) {
   return null;
 }
 
-function cell(date, today, stores, best) {
+function cell(date, today, stores, best, withMonth) {
   const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
   const top = stores && best ? topValue(stores, date, best) : null;
   const iso = toISODate(date);
   const topText = top == null ? '' : signedMai(top);
   const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
-      <b>${date.getDate()}</b>
+      <b>${withMonth ? `${date.getMonth() + 1}/` : ''}${date.getDate()}</b>
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : ''}
       ${special ? `<span class="cal__all">特定${special}店</span>` : ''}
       ${top == null ? '' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText}</span>`}
@@ -81,7 +96,8 @@ function cell(date, today, stores, best) {
 }
 
 // box の中身を描く関数を返す。onMonth は月送りを押したときに呼ぶ
-export function calendarView(box, onMonth) {
+// onMonth(月 'YYYY-MM' または null=週表示へ戻る)・onWeek(週の頭 'YYYY-MM-DD')。onWeek を渡すと render の第3引数(週の頭)で週表示にできる
+export function calendarView(box, onMonth, onWeek) {
   const cache = new Map(); // 県ごとの店の一覧(月を送るたびに読み直さない)
   let seq = 0;
   let best = null;
@@ -96,46 +112,67 @@ export function calendarView(box, onMonth) {
     return cache.get(pref);
   };
 
-  function draw(pref, month, stores, failed) {
+  function draw(pref, month, stores, failed, week) {
     const now = new Date();
+    const today = toISODate(now);
     const last = addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
-    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    const cells = Array.from({ length: days }, (_, i) => cell(
-      new Date(month.getFullYear(), month.getMonth(), i + 1), toISODate(now), stores, best,
-    ));
     const state = failed
       ? '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>'
       : (stores ? '' : '<p class="state">読み込み中...</p>');
-    box.innerHTML = `
+    const dow = ['日', '月', '火', '水', '木', '金', '土'].map((d) => `<span class="cal__dow">${d}</span>`).join('');
+    let head;
+    let body;
+    if (week) {
+      const days = Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i));
+      const lastDay = days[days.length - 1];
+      const prev = addDays(week, -7);
+      const next = addDays(week, 7);
+      head = `
+      <div class="date-nav cal-nav cal-nav--week">
+        <button type="button" data-week="${toISODate(prev)}"${addDays(week, -1) < FIRST_MONTH ? ' disabled' : ''}>← 前の週</button>
+        <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}〜${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
+        <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
+      </div>`;
+      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1)).join('')}`;
+    } else {
+      const total = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      const cells = Array.from({ length: total }, (_, i) => cell(
+        new Date(month.getFullYear(), month.getMonth(), i + 1), today, stores, best,
+      ));
+      head = `
       <div class="date-nav cal-nav">
         <button type="button" data-step="-1"${month <= FIRST_MONTH ? ' disabled' : ''}>← 前の月</button>
         <h2 class="cal-nav__title">${month.getFullYear()}年${month.getMonth() + 1}月</h2>
         <button type="button" data-step="1"${month >= last ? ' disabled' : ''}>次の月 →</button>
-      </div>
+      </div>`;
+      body = `${dow}${'<span></span>'.repeat(month.getDay())}${cells.join('')}`;
+    }
+    box.innerHTML = `
+      ${head}
       <p class="list-sub">${escapeHtml(pref)}の周年日・特定日の店数・日をタップで一覧</p>
-      <div class="cal">
-        ${['日', '月', '火', '水', '木', '金', '土'].map((d) => `<span class="cal__dow">${d}</span>`).join('')}
-        ${'<span></span>'.repeat(month.getDay())}
-        ${cells.join('')}
-      </div>
+      <div class="cal${week ? ' cal--week' : ''}">${body}</div>
+      ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
       ${state}`;
     box.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {
       onMonth(monthKey(addMonths(month, Number(button.dataset.step))));
     }));
-    box.querySelector('#retry')?.addEventListener('click', () => render(pref, month));
+    box.querySelectorAll('[data-week]').forEach((button) => button.addEventListener('click', () => onWeek(button.dataset.week)));
+    box.querySelector('[data-more]')?.addEventListener('click', () => onMonth(monthKey(addDays(week, 3))));
+    box.querySelector('[data-back]')?.addEventListener('click', () => onMonth(null));
+    box.querySelector('#retry')?.addEventListener('click', () => render(pref, month, week));
   }
 
   // 日は読み込みを待たずに押せる。店数は読めたら足す。後から呼んだ分が勝つ
-  async function render(pref, month) {
+  async function render(pref, month, week) {
     const mine = ++seq;
-    draw(pref, month, null, false);
+    draw(pref, month, null, false, week);
     try {
       const [stores, table] = await Promise.all([storesOf(pref), loadBest()]);
       best = table;
-      if (mine === seq) draw(pref, month, stores, false);
+      if (mine === seq) draw(pref, month, stores, false, week);
     } catch (error) {
       console.error(error);
-      if (mine === seq) draw(pref, month, null, true);
+      if (mine === seq) draw(pref, month, null, true, week);
     }
   }
 

@@ -45,16 +45,20 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
     <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
   const next = nextTarget(store);
-  const tail = tails[0];
+  // 強い末尾は、偶然では起きにくい日数(偶然の確率1%未満)に入った時だけ出す。末尾が偶然に入る割合は約1.1%(全店の実測)。
+  // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
+  const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
+  const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
+  const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   return `<div class="summary-tiles">
     ${next
-    ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
-      `${escapeHtml(next.label)}・${next.ahead ? `あと${next.ahead}日` : '今日'}${gradeBadge(grades[next.label])}`)
+    ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})<small>（${next.ahead ? `あと${next.ahead}日` : '今日'}）</small>`,
+      `${escapeHtml(next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '-')}
-    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `${total}回中${wins}回プラス` : '')}
+    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `（${wins}勝 / ${total}日）` : '')}
     ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',
-    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>${weekday.st.total_days}回中${weekday.st.win_days}回プラス</small>` : '')}
-    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `入った率${Math.round((100 * tail[1]) / tailDays)}%<small>${tailDays}回中${tail[1]}回</small>` : '')}
+    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>（${weekday.st.win_days}勝 / ${weekday.st.total_days}日）</small>` : '')}
+    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `<small>（${tail[1]}勝 / ${tailDays}日）</small>` : '<small>台番・末尾を見る →</small>')}
   </div>`;
 }
 

@@ -7,12 +7,12 @@ import {
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
 import { recordVisit } from '../history.js';
-import { fullAverage, maiHtml } from '../components.js';
+import { maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
 import { strengthGrade } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, plusOf, round1, sinceOf, spanLabel, spanTabs, table, toDate, toSpan, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, lockedMai, plusOf, round1, sinceOf, spanLabel, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 import {
   bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
@@ -92,12 +92,17 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
   const samples = sum('sample_count');
   const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
-  const selfAvg = self ? fullAverage(recent) : null;
+  // 自店も県平均と同じ get_overall_ranking の店別の平均差枚から出す(日別の欠けに左右されず、県平均と同じ基準でそろう)
+  const selfAvg = self && self.sample_count ? round1(self.avg_diff) : null;
   // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
   const ad = selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg);
   const acls = ad == null ? '' : ad >= 0 ? 'plus' : 'minus';
-  const avg = ['平均差枚', selfAvg == null ? '-' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '-' : signedMai(prefAvg),
-    ad == null ? '-' : `<span class="${acls}">${signedMai(ad)}</span>`];
+  // 平均差枚は有料。未課金はぼかし、会員は実数
+  const avg = ['平均差枚',
+    ...(member
+      ? [selfAvg == null ? '-' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '-' : signedMai(prefAvg),
+        ad == null ? '-' : `<span class="${acls}">${signedMai(ad)}</span>`]
+      : [lockedMai(), lockedMai(), lockedMai()])];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
      <p class="data-note">直近180日・${rows.length}店${total}日分の平均</p>`);

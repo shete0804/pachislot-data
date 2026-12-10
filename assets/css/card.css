@@ -191,9 +191,9 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 }
 
 /* ①のカレンダー。日のマスはどれも押せる(黒枠) */
-.cal-fold { margin: 0 0 6px; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0 10px; }
-.cal-fold > summary { cursor: pointer; padding: 10px 0; font-weight: 700; font-size: 14px; }
-.cal-fold[open] > summary { border-bottom: 1px solid var(--line, #ddd); margin-bottom: 8px; }
+.cal-fold { margin: 0 0 6px; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 0 10px 4px; }
+.cal-fold__title { margin: 0 0 8px; padding: 10px 0; border-bottom: 1px solid var(--line, #ddd); font-size: 14px; }
+.cal-nav--week .cal-nav__title { font-size: 15px; }
 .cond-heading { margin: 18px 0 8px; padding-top: 14px; border-top: 3px solid var(--line, #ddd); font-size: 16px; }
 .cal-nav { align-items: center; margin-bottom: 8px; }
 .cal-nav__title { margin: 0; font-size: 17px; text-align: center; }
@@ -657,3 +657,4 @@ h2.chip-title { font-size: 12px; }
 /* 一覧の見出し帯(計画書7章: 色付きの帯+一言の見出し) */
 .list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .list-band .list-title, .list-band .list-sub { color: #fff; }
+.recent-sample { font-size: 11px; font-weight: normal; color: #555; margin-left: 4px; }

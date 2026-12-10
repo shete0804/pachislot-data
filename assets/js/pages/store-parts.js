@@ -37,7 +37,7 @@ export const spanTabs = (current) => `<div class="chips chips--period" role="gro
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`;
 // 回数のある行は「勝率が先・サンプルは下」: 「勝率◯%」の下に小さく「◯回中◯回プラス」
 export const plusOf = (wins, total) => (total
-  ? `勝率${Math.round((100 * wins) / total)}%<small>${total}回中${wins}回プラス</small>` : 'データなし');
+  ? `勝率${Math.round((100 * wins) / total)}%<small>（${total}回中${wins}回プラス）</small>` : 'データなし');
 
 export const eventPatterns =(store) => (store.event_days || '')
   .split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');

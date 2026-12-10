@@ -16,8 +16,6 @@ const TABS = [
 
 app.insertAdjacentHTML('beforeend', `
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
-  <a class="day-link" id="other-day" href="day/">ほかの日を見る →</a>
-  <a class="day-link" href="guide/">使い方 朝・夜に見る所 →</a>
   <section id="pick3" class="pick3" hidden></section>
   <section id="list" aria-live="polite"></section>`);
 const pick3 = document.getElementById('pick3');
@@ -55,9 +53,6 @@ function render() {
       : tab.label;
     button.setAttribute('aria-selected', String(tab === active));
   }
-  const otherDay = document.getElementById('other-day');
-  otherDay.href = `day/?d=${toISODate(dateOf(active))}`;
-  otherDay.hidden = active.key === 'calendar' || active.key === 'latest';
   pick3.hidden = active.key !== 'today'; // 候補3店は「今日」だけ
   if (active.key === 'latest') {
     list.replaceChildren(latestView.box);

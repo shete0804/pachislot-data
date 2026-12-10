@@ -1,7 +1,7 @@
 // ② 日付条件で探す: 周年(月) / Nのつく日・ゾロ目・毎月N日 / 曜日 を選び、当たる店を前回の差枚が多い順に出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
-import { calendarView, parseMonth } from '../calendar.js';
+import { calendarView, parseMonth, parseWeek } from '../calendar.js';
 import { moreList, storeCard } from '../components.js';
 import { groupGrade, rankByLast } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
@@ -154,10 +154,10 @@ const TABS = [
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
-  <details class="cal-fold"${(new URLSearchParams(location.search).has('m') || window.innerWidth > 600) ? ' open' : ''}>
-    <summary>📅 カレンダー(日をタップするとその日のページへ)</summary>
-    <section id="calendar" aria-label="カレンダー"></section>
-  </details>
+  <section class="cal-fold" aria-label="カレンダー">
+    <h2 class="cal-fold__title">📅 カレンダー(日をタップするとその日のページへ)</h2>
+    <div id="calendar"></div>
+  </section>
   <h2 class="cond-heading">条件で探す</h2>
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>
   <div id="conditions"></div>
@@ -177,15 +177,26 @@ function loadStores(pref) {
   return storesByPref.get(pref);
 }
 
-// カレンダーの月は ?m=YYYY-MM に残す(日ページから「戻る」で同じ月に帰る。# は下の条件が使う)
-const showMonth = calendarView(document.getElementById('calendar'), (month) => {
+// カレンダーは ?m=YYYY-MM(1か月表示)か ?w=YYYY-MM-DD(週の頭・2週間表示)に残す。どちらも無ければ今日を含む週から
+// (日ページから「戻る」で同じ表示に帰る。# は下の条件が使う)
+function setQuery(name, value) {
   const url = new URL(location.href);
-  url.searchParams.set('m', month);
+  url.searchParams.delete('m');
+  url.searchParams.delete('w');
+  if (value) url.searchParams.set(name, value);
   history.replaceState(null, '', url);
   renderCalendar();
-});
+}
+const showCalendar = calendarView(
+  document.getElementById('calendar'),
+  (month) => setQuery('m', month), // null=2週間の表示へ戻る
+  (week) => setQuery('w', week),
+);
 function renderCalendar() {
-  showMonth(prefSelect.value, parseMonth(new URLSearchParams(location.search).get('m')));
+  const query = new URLSearchParams(location.search);
+  const pref = prefSelect.value;
+  if (query.has('m')) showCalendar(pref, parseMonth(query.get('m')));
+  else showCalendar(pref, null, parseWeek(query.get('w')));
 }
 
 function readHash() {
