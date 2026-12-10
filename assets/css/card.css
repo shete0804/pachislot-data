@@ -658,6 +658,9 @@ h2.chip-title { font-size: 12px; }
 .list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .list-band .list-title, .list-band .list-sub { color: #fff; }
 .recent-sample { font-size: 11px; font-weight: normal; color: #555; margin-left: 4px; }
+/* 機種・シリーズの順位カード: 勝率が先、その下に小さく「◯勝 / ◯台」 */
+.rank-rate { font-size: 15px; }
+.rank-rate-sample { font-size: 11px; color: #555; margin-bottom: 2px; }
 
 /* 階層の見分け方(2026-12-10): 期間=紺 / 種類=赤 / 並び=グレー / 条件=緑。同じ階層は同じ行、階層の間に区切り線、行の前に小さい見出し。選んだものは段の色で塗る */
 .tiers { margin: 0 0 12px; }

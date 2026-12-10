@@ -99,7 +99,7 @@ export function selectCut(button) {
 // 全部の名前を期間ごとの回数で出す(30日の多い順、同じなら全期間の多い順)。どの期間も無料
 const PERIODS = [30, 90, 180, 365, Infinity];
 
-function periodTable(head, report, key) {
+function periodTable(head, report, key, rankOf) {
   const maps = PERIODS.map((n) => new Map(bestCounts(report, n)[key]));
   const last = PERIODS.length - 1;
   const at = (name, i) => maps[i].get(name) || 0;
@@ -108,14 +108,22 @@ function periodTable(head, report, key) {
   if (!names.length) return '<p class="state">データがありません</p>';
   const rows = names.map((name) => [...PERIODS.map((n, i) => `${at(name, i)}回`), escapeHtml(name)]);
   const heads = [...PERIODS.map((n) => (n === Infinity ? '全期間' : `${n}日`)), head];
+  if (rankOf) {
+    // 180日の割合で、ランク(S〜B)・基準未満・データなし を出す
+    const base = bestCounts(report, 180);
+    rows.forEach((row, i) => row.splice(row.length - 1, 0, rankOf(maps[2].get(names[i]) || 0, base.days)));
+    heads.splice(heads.length - 1, 0, 'ランク(180日)');
+  }
   return table(heads, rows.slice(0, 10)) + (rows.length > 10
     ? `<details><summary class="more-button">残り${rows.length - 10}件を見る</summary>${table(heads, rows.slice(10))}</details>` : '');
 }
 
 export const machineCard = (report) => card('data', 'best-machines', '🎰 優秀機種に入った回数',
   periodTable('機種', report, 'machines'));
+// 末尾のランク(180日の割合)。S 10%以上・A 6%以上・B 4%以上。4%未満は『基準未満』、3日未満は『データなし』(2026-12-10)
+const tailRankCell = (n, days) => (days < 3 ? 'データなし' : (() => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : '基準未満'; })());
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
-  periodTable('末尾', report, 'tails')
+  periodTable('末尾', report, 'tails', tailRankCell)
   + '<div class="chips chips--two"><button type="button" data-tab="aim">周年日・特定日の狙い目を見る →</button></div>'
   + paywallBox('台番ごとの成績を見る'));
 
@@ -142,7 +150,9 @@ export function summaryCard({ days, entries, report, span }) {
   for (const { e, recs } of events) list.push([e.anniv ? '🎉 周年日' : `📌 ${escapeHtml(e.label)}`, stat(recs)]);
   const best = bestCounts(report, span);
   const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>（${Math.round(n / best.days * 100)}%・${n}/${best.days}日）</small>`).join('<br>') || '-');
-  list.push(['🎰 強い機種', top(best.machines)], ['🔢 強い末尾', top(best.tails)]);
+  // 末尾はランク表記(S〜B・基準未満・データなし)で出す(2026-12-10 ユーザー指摘)
+  const tailTop = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)} ${tailGrade(n, best.days) ? gradeBadge(tailGrade(n, best.days), '') : `<small>${tailRankCell(n, best.days)}</small>`}<small>（${n}/${best.days}日）</small>`).join('<br>') || '-');
+  list.push(['🎰 強い機種', top(best.machines)], ['🔢 強い末尾', tailTop(best.tails)]);
   const body = `<table class="info-table sum-list"><tbody>${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
   const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日ごとの表を見る</button>
     <button type="button" data-tab="trend">傾向・比較</button></div>`;

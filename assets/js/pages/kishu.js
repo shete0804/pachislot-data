@@ -1,5 +1,5 @@
 // 機種ページ(k/<番号>/): その機種・シリーズの、選んだ県での「強い店」。
-// 上位3店は無料、4位以下は有料(会員は全部)。表示は machine-rank.js(ランキングの機種別・シリーズ別と共通)
+// 上位5店は無料、6位以下は有料(会員は全部)。表示は machine-rank.js(ランキングの機種別・シリーズ別と共通)
 import { escapeHtml } from '../format.js';
 import { loadIndex } from '../search.js';
 import { loadRank, renderRankList } from './machine-rank.js';

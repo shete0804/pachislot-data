@@ -1,5 +1,5 @@
 // 機種別・シリーズ別の「強い店」の順位の表示(ランキングの機種別・シリーズ別と、機種ページ k/ で共通)。
-// 公開ファイル(v2_build/series.py が作る v2/assets/rank/<県>.json)には上位3店だけ。4位以下は会員の置き場
+// 公開ファイル(v2_build/series.py が作る v2/assets/rank/<県>.json)には上位5店だけ(機種・シリーズの無料は5店・2026-12-10 ユーザー決定)。4位以下は会員の置き場
 import { fetchMemberRank } from '../api.js';
 import { member } from '../auth.js';
 import { diffNumberHtml, moreList, storeCard } from '../components.js';
@@ -8,7 +8,8 @@ import { paywallBox } from '../paywall.js';
 import { once } from './cache.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 
-export const FREE_TOP = 3; // 無料で見せる順位
+export const FREE_TOP = 3; // 3位以内のカードに付ける有料3項目の枠を出す順位(他のランキングの無料も3位まで)
+export const MACHINE_FREE = 5; // 機種・シリーズの順位で無料で見せる店数(v2_build/series.py の FREE と同じ)
 const V2_URL = new URL('../../../', import.meta.url);
 const RANK_URL = new URL('../../rank/', import.meta.url);
 
@@ -39,13 +40,14 @@ export async function renderRankList(list, ctx) {
   if (!count) return false;
   const full = member ? (await once(`member-rank:${prefNo}`, () => fetchMemberRank(prefNo)))?.items[key] : null;
   if (!current()) return true;
-  const card = ([no, avg, rate, units, days], i) => storeCard({
+  const card = ([no, avg, rate, units, days, wins], i) => storeCard({
     href: storeHref(no),
     kind: 'data',
     title: `第${i + 1}位`,
     name: storeOf(no)?.name || '',
     area: storeOf(no)?.ward || '',
-    figure: `<div class="card__figure">${diffNumberHtml(avg)} <span class="pill">勝率 ${rate}%</span> <span class="pill">延べ${units.toLocaleString('ja-JP')}台</span>${days ? ` <span class="pill">${days}日</span>` : ''}</div>`,
+    // 勝率が先、その下に小さく「◯勝 / ◯台」(勝率は台ごとの勝ち負けなので分母は延べ台数)。平均差枚はそのあと
+    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate}%</b></div><div class="rank-rate-sample">${(wins ?? Math.round(rate * units / 100)).toLocaleString('ja-JP')}勝 / ${units.toLocaleString('ja-JP')}台</div>平均 ${diffNumberHtml(avg)}${days ? ` <span class="pill">${days}日</span>` : ''}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
@@ -59,7 +61,7 @@ export async function renderRankList(list, ctx) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
   } else {
     list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.map(card).join('')}</div>${
-      !member && count > top.length ? paywallBox(`4位以下(残り${count - top.length}店)の順位を見る`, '有料限定') : ''}`);
+      !member && count > top.length ? paywallBox(`${top.length + 1}位以下(残り${count - top.length}店)の順位を見る`, '有料限定') : ''}`);
   }
   fillTop3(list, current);
   return true;
