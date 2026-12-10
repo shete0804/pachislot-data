@@ -292,7 +292,7 @@ async function load(box) {
     ]),
     daiban: cutTabs([
       ['tails', '末尾', tailCard(report)],
-      ['matrix', '大盤×<span>末日</span>', lockedTailMatrixCard()],
+      ['matrix', '台番末尾×<span>日付末尾</span>', lockedTailMatrixCard()],
       ['units', '台番<span>累計</span>', lockedUnitTotalCard()],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]),

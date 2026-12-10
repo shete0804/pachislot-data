@@ -53,8 +53,8 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
     : tile('next', 'aim', '次の狙い目', '-')}
     ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `${total}回中${wins}回プラス` : '')}
     ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',
-    weekday ? `${weekday.st.total_days}回中${weekday.st.win_days}回プラス（勝率${Math.round(weekday.st.rate * 100)}%）` : '')}
-    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail ? `${tailDays}回中${tail[1]}回入った` : '')}
+    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>${weekday.st.total_days}回中${weekday.st.win_days}回プラス</small>` : '')}
+    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `入った率${Math.round((100 * tail[1]) / tailDays)}%<small>${tailDays}回中${tail[1]}回</small>` : '')}
   </div>`;
 }
 

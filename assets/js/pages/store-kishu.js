@@ -118,12 +118,13 @@ function body(top, cond, period, all) {
     rows.length ? longTable(HEAD, rows) : '<p class="state">平均差枚がプラスの機種はありません</p>'}`;
 }
 
-export function kishuDayCard(top, cond = String(new Date().getDate() % 10), period = FREE_DAYS, full = null) {
+// 日付パターンの既定は180日(2026-12-09 ユーザー指示: 基本は180日)
+export function kishuDayCard(top, cond = String(new Date().getDate() % 10), period = 180, full = null) {
   const conds = CONDS.map(([key, label]) => `<button type="button" data-kishu-cond="${key}" aria-pressed="${
     key === cond}">${label}</button>`).join('');
   const all = Boolean(full) && period !== 'all';
-  const content = body(all ? full.top[period] : top?.[period], cond, period, all)
-    + (full ? '' : paywallBox('4機種目以降を見る'));
+  const cta = full ? '' : paywallBox('<span class="paywall__head">全機種の強い日を見る</span><span class="paywall__sub">4機種目以降・全期間の数字が会員で見られます</span>');
+  const content = cta + body(all ? full.top[period] : top?.[period], cond, period, all);
   return card('data', 'kishu-days', '🎯 日付の末尾ごとの強い機種',
     `<div class="chips chips--period">${periodChips('kishu-period', period)}</div><div class="chips chips--conds">${conds}</div>${content}`);
 }

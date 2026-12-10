@@ -35,9 +35,9 @@ export const spanLabel = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
 export const sinceOf = (n) => (n === 'all' ? '' : daysAgo(n));
 export const spanTabs = (current) => `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`;
-// 回数のある行は必ず分母と分子を書く: 「◯回中◯回プラス（勝率◯%）」
+// 回数のある行は「勝率が先・サンプルは下」: 「勝率◯%」の下に小さく「◯回中◯回プラス」
 export const plusOf = (wins, total) => (total
-  ? `${total}回中${wins}回プラス（勝率${Math.round((100 * wins) / total)}%）` : 'データなし');
+  ? `勝率${Math.round((100 * wins) / total)}%<small>${total}回中${wins}回プラス</small>` : 'データなし');
 
 export const eventPatterns =(store) => (store.event_days || '')
   .split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');
