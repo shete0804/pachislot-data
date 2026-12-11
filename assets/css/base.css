@@ -41,6 +41,8 @@ body {
 a { color: var(--link); }
 
 img, svg { max-width: 100%; }
+/* Leaflet のピン・タイル画像を縮めない */
+.leaflet-container img, .geo-map img { max-width: none !important; }
 
 main {
   max-width: var(--page-max);

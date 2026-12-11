@@ -303,7 +303,7 @@ async function renderBrowse() {
   const stores = all.filter((s) => prefs.includes(s.pref));
   const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
 
-  const mapBlock = `<section class="geo-panel" aria-label="地図で探す"><h2 class="geo-panel__title">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・${stores.filter(hasPos).length}店</small></h2>
+  const mapBlock = `<section class="geo-panel" aria-label="地図で探す"><h2 class="geo-panel__title">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に出せる ${stores.filter(hasPos).length}店(全${stores.length}店)</small></h2>
     <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">現在地から近い順</button></div>
     <p class="geo-status state" aria-live="polite"></p>
     <div class="geo-map"></div><div class="geo-box" hidden></div></section>`;
