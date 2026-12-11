@@ -7,7 +7,9 @@ import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, locked, table } from './store-parts.js';
 
-export const PERIODS = [3, 7, 30];
+export const FREE_PERIODS = [3, 7, 30];
+export const PAID_PERIODS = [90, 180, 365];
+export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
 const METRICS = { diff: '累計差枚', g: '総回転数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
 const TITLE = '🔢 台番ごとの累計';
@@ -57,8 +59,10 @@ const text = (v, metric) => {
   return `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 };
 
-const chips = (key, entries, selected) => `<div class="chips chips--units">${entries
-  .map(([value, label]) => `<button type="button" data-${key}="${value}" aria-pressed="${String(value) === String(selected)}">${label}</button>`)
+const chips = (key, entries, selected, lockedValues = []) => `<div class="chips chips--units">${entries
+  .map(([value, label]) => (lockedValues.includes(value)
+    ? `<button type="button" class="is-locked" style="opacity:.6" data-${key}="${value}" aria-pressed="false" title="有料">🔒${label}</button>`
+    : `<button type="button" data-${key}="${value}" aria-pressed="${String(value) === String(selected)}">${label}</button>`))
   .join('')}</div>`;
 
 // 機種の選択肢。入力した語がすべて含まれるものだけ(選択中は残す)
@@ -69,7 +73,7 @@ const machineOptions = (machines, now, text) => {
     .map((m) => `<option value="${escapeHtml(m)}"${m === now ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('')}`;
 };
 
-export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'unit', machine = '' } = {}) {
+export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'unit', machine = '', isMember = false, showLock = false } = {}) {
   const all = unitTotals(days, period);
   const machines = [...new Set(all.map((u) => u.current.machine))].sort(byKana);
   const list = all.filter((u) => !machine || u.current.machine === machine);
@@ -88,17 +92,25 @@ export function unitTotalCard(days, { period = 30, metric = 'diff', order = 'uni
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
     <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>`;
-  const controls = chips('units-period', PERIODS.map((n) => [n, `${n}日`]), period)
+  const controls = chips('units-period', PERIODS.map((n) => [n, `${n}日`]), period, isMember ? [] : PAID_PERIODS)
     + chips('units-metric', Object.entries(METRICS), metric)
     + chips('units-order', Object.entries(ORDERS), order) + select;
-  return card('data', 'unit-totals', `${TITLE}(${ORDERS[order]})`, controls + (rows.length
+  // 未課金が90日以上を押したら、表の代わりに有料の枠(ダミー値)を出す
+  const lockBody = showLock
+    ? table(['台番', METRICS[metric], '機種'], [1, 2, 3].map(() => [
+      locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))
+      + paywallBox('90日以上の台番ごとの累計を見る')
+    : null;
+  return card('data', 'unit-totals', `${TITLE}(${ORDERS[order]})`, controls + (lockBody ?? (rows.length
     ? table(['台番', METRICS[metric], '機種'], rows)
-    : '<p class="state">台番ごとのデータがありません</p>'));
+    : '<p class="state">台番ごとのデータがありません</p>')));
 }
 
 // host の中にカードを描き、期間・数字・順番・機種の切替をつなぐ(host には1回だけ呼ぶ)
-export function mountUnitTotals(host, days) {
-  const state = { period: 30, metric: 'diff', order: 'unit', machine: '' };
+// 30日までは無料。90・180・365日は会員(isMember)だけ。未課金は鍵つきで、押すと有料の枠を出す。
+// 90日以上を見せるには、呼ぶ側(store.js)が days にその期間の台番を渡す
+export function mountUnitTotals(host, days, { isMember = false } = {}) {
+  const state = { period: 30, metric: 'diff', order: 'unit', machine: '', isMember, showLock: false };
   const draw = () => {
     // 選んだ機種が今の期間の一覧に無ければ「すべて」に戻す
     if (state.machine && !unitTotals(days, state.period).some((u) => u.current.machine === state.machine)) {
@@ -110,7 +122,15 @@ export function mountUnitTotals(host, days) {
     const button = e.target.closest('.chips--units button');
     if (!button) return;
     const { unitsPeriod, unitsMetric, unitsOrder } = button.dataset;
-    if (unitsPeriod) state.period = Number(unitsPeriod);
+    if (unitsPeriod) {
+      const n = Number(unitsPeriod);
+      if (PAID_PERIODS.includes(n) && !isMember) {
+        state.showLock = true;
+      } else {
+        state.period = n;
+        state.showLock = false;
+      }
+    }
     if (unitsMetric) state.metric = unitsMetric;
     if (unitsOrder) state.order = unitsOrder;
     draw();

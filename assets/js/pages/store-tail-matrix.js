@@ -50,18 +50,31 @@ export function tailMatrixCard(days, cond) {
     .filter(([, c]) => c.n)
     .map(([tail, c]) => ({ tail, avg: Math.round(c.sum / c.n) || 0, ...c }))
     .sort((a, b) => b.avg - a.avg || b.n - a.n)
-    .map((r) => [
-      condLabel(r.tail),
-      colored(r.avg),
-      `${Math.round((100 * r.wins) / r.n)}%<br><small>${r.wins}/${r.n}台</small>`,
-    ]);
+    ;
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.avg)));
+  // インラインSVG。中心線(x=100)から左がマイナス(青)、右がプラス(赤)。長さは最大絶対値に対する割合
+  const bar = (r) => {
+    const w = (Math.abs(r.avg) / max) * 100;
+    const plus = r.avg >= 0;
+    const x = plus ? 100 : 100 - w;
+    const color = plus ? '#d9534f' : '#2f6fdb';
+    return `<svg viewBox="0 0 200 14" width="100%" height="14" preserveAspectRatio="none" role="img" aria-label="平均差枚 ${r.avg}枚" style="display:block"><rect x="${x}" y="1" width="${w}" height="12" rx="2" fill="${color}"/><line x1="100" y1="0" x2="100" y2="14" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  const graph = `<div class="tail-graph" style="display:flex;flex-direction:column;gap:8px">${rows.map((r) => `
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="flex:0 0 3.5em;font-weight:bold">${condLabel(r.tail)}</div>
+      <div style="flex:1;min-width:0">
+        ${bar(r)}
+        <div style="font-size:12px;line-height:1.3">${colored(r.avg)} <small>勝率${Math.round((100 * r.wins) / r.n)}%(${r.wins}/${r.n}台)</small></div>
+      </div>
+    </div>`).join('')}</div>`;
   const chips = `<div class="chips chips--conds chips--tails">${CONDS
     .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
     .join('')}</div>`;
   const when = cond === 'z' ? 'ゾロ目の日' : `${cond}のつく日`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚が高い順)`,
     `<p>日付の末尾</p>${chips}<p>${when}・直近${PERIOD}日</p>` + (rows.length
-      ? table(HEAD, rows)
+      ? graph
       : '<p class="state">この条件のデータがありません</p>'));
 }
 

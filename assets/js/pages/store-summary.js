@@ -25,7 +25,7 @@ function nextTarget(store) {
 }
 
 // build_report.py の "☆機種名 ◯末尾4" を期間(日数。'all'・Infinity は全期間)ぶん数える。[[名前, 回数], …] の多い順。days は期間内の記録日数(分母)
-export function bestCounts(report, period = 30) {
+export function bestCounts(report, period = 180) {
   const since = period === Infinity || period === 'all' ? '' : daysAgo(period);
   const machines = new Map();
   const tails = new Map();
@@ -55,8 +55,10 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
 const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
+  // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
+  const lockedNext = `<div class="tile" data-tile="next"><small>次の狙い目</small><b>${paywallBox(mask('██/██(█)'))}</b><small>&nbsp;</small></div>`;
   return `<div class="summary-tiles">
-    ${next
+    ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
       `${escapeHtml(next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '-')}
@@ -131,7 +133,10 @@ export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末�
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 // 期間は span(基本180日)。勝ち負けの回数は欠けた日(マイナスで実数が取れていない日)も数えるが、平均・合計は全日そろった時だけ出す
-const SUMMARY_SPAN = 30;
+const SUMMARY_SPAN = 180;
+const pct = (w, n) => Math.round((100 * w) / n);
+// 回数の行は全部この書き方: ◯回中◯回プラス(勝率◯%)
+const plusText = (n, w) => `${n}回中${w}回プラス(勝率${pct(w, n)}%)`;
 const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
 
 // 周年日・特定日のうち、今日から先で一番近いもの。周年は label の月日、特定日は matchingPatterns で判定(store は渡されないため entries から読む)
@@ -160,16 +165,16 @@ export function summaryCard({ days, entries, report }) {
   if (recent.length) {
     const wins = winsOf(recent);
     const known = !recent.map(value).includes(null);
-    list.push(['📅 直近30日', `勝率${Math.round((100 * wins) / recent.length)}%<br>平均${known ? avgHtml(recent) : 'データなし'}`, `${recent.length}回中${wins}回プラス`]);
+    list.push(['📅 直近180日', `勝率${pct(wins, recent.length)}%<br>平均${known ? avgHtml(recent) : 'データなし'}`, plusText(recent.length, wins)]);
   } else {
-    list.push(['📅 直近30日', 'データなし', '-']);
+    list.push(['📅 直近180日', 'データなし', '-']);
   }
 
   // ② 前回の周年日(無料。日付の文字は出さない)
   const last = entries.find((e) => e.anniv)?.recs[0];
   if (last) {
     const v = value(last);
-    list.push(['🎉 前回の周年日', v == null ? 'マイナス' : `${v > 0 ? 'プラス' : 'マイナス'}<br>平均${avgHtml([last])}`, '直近1回分']);
+    list.push(['🎉 前回の周年日', v == null ? 'マイナス' : `${v > 0 ? 'プラス' : 'マイナス'}<br>平均${avgHtml([last])}`, `1回中${v > 0 ? 1 : 0}回プラス(勝率${v > 0 ? 100 : 0}%)`]);
   } else {
     list.push(['🎉 前回の周年日', 'データなし', '-']);
   }
@@ -177,13 +182,13 @@ export function summaryCard({ days, entries, report }) {
   // ③ 複数年の勝率(有料。未会員は既存の鍵。鍵の中はダミー値)
   if (member) {
     const lines = entries.filter((e) => e.recs.length).slice(0, 3)
-      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${e.recs.length}回中${winsOf(e.recs)}回`);
+      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${plusText(e.recs.length, winsOf(e.recs))}`);
     list.push(['🔁 周年日・特定日の複数年', lines.join('<br>') || 'データなし', '全期間の記録']);
   } else {
-    list.push(['🔁 周年日・特定日の複数年', paywallBox(`${mask('██')}回中${mask('██')}回プラス`), '有料会員で表示']);
+    list.push(['🔁 周年日・特定日の複数年', paywallBox(`${mask('██')}回中${mask('██')}回プラス(勝率${mask('██')}%)`), '有料会員で表示']);
   }
 
-  // ④ 直近30日の強い機種・末尾 上位3(無料)
+  // ④ 直近180日の強い機種・末尾 上位3(無料)
   const best = bestCounts(report, SUMMARY_SPAN);
   const top = (items, fmt) => items.slice(0, 3).map(([name, n]) => fmt(name, n)).join('<br>') || '-';
   const why = (name, n) => `${Math.round((n / best.days) * 100)}%（${best.days}回中${n}回）`;
@@ -192,11 +197,16 @@ export function summaryCard({ days, entries, report }) {
 
   // ⑤ 次の狙い目(あとN日)
   const next = nextAhead(entries);
-  list.push(['🎯 次の狙い目', next ? (next.ahead === 0 ? '今日' : `あと${next.ahead}日`) : '-', next ? escapeHtml(next.label) : '-']);
+  // 有料(T123): 未会員は鍵(ダミー値)。データなし('-')の店は鍵にしない
+  if (next && !member) {
+    list.push(['🎯 次の狙い目', paywallBox(`あと${mask('██')}日`), '有料会員で表示']);
+  } else {
+    list.push(['🎯 次の狙い目', next ? (next.ahead === 0 ? '今日' : `あと${next.ahead}日`) : '-', next ? escapeHtml(next.label) : '-']);
+  }
 
   const body = `<table class="summary-table"><thead><tr><th>項目</th><th>値</th><th>根拠</th></tr></thead><tbody>${list
     .map(([k, v, w]) => `<tr><th scope="row">${k}</th><td>${v}</td><td>${w}</td></tr>`).join('')}</tbody></table>`;
   const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日ごとの表を見る</button>
     <button type="button" data-tab="trend">傾向・比較</button></div>`;
-  return card('data', 'summary', '📌 この店のまとめ（直近30日）', body + links);
+  return card('data', 'summary', '📌 この店のまとめ（直近180日）', body + links);
 }

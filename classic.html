@@ -3081,7 +3081,7 @@
             let avgRow;
             if (storeAvgRpc != null && st.avg != null) {
                 const d = storeAvgRpc - st.avg;
-                const blur = v => `<span class="locked-value">${LOCKED_AVG_TEXT}</span>`;
+                const blur = v => `<span class="locked-value">+██枚</span>`;
                 // 未課金は色・符号から正負が分からないよう、色もつけない
                 avgRow = currentIsPaid ? `
                 <tr>
@@ -3097,7 +3097,7 @@
                     <td>${blur()}</td>
                 </tr>`;
             } else {
-                const lockedCell = `<span class="locked-value">${LOCKED_AVG_TEXT}</span>`;
+                const lockedCell = `<span class="locked-value">+██枚</span>`;
                 avgRow = currentIsPaid ? `
                 <tr>
                     <td>平均差枚</td>

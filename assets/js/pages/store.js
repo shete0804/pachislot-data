@@ -184,6 +184,24 @@ async function togglePanel(button, build) {
   }
 }
 
+// 閉店・屋号変更の店は、店名の横に印を出す(closed_stores.json。過去のデータの表示は変えない)
+async function showClosedMark(slug) {
+  try {
+    const response = await fetch(new URL('../../closed_stores.json', import.meta.url));
+    const info = response.ok ? (await response.json())[slug] : null;
+    const title = app.querySelector('.page-title');
+    if (!info || !title || title.querySelector('.closed-mark')) return;
+    const mark = document.createElement('span');
+    mark.className = 'closed-mark';
+    mark.textContent = info['状態'] === '閉店' ? '閉店' : '屋号変更';
+    mark.title = `${info['日付']} ${info['状態']}(出典: ${info['出典']})`;
+    mark.style.cssText = 'display:inline-block;margin-left:.5em;padding:.1em .6em;border-radius:4px;background:#6b7280;color:#fff;font-size:.6em;font-weight:bold;vertical-align:middle;white-space:nowrap';
+    title.append(mark);
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 async function load(box) {
   box.innerHTML = '<p class="state">出玉データを読み込み中…</p>';
   const number = Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]);
@@ -203,6 +221,7 @@ async function load(box) {
   }
   // 再読み込みで2つ付かないようにする
   if (!app.querySelector('.fav-button')) app.querySelector('.page-title').after(favoriteButton(slug, '../../my/'));
+  showClosedMark(slug);
   // 県の直近180日の集計。県平均と他店との比較で使う。失敗したら次に読み直す
   let rankingRequest;
   const loadRanking = () => {
