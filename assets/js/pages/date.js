@@ -167,10 +167,11 @@ const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
   <section class="cal-fold" aria-label="カレンダー">
-    <h2 class="cal-fold__title">📅 カレンダー(日をタップするとその日のページへ)</h2>
+    <h2 class="cal-fold__title">📅 日をタップするとその日のページへ</h2>
     <div id="calendar"></div>
   </section>
-  <h2 class="cond-heading">条件で探す</h2>
+  <hr class="cal-divider" style="border:0;border-top:2px solid #ddd;margin:20px 0 12px">
+  <h2 class="cond-heading">条件で探す(周年・Nのつく日・曜日・月日指定)</h2>
   <div class="tiers">
     ${tier('kind', '種類', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
     <div id="conditions"></div>

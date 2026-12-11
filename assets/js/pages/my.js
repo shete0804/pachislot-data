@@ -3,6 +3,7 @@ import { fetchStoreDays, fetchStoreNumbers, fetchStoresBySlugs } from '../api.js
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
 import { escapeHtml, dayLabel } from '../format.js';
+import { isAnniversary } from '../events.js';
 import { lockedRecordHtml, nextTarget, pastRecordFor } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
 import { buildIcs, downloadIcs, targetEntries } from '../ics.js';
@@ -50,22 +51,23 @@ function showAccount() {
   });
 }
 
-// 次の周年までの日数('MM-DD' から)
-function daysUntil(mmdd) {
-  const [m, d] = mmdd.split('-').map(Number);
+// 次の周年までの日数(events.js の isAnniversary で今日から1年先まで数える。2/29 など無い年は飛ばす。無ければ null)
+function daysUntil(store) {
+  if (!store.anniversary_date) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  let next = new Date(today.getFullYear(), m - 1, d);
-  if (next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
-  return Math.round((next - today) / 86400000);
+  for (let ahead = 0; ahead <= 366; ahead++) {
+    if (isAnniversary(store, new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead))) return ahead;
+  }
+  return null;
 }
 
 function favoriteRow(store, number) {
   const anniv = store.anniversary_date;
-  const left = anniv ? daysUntil(anniv) : null;
-  const when = anniv
-    ? `<b>${left === 0 ? '本日' : `あと${left}日`}</b><small>周年 ${anniv.split('-').map(Number).join('/')}</small>`
-    : '<small>周年日不明</small>';
+  const left = daysUntil(store);
+  const when = left !== null
+    ?`<b>${left === 0 ? '本日' : `あと${left}日`}</b><small>周年 ${anniv.split('-').map(Number).join('/')}</small>`
+    : '';
   const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い日を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
   return `<li>${number ? `<a href="../s/${number}/">${inner}<span aria-hidden="true">›</span></a>` : `<div>${inner}</div>`}</li>`;
@@ -106,7 +108,7 @@ async function showFavorites(box) {
   try {
     const slugs = await fetchFavorites();
     const [stores, numbers] = await Promise.all([fetchStoresBySlugs(slugs), fetchStoreNumbers()]);
-    const left = (s) => (s.anniversary_date ? daysUntil(s.anniversary_date) : 999);
+    const left = (s) => daysUntil(s) ?? 999;
     stores.sort((a, b) => left(a) - left(b));
     box.innerHTML = stores.length
       ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>

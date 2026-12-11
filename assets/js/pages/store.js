@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -25,7 +25,7 @@ import { distCard, fetchDist } from './store-dist.js';
 import {
   fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, rateOptions,
 } from './store-kishu.js';
-import { lockedUnitTotalCard } from './store-units-total.js';
+import { mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
 import { lockedTailMatrixCard } from './store-tail-matrix.js';
@@ -267,7 +267,7 @@ async function load(box) {
   let rateMachine = 0;
   let ratePeriod;
 
-  // 店舗情報と周年日のカード(ページに書いてある分)は、要約の直後(タブの上)へ移す
+  // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   // まとめの期間(基本180日)。タブで切り替えると、要約・まとめ・数字・成績の4か所を作り直す
   let span = DEFAULT_SPAN;
@@ -282,7 +282,7 @@ async function load(box) {
       grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),
     });
   };
-  box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({
+  box.innerHTML = tiles() + tabBar() + '<div class="info-grid"></div>' + panels({
     top: summaryCard({ days, entries, report, span }),
     daily: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
@@ -307,7 +307,7 @@ async function load(box) {
     daiban: cutTabs([
       ['tails', '末尾', tailCard(report)],
       ['matrix', '台番末尾×<span>日付末尾</span>', lockedTailMatrixCard()],
-      ['units', '台番<span>累計</span>', lockedUnitTotalCard()],
+      ['units', '台番<span>累計</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]),
     trend: cutTabs([
@@ -320,6 +320,7 @@ async function load(box) {
     ], 'trend-cuts'),
   });
   box.querySelector('.info-grid').append(...infoCards);
+  loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days);
   bindHistory(box.querySelector('#history'), days, number, report);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
@@ -384,6 +385,20 @@ async function load(box) {
     box.querySelector(`#pattern-${entry.id}`).outerHTML = patternCard(entry, Number(select.value));
   };
   await showNearby(box.querySelector('[data-panel="top"]'), slug, numbers);
+}
+
+// 台番別の累計(無料・ログイン不要)。直近30日分の台番ファイルを読んで mountUnitTotals で描く
+async function loadUnitTotals(host, slug, days) {
+  if (!host) return;
+  const dates = days.slice(0, 30).map((r) => r.date);
+  const units = await Promise.all(dates.map((d) => fetchDayUnits(slug, d)));
+  const byDate = {};
+  dates.forEach((d, i) => { if (units[i]?.length) byDate[d] = { units: units[i] }; });
+  if (!Object.keys(byDate).length) {
+    host.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+    return;
+  }
+  mountUnitTotals(host, byDate);
 }
 
 const box = document.createElement('div');

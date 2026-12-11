@@ -27,7 +27,14 @@ export const loadPages = () => once('kishu-pages', async () => {
   return res.ok ? res.json() : {};
 }).catch(() => ({}));
 
-export const pageHref = (pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');
+// 機種・シリーズを選ぶ一覧用: あいうえお順に並べ、入力した語(空白区切り)がすべて含まれるものだけ返す。選択中(selected)は常に残す
+export const filterMachineNames = (names, text = '', selected = '') => {
+  const tokens = text.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+  return [...names].sort((a, b) => a.localeCompare(b, 'ja'))
+    .filter((n) => n === selected || tokens.every((t) => n.normalize('NFKC').toLowerCase().includes(t)));
+};
+
+export const pageHref =(pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');
 
 /**
  * list に、その県のその機種(シリーズ)の順位を出す。
