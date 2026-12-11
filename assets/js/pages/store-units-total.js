@@ -1,5 +1,6 @@
-// 店ページの台番・末尾タブ: 台番別の累計(会員向け)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
-// days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
+// 店ページの台番・末尾タブ: 台番別の累計(無料の見本。ログイン不要)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
+// days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認なしで呼んでよい
+// (台番末尾×日付末尾の分析は別ファイルで有料のまま)。
 import { escapeHtml, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { byKana, fold, tokensOf } from '../search.js';
@@ -130,7 +131,8 @@ export function mountUnitTotals(host, days) {
   draw();
 }
 
-// 会員でない人の表示。台番も数字も実データを使わない
+// 【旧】会員でない人向けのロック表示。台番別の累計が無料になったため、呼び出し側(store.js)が
+// mountUnitTotals に切り替えたら使われなくなる。それまで壊さないよう残す
 export const lockedUnitTotalCard = () => card('data', 'unit-totals', TITLE,
   table(['台番', METRICS.diff, '機種'], [1, 2, 3].map(() => [
     locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))

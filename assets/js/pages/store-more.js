@@ -43,7 +43,7 @@ function pickBest(groups, count, overall) {
 function statTiles(st, enough = true) {
   const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   return `<div class="stat-tiles">
-    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `${st.total_days}回中${st.win_days}回プラス`)}
+    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `（${st.total_days}回中${st.win_days}回プラス）`)}
     ${tile('平均差枚', enough ? avgHtml(st.recs) : '-')}
     ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '-')}
   </div>`;

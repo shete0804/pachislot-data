@@ -42,6 +42,9 @@ export function bestCounts(report, period = 30) {
   return { machines: sorted(machines), tails: sorted(tails), days };
 }
 
+// 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
+const tailGrade = (n, days) => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
+
 export function summaryTiles({ store, winRate, wins, total, weekday, tails, tailDays, span, grades = {} }) {
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
     <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
@@ -50,18 +53,16 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
   // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
-  // 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
-const tailGrade = (n, days) => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
 const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   return `<div class="summary-tiles">
     ${next
     ? tile('next', 'aim', '次の狙い目', `${next.date.getMonth() + 1}/${next.date.getDate()}(${'日月火水木金土'[next.date.getDay()]})`,
       `${escapeHtml(next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '-')}
-    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `<small>（${wins}/${total}日）</small>` : '')}
+    ${tile('rate', 'trend', `勝率（${spanName(span)}）`, winRate == null ? '-' : `${winRate}%`, total ? `<small>（${total}回中${wins}回プラス）</small>` : '')}
     ${tile('weekday', 'aim', `狙い目の曜日（${spanName(span)}）`, weekday ? weekday.label : '-',
-    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>（${weekday.st.win_days}/${weekday.st.total_days}日）</small>` : '')}
-    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>（${tail[1]}/${tailDays}日）</small>` : '<small>台番・末尾を見る →</small>')}
+    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>（${weekday.st.total_days}回中${weekday.st.win_days}回プラス）</small>` : '')}
+    ${tile('tail', 'daiban', `強い末尾（${spanName(span)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '-', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>${Math.round(tail[1] / tailDays * 100)}%（${tailDays}回中${tail[1]}回）</small>` : '<small>台番・末尾を見る →</small>')}
   </div>`;
 }
 
@@ -149,9 +150,9 @@ export function summaryCard({ days, entries, report, span }) {
     .filter((x) => x.recs.length).slice(0, 4);
   for (const { e, recs } of events) list.push([e.anniv ? '🎉 周年日' : `📌 ${escapeHtml(e.label)}`, stat(recs)]);
   const best = bestCounts(report, span);
-  const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>（${Math.round(n / best.days * 100)}%・${n}/${best.days}日）</small>`).join('<br>') || '-');
+  const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>${Math.round(n / best.days * 100)}%（${best.days}回中${n}回）</small>`).join('<br>') || '-');
   // 末尾はランク表記(S〜B・基準未満・データなし)で出す(2026-12-10 ユーザー指摘)
-  const tailTop = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)} ${tailGrade(n, best.days) ? gradeBadge(tailGrade(n, best.days), '') : `<small>${tailRankCell(n, best.days)}</small>`}<small>（${n}/${best.days}日）</small>`).join('<br>') || '-');
+  const tailTop = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)} ${tailGrade(n, best.days) ? gradeBadge(tailGrade(n, best.days), '') : `<small>${tailRankCell(n, best.days)}</small>`}<small>${Math.round(n / best.days * 100)}%（${best.days}回中${n}回）</small>`).join('<br>') || '-');
   list.push(['🎰 強い機種', top(best.machines)], ['🔢 強い末尾', tailTop(best.tails)]);
   const body = `<table class="info-table sum-list"><tbody>${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
   const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日ごとの表を見る</button>

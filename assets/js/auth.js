@@ -51,6 +51,37 @@ const state = mayHaveSession()
 
 export const { email, member } = state;
 
+// 会員判定をもう一度行う(ログイン直後など)。classic.html の refreshIsPaid と同じ paid_check() を呼ぶ
+export async function paid_check() {
+  const sb = await client();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return false;
+  const { data, error } = await sb.rpc('paid_check');
+  if (error) { console.error(error); return false; }
+  return data === true;
+}
+
+// メールにログイン用リンクを送る(classic.html の sendLoginLink と同じ。戻り先は今のページ)
+// 戻り値: { ok: true } または { ok: false, message }
+export async function login(address) {
+  const mail = (address || '').trim();
+  if (!mail) return { ok: false, message: 'メールアドレスを入力してください' };
+  try {
+    const { error } = await (await client()).auth.signInWithOtp({
+      email: mail,
+      options: { emailRedirectTo: location.href },
+    });
+    return error ? { ok: false, message: error.message } : { ok: true };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, message: error.message };
+  }
+}
+
+export async function logout() {
+  await (await client()).auth.signOut();
+}
+
 // 会員として読むときの合言葉(期限が切れていれば supabase-js が取り直す)
 export async function accessToken() {
   const { data: { session } } = await (await client()).auth.getSession();

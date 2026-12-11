@@ -4,7 +4,7 @@
 // 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
 // カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
 import { once } from './cache.js';
-import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP } from './machine-rank.js';
+import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
@@ -348,8 +348,13 @@ async function renderPick(mine, tab) {
     : '';
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
   const byNumber = new Map(Object.entries(numbers).map(([slug, no]) => [no, bySlug.get(slug)]));
+  // 無料は上位5店まで(MACHINE_FREE)。公開ファイルが古くて6店目以降が入っていても、画面には出さない(会員は renderRankList が全順位を取る)
+  const entry = data.items[head + name];
+  const freeData = entry && entry[1].length > MACHINE_FREE
+    ? { ...data, items: { ...data.items, [head + name]: [entry[0], entry[1].slice(0, MACHINE_FREE)] } }
+    : data;
   const shown = await renderRankList(list, {
-    data, prefNo, pref, key: head + name, name, current: () => mine === seq, pages: await loadPages(), showPageLink: true,
+    data: freeData, prefNo, pref, key: head + name, name, current: () => mine === seq, pages: await loadPages(), showPageLink: true,
     storeOf: (no) => ({
       name: byNumber.get(no)?.name || index.stores.find((s) => s.no === no)?.name || '',
       ward: byNumber.get(no)?.ward || '',

@@ -596,6 +596,8 @@
         // キーは区・市名(P-WORLDの市区表記。茨城・栃木・群馬は郡名の店もある)。地図の初期位置(center/zoom)も県ごと。
         // ここに無い県は店舗の座標の平均から初期位置を決め、実座標の無い店はピンを立てない。
         // 茨城・栃木・群馬の目安座標は、P-WORLD住所のジオコード結果の市区ごとの中央値(gen_north3_area_centers.py)。
+        // 未課金の平均差枚は常にこの固定文字(実数・??枚は出さない)
+        const LOCKED_AVG_TEXT = '+███枚';
         const DEFAULT_PREF = '東京都';
         const PREF_ORDER = ['東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県'];
         const PREF_CONFIG = {
@@ -1162,7 +1164,7 @@
             document.getElementById('overallRankingView').innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
             // 全体は1000行を超えるので getOverall30(最後まで読む)を使う。エリア指定は1000行に届かない
             const data = ward
-                ? await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: ward }))
+                ? await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: ward, target_pref: currentPref }))
                 : await getOverall30();
             // 読み込み中にエリアを切り替えたら、古い結果は描かない
             if (ward !== (document.getElementById('rankingWard').value || null)) return;
@@ -2893,7 +2895,7 @@
             }
             panel.dataset.open = '1';
             panel.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-            const data = await getOverall30();
+            const data = await getOverall30(storesBySlug[storeCalendarState.slug]?.pref || currentPref);
             if (data === null) {
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
@@ -2964,7 +2966,7 @@
             const shortRows = data.filter(r => r.date >= sevenStr);
             const knownShort = shortRows.map(r => effectiveDiff(r)).filter(v => v != null);
             const avgShort = (knownShort.length === shortRows.length && shortRows.length > 0) ? knownShort.reduce((s, v) => s + v, 0) / knownShort.length : null;
-            const lockedAvgHtml = '<span class="locked-value" style="color:#1b5e20;">+███</span>枚';
+            const lockedAvgHtml = `<span class="locked-value" style="color:#1b5e20;">${LOCKED_AVG_TEXT}</span>`;
             const avgShortText = !currentIsPaid
                 ? `<strong>${lockedAvgHtml}</strong>`
                 : avgShort != null
@@ -3006,30 +3008,32 @@
         // 直近30日の県平均(勝率・平均差枚)。get_overall_ranking の店ごとの値を、日数で重みをつけて合算する。
         // 平均差枚は、店ごとの平均差枚(avg_diff)を、実数のある日数(sample_count)で重みをつけて合算する。
         // ホーム・ランキングの総合・店舗ページで同じ結果を使う。同時に呼ばれても読むのは1回。
-        let overall30Cache = null;
-        let overall30Promise = null;
-        async function getOverall30() {
-            if (overall30Cache) return overall30Cache;
-            if (!overall30Promise) overall30Promise = fetchOverall30();
-            return overall30Promise;
+        // 県ごとに分けて読む(全県一括は時間切れになるため target_pref を渡す)。指定がなければ選択中の県。
+        const overall30Cache = {};
+        const overall30Promise = {};
+        async function getOverall30(pref = currentPref) {
+            pref = pref || currentPref || DEFAULT_PREF;
+            if (overall30Cache[pref]) return overall30Cache[pref];
+            if (!overall30Promise[pref]) overall30Promise[pref] = fetchOverall30(pref);
+            return overall30Promise[pref];
         }
 
-        async function fetchOverall30() {
+        async function fetchOverall30(pref) {
             // 全国の店は1000を超えるので、1000行ずつ最後まで読む
             const rows = [];
             for (let from = 0; ; from += 1000) {
-                const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null }).order('slug').range(from, from + 999));
+                const data = await rpcWithRetry(() => sb.rpc('get_overall_ranking', { period_days: 30, target_ward: null, target_pref: pref }).order('slug').range(from, from + 999));
                 // 途中で失敗したら、一部の店だけで順位や県平均を出さない。次の呼び出しで読み直す
                 if (data === null) {
-                    overall30Promise = null;
+                    overall30Promise[pref] = null;
                     return null;
                 }
                 rows.push(...data);
                 if (data.length < 1000) break;
             }
             // 同じ勝率の店の並びが変わらないよう、RPCの返す順(平均差枚の高い順)に戻す
-            overall30Cache = rows.sort((a, b) => b.avg_diff - a.avg_diff);
-            return overall30Cache;
+            overall30Cache[pref] = rows.sort((a, b) => b.avg_diff - a.avg_diff);
+            return overall30Cache[pref];
         }
 
         function prefAverageStats(rows) {
@@ -3050,7 +3054,7 @@
             const el = document.getElementById('prefCompare');
             if (!el) return;
             el.dataset.slug = slug;
-            const data = await getOverall30();
+            const data = await getOverall30(storesBySlug[slug]?.pref || currentPref);
             const nowEl = document.getElementById('prefCompare');
             if (!nowEl || nowEl.dataset.slug !== slug) return;
             const pref = storesBySlug[slug]?.pref || currentPref;
@@ -3076,7 +3080,7 @@
             let avgRow;
             if (storeAvgRpc != null && st.avg != null) {
                 const d = storeAvgRpc - st.avg;
-                const blur = v => `<span class="locked-value">+██</span>枚`;
+                const blur = v => `<span class="locked-value">${LOCKED_AVG_TEXT}</span>`;
                 // 未課金は色・符号から正負が分からないよう、色もつけない
                 avgRow = currentIsPaid ? `
                 <tr>
@@ -3092,12 +3096,19 @@
                     <td>${blur()}</td>
                 </tr>`;
             } else {
-                avgRow = `
+                const lockedCell = `<span class="locked-value">${LOCKED_AVG_TEXT}</span>`;
+                avgRow = currentIsPaid ? `
                 <tr>
                     <td>平均差枚</td>
                     <td style="color:#999;">-</td>
-                    <td style="color:#999;">${st.avg != null ? (currentIsPaid ? fmtAvg(st.avg) : '<span class="locked-value">+██</span>枚') : '-'}</td>
+                    <td style="color:#999;">${st.avg != null ? fmtAvg(st.avg) : '-'}</td>
                     <td style="color:#999;">-</td>
+                </tr>` : `
+                <tr>
+                    <td>平均差枚</td>
+                    <td>${lockedCell}</td>
+                    <td>${lockedCell}</td>
+                    <td>${lockedCell}</td>
                 </tr>`;
             }
             nowEl.innerHTML = `

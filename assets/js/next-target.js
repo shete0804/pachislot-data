@@ -46,3 +46,16 @@ export function pastRecord(store, hit, days, today) {
   }
   return { total, plus, rate: total ? Math.round((100 * plus) / total) : null };
 }
+
+// 次の狙い日の過去の勝率は有料会員だけ(T072)。member は auth.js の member(paid_check() の結果)。
+// 未課金には数字を渡さない: { locked: true } だけを返し、日別データも読まない。
+export function pastRecordFor(member, store, hit, loadDays, today) {
+  if (member !== true) return Promise.resolve({ locked: true });
+  return loadDays().then((days) => pastRecord(store, hit, days, today));
+}
+
+// 未課金に見せる鍵とぼかしのダミー値(本物の数字ではない)。タップで会員案内へ
+const blur = (dummy) => `<span class="locked plus">${dummy}</span>`;
+// 呼び先が <a> の中(店リンク)なので、入れ子にならないよう <a> は使わない
+export const lockedRecordHtml = () =>
+  `🔒 過去${blur('██')}回中プラス${blur('██')}回(${blur('██%')}) 有料会員で表示`;

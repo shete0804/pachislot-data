@@ -3,7 +3,7 @@ import { fetchStoreDays, fetchStoreNumbers, fetchStoresBySlugs } from '../api.js
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
 import { escapeHtml, dayLabel } from '../format.js';
-import { nextTarget, pastRecord } from '../next-target.js';
+import { lockedRecordHtml, nextTarget, pastRecordFor } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
 import { buildIcs, downloadIcs, targetEntries } from '../ics.js';
 import { canPrompt, isInstalled, isIos, onInstallChange, promptInstall } from '../pwa.js';
@@ -86,7 +86,11 @@ async function fillNextTargets(box, stores) {
     const names = target.hits.map((h) => h.label).join('・');
     const head = `次の狙い日 ${target.date.getTime() === today.getTime() ? '本日' : dayLabel(target.date)} ${names}`;
     try {
-      const record = pastRecord(store, target.primary, await fetchStoreDays(store.slug), today);
+      const record = await pastRecordFor(member, store, target.primary, () => fetchStoreDays(store.slug), today);
+      if (record.locked) {
+        cell.innerHTML = `${escapeHtml(head)} / ${lockedRecordHtml()}`;
+        return;
+      }
       cell.textContent = record.total
         ? `${head} / 過去${record.total}回中プラス${record.plus}回(${record.rate}%)`
         : `${head} / 過去データなし`;

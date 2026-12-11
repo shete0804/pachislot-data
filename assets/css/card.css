@@ -699,3 +699,15 @@ h2.chip-title { font-size: 12px; }
 .lv1 .tier, .lv2 .tier, .lv3 .tier { border-bottom: 0; }
 
 .cal-past { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #555; margin: 4px 0 8px; }
+
+/* 店を探す: 地図を最初から出す(T019) */
+.geo-panel { margin: 8px 0 16px; padding: 10px; border: 2px solid #1a73e8; border-radius: 12px; background: #eef4fe; }
+.geo-panel__title { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: #0b57d0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.geo-panel__title small { font-size: .75rem; font-weight: 500; color: #4a5568; }
+.geo-panel .geo-tools { margin: 0 0 8px; }
+.geo-panel .geo-here { min-height: 44px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 700; font-size: .95rem; cursor: pointer; }
+.geo-panel .geo-status { margin: 0 0 6px; min-height: 0; font-size: .8rem; }
+.geo-panel .geo-status:empty { display: none; }
+.geo-panel .geo-map { height: 260px; border-radius: 8px; background: #dfe7f3; }
+.geo-panel .geo-box { margin: 10px 0 0; }
+@media (min-width: 800px) { .geo-panel .geo-map { height: 360px; } }
