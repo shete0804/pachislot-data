@@ -52,8 +52,10 @@ export function periodText(recs) {
   const avg = fullAverage(recs);
   const wins = recs.filter((r) => r.avg_diff > 0).length;
   const rate = `${Math.round((wins / recs.length) * 100)}%`;
-  const avgPart = avg == null ? '平均 <b class="recent-num">データなし</b>' : `平均 <b class="recent-num">${maiHtml(avg)}</b>`;
-  return `${avgPart} ／ 勝率 <b class="recent-num">${rate}</b><small class="recent-sample">（${wins}勝 / ${recs.length}日）</small>`;
+  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">（${wins}勝 / ${recs.length}日）</small>`;
+  // 平均が出せない日は勝率だけ（「平均 データなし」を勝率と並べない）
+  if (avg == null) return rateHtml;
+  return `平均 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`;
 }
 
 // 直近の実績
