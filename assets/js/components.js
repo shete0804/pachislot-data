@@ -52,7 +52,7 @@ export function periodText(recs) {
   const avg = fullAverage(recs);
   const wins = recs.filter((r) => r.avg_diff > 0).length;
   const rate = `${Math.round((wins / recs.length) * 100)}%`;
-  const avgPart = avg == null ? '<b class="recent-num">平均 不明</b>' : `平均 <b class="recent-num">${maiHtml(avg)}</b>`;
+  const avgPart = avg == null ? '平均 <b class="recent-num">データなし</b>' : `平均 <b class="recent-num">${maiHtml(avg)}</b>`;
   return `${avgPart} ／ 勝率 <b class="recent-num">${rate}</b><small class="recent-sample">（${wins}勝 / ${recs.length}日）</small>`;
 }
 

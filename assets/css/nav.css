@@ -230,8 +230,9 @@ body { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
     position: sticky;
     top: var(--header-h);
     bottom: auto;
-    grid-template-columns: repeat(6, minmax(0, calc(var(--page-max) / 6)));
-    justify-content: center;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: var(--page-max);
+    margin-inline: auto;
     padding-bottom: 0;
     border-top: 0;
     border-bottom: 1px solid var(--line);

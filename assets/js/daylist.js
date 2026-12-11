@@ -120,9 +120,9 @@ function sortTargets(targets, key) {
 function extraLine(t, key) {
   if (key === 'total') {
     if (t.total != null) return `総差枚 <b class="recent-num"><span class="${t.total >= 0 ? 'plus' : 'minus'}">${t.total >= 0 ? '+' : ''}${t.total.toLocaleString()}枚</span></b>`;
-    return member || !t.last ? '総差枚 -' : '総差枚 <b class="recent-num"><span class="locked minus">-█,███</span>枚</b>(会員で表示)';
+    return member || !t.last ? '総差枚 <b class="recent-num">データなし</b>' : '総差枚 <b class="recent-num"><span class="locked minus">-█,███</span>枚</b>(会員で表示)';
   }
-  return `勝率 <b class="recent-num">${t.winText || '-'}</b>`;
+  return `勝率 <b class="recent-num">${t.winText || 'データなし'}</b>`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {

@@ -303,11 +303,11 @@ async function renderBrowse() {
   const stores = all.filter((s) => prefs.includes(s.pref));
   const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
 
-  const mapBlock = `<section class="geo-panel" aria-label="地図で探す"><h2 class="geo-panel__title">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に出せる ${stores.filter(hasPos).length}店(全${stores.length}店)</small></h2>
+  const mapBlock = `<section class="geo-panel" aria-label="地図で探す"><h2 class="geo-panel__title">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${stores.filter(hasPos).length}店 / 全${stores.length}店</small></h2>
     <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">現在地から近い順</button></div>
     <p class="geo-status state" aria-live="polite"></p>
     <div class="geo-map"></div><div class="geo-box" hidden></div></section>`;
-  box.innerHTML = `${mapBlock}<div class="lv lv1"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `${picks(name)}県選択中・` : ''}${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
+  box.innerHTML = `${mapBlock}<div class="lv lv1"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
     <div class="lv lv2"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;

@@ -179,7 +179,9 @@ const storeNumbers = fetchStoreNumbers();
 
 // 特定日の本物度(店の判定。回数が少ない店は無い)。ランキングの札に添える
 let realIndex = {};
-const realPill = (number) => realBadge(realIndex[number]?.v, '特定日 ');
+const REAL_TITLE = '特定日に毎回プラスなら「本物」、そうでなければ「名ばかり」です';
+const realPill = (number) => realBadge(realIndex[number]?.v, '特定日の実績 ')
+  .replace('<span ', `<span title="${REAL_TITLE}" `);
 
 // 市区は③店を探す・店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。辞書が読めなければ DB の ward
 const loadPrefStores = (pref) => once(`stores:${pref}`, async () => {
