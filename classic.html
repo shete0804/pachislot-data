@@ -2975,8 +2975,9 @@
             const avgAllCellHtml = !currentIsPaid
                 ? lockedAvgHtml
                 : avgAll != null ? (avgAll >= 0 ? '+' : '') + Math.round(avgAll * 10) / 10 + '枚' : '??枚';
-            const trendCompareText = (avgShort != null && avgAll != null)
-                ? ` ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong>`
+            // 未課金は過去30日比の差(実数から推測できる)も出さない
+            const trendCompareText = (currentIsPaid && avgShort != null && avgAll != null)
+                ?` ・ 過去30日比 <strong style="color:${avgShort - avgAll >= 0 ? '#2e7d32' : '#c62828'};">${avgShort - avgAll >= 0 ? '+' : ''}${Math.round((avgShort - avgAll) * 10) / 10}枚</strong>`
                 : '';
             const trendHtml = shortRows.length > 0
                 ? `<p style="color:#666; font-size:0.85rem; margin-top:0.5rem;">直近7日平均 ${avgShortText}（${knownShort.length}日分）${trendCompareText}</p>`

@@ -151,6 +151,16 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
 .info-table td { padding: 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
 .info-table tr:first-child > * { border-top: 0; }
 .info-table.sum-list th { width: 8em; }
+/* まとめタブの要点表(項目・値・根拠の3列。375pxでもはみ出さない) */
+.summary-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0 0 10px; }
+.summary-table th,
+.summary-table td { padding: 6px 4px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; font-size: 13px; }
+.summary-table thead th { width: 27%; border-top: 0; color: var(--sub); font-size: 11px; font-weight: normal; }
+.summary-table thead th:nth-child(2) { width: 38%; }
+.summary-table tbody th { color: var(--sub); font-size: 12px; font-weight: normal; }
+.summary-table td:nth-child(2) { font-weight: 700; }
+.summary-table td:nth-child(3) { color: var(--sub); font-size: 11px; }
+.summary-table .paywall { display: block; }
 .sum-list td { font-weight: 700; }
 .sum-list small { margin-left: 2px; color: var(--sub); font-size: 11px; font-weight: 400; }
 .info-table th { width: 5.5em; color: var(--sub); font-size: 12px; font-weight: normal; }

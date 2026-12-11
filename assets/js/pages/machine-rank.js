@@ -5,6 +5,7 @@ import { member } from '../auth.js';
 import { diffNumberHtml, moreList, storeCard } from '../components.js';
 import { escapeHtml } from '../format.js';
 import { paywallBox } from '../paywall.js';
+import { byKana, fold, tokensOf } from '../search.js';
 import { once } from './cache.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 
@@ -28,10 +29,11 @@ export const loadPages = () => once('kishu-pages', async () => {
 }).catch(() => ({}));
 
 // 機種・シリーズを選ぶ一覧用: あいうえお順に並べ、入力した語(空白区切り)がすべて含まれるものだけ返す。選択中(selected)は常に残す
+// 並びは店を探すと同じ byKana(読みの鍵つき。同じ読みのときだけ localeCompare 'ja')。絞り込みは fold/tokensOf(かな/カナ・全半角を同一視)
 export const filterMachineNames = (names, text = '', selected = '') => {
-  const tokens = text.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
-  return [...names].sort((a, b) => a.localeCompare(b, 'ja'))
-    .filter((n) => n === selected || tokens.every((t) => n.normalize('NFKC').toLowerCase().includes(t)));
+  const tokens = tokensOf(text);
+  return [...names].sort((a, b) => byKana(a, b) || a.localeCompare(b, 'ja'))
+    .filter((n) => n === selected || tokens.every((t) => fold(n).includes(t)));
 };
 
 export const pageHref =(pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');

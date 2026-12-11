@@ -4,7 +4,7 @@
 // 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
 // カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
 import { once } from './cache.js';
-import { loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
+import { filterMachineNames, loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
@@ -14,7 +14,7 @@ import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
 import { fetchRealIndex, realBadge } from '../real.js';
-import { byKana, fold, loadIndex, tokensOf } from '../search.js';
+import { loadIndex } from '../search.js';
 import { tier } from '../tier.js';
 
 const DAY_MIN = '2019-01-01'; // 今のサイトの日別ランキングと同じ下限
@@ -319,11 +319,8 @@ async function renderDay(mine, chosen, bySlug, place) {
 // 機種・シリーズの選択肢(あいうえお順)。入力した語がすべて含まれるものだけ。選択中のものは常に残す
 let pickOptions = [];
 let pickName = '';
-const pickOptionsHtml = (text) => {
-  const tokens = tokensOf(text);
-  return pickOptions.filter((n) => n === pickName || tokens.every((t) => fold(n).includes(t)))
-    .map((n) => `<option value="${escapeHtml(n)}"${n === pickName ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
-};
+const pickOptionsHtml = (text) => filterMachineNames(pickOptions, text, pickName)
+  .map((n) => `<option value="${escapeHtml(n)}"${n === pickName ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
 
 async function renderPick(mine, tab) {
   const prefNo = prefSelect.selectedIndex;
@@ -340,7 +337,7 @@ async function renderPick(mine, tab) {
   } catch { /* 壊れたURLは先頭を出す */ }
   const known = tab.key === 'series' ? index.series : index.machines;
   const name = known.some((k) => k.name === asked) ? asked : names[0] || '';
-  pickOptions = (name && !names.includes(name) ? [name, ...names] : names).sort(byKana);
+  pickOptions = (name && !names.includes(name) ? [name, ...names] : names); // 並びは filterMachineNames(machine-rank.js)の1か所だけで決める
   pickName = name;
   conditionsBox.innerHTML = pickOptions.length
     ? tier('cond', tab.pick, `<input type="search" class="filter" id="pick-filter" aria-label="${tab.pick}名で絞り込む" placeholder="${tab.pick}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">

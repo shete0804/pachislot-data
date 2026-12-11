@@ -2,10 +2,11 @@
 // 強い機種・末尾の回数も期間(span)に合わせ「◯回中◯回」と分母つきで出す
 import { isAnniversary, matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge } from '../format.js';
-import { paywallBox } from '../paywall.js';
+import { member } from '../auth.js';
+import { mask, paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import {
-  avgHtml, card, daysAgo, plusOf, sinceOf, spanLabel, spanName, spanTabs, table, value,
+  avgHtml, card, daysAgo, spanName, table, value,
 } from './store-parts.js';
 
 const TABS = [
@@ -130,32 +131,72 @@ export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末�
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 // 期間は span(基本180日)。勝ち負けの回数は欠けた日(マイナスで実数が取れていない日)も数えるが、平均・合計は全日そろった時だけ出す
-export function summaryCard({ days, entries, report, span }) {
-  const stat = (recs) => {
-    const values = recs.map(value);
-    const wins = values.filter((v) => v > 0).length;
-    const sum = values.reduce((x, y) => x + y, 0);
-    const man = Math.round(sum / 1000) / 10;
-    const known = !values.includes(null);
-    return `${plusOf(wins, recs.length)}<br>平均${known ? avgHtml(recs) : 'データなし'}　合計${known
-      ? `<span class="${sum >= 0 ? 'plus' : 'minus'}">${Math.abs(sum) < 10000 ? `${sum > 0 ? '+' : ''}${Math.round(sum)}枚` : `${man > 0 ? '+' : ''}${man}万枚`}</span>` : 'データなし'}`;
-  };
-  const since = sinceOf(span);
-  const rows = days.filter((r) => r.date >= since);
+const SUMMARY_SPAN = 30;
+const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
+
+// 周年日・特定日のうち、今日から先で一番近いもの。周年は label の月日、特定日は matchingPatterns で判定(store は渡されないため entries から読む)
+function nextAhead(entries) {
+  const today = new Date();
+  let best = null;
+  for (const e of entries) {
+    const md = e.anniv ? /(\d+)\/(\d+)/.exec(e.label) : null;
+    for (let ahead = 0; ahead <= 400; ahead++) {
+      if (best && ahead >= best.ahead) break;
+      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
+      const hit = e.anniv
+        ? md && date.getMonth() + 1 === Number(md[1]) && date.getDate() === Number(md[2])
+        : matchingPatterns(e.label, date).length > 0;
+      if (hit) { best = { ahead, label: e.anniv ? '周年日' : e.label }; break; }
+    }
+  }
+  return best;
+}
+
+export function summaryCard({ days, entries, report }) {
   const list = [];
-  if (rows.length) list.push([`📅 ${spanLabel(span)}`, stat(rows)]);
-  // 特定日は期間内の全回。周年日は無料の範囲(直近1回)だけ
-  const events = entries
-    .map((e) => ({ e, recs: e.anniv ? e.recs.slice(0, 1) : e.recs.filter((r) => r.date >= since) }))
-    .filter((x) => x.recs.length).slice(0, 4);
-  for (const { e, recs } of events) list.push([e.anniv ? '🎉 周年日' : `📌 ${escapeHtml(e.label)}`, stat(recs)]);
-  const best = bestCounts(report, span);
-  const top = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)}<small>${Math.round(n / best.days * 100)}%（${best.days}回中${n}回）</small>`).join('<br>') || '-');
-  // 末尾はランク表記(S〜B・基準未満・データなし)で出す(2026-12-10 ユーザー指摘)
-  const tailTop = (items) => (items.slice(0, 3).map(([name, n]) => `${escapeHtml(name)} ${tailGrade(n, best.days) ? gradeBadge(tailGrade(n, best.days), '') : `<small>${tailRankCell(n, best.days)}</small>`}<small>${Math.round(n / best.days * 100)}%（${best.days}回中${n}回）</small>`).join('<br>') || '-');
-  list.push(['🎰 強い機種', top(best.machines)], ['🔢 強い末尾', tailTop(best.tails)]);
-  const body = `<table class="info-table sum-list"><tbody>${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
+
+  // ① 直近30日(無料)
+  const recent = days.filter((r) => r.date >= daysAgo(SUMMARY_SPAN));
+  if (recent.length) {
+    const wins = winsOf(recent);
+    const known = !recent.map(value).includes(null);
+    list.push(['📅 直近30日', `勝率${Math.round((100 * wins) / recent.length)}%<br>平均${known ? avgHtml(recent) : 'データなし'}`, `${recent.length}回中${wins}回プラス`]);
+  } else {
+    list.push(['📅 直近30日', 'データなし', '-']);
+  }
+
+  // ② 前回の周年日(無料。日付の文字は出さない)
+  const last = entries.find((e) => e.anniv)?.recs[0];
+  if (last) {
+    const v = value(last);
+    list.push(['🎉 前回の周年日', v == null ? 'マイナス' : `${v > 0 ? 'プラス' : 'マイナス'}<br>平均${avgHtml([last])}`, '直近1回分']);
+  } else {
+    list.push(['🎉 前回の周年日', 'データなし', '-']);
+  }
+
+  // ③ 複数年の勝率(有料。未会員は既存の鍵。鍵の中はダミー値)
+  if (member) {
+    const lines = entries.filter((e) => e.recs.length).slice(0, 3)
+      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${e.recs.length}回中${winsOf(e.recs)}回`);
+    list.push(['🔁 周年日・特定日の複数年', lines.join('<br>') || 'データなし', '全期間の記録']);
+  } else {
+    list.push(['🔁 周年日・特定日の複数年', paywallBox(`${mask('██')}回中${mask('██')}回プラス`), '有料会員で表示']);
+  }
+
+  // ④ 直近30日の強い機種・末尾 上位3(無料)
+  const best = bestCounts(report, SUMMARY_SPAN);
+  const top = (items, fmt) => items.slice(0, 3).map(([name, n]) => fmt(name, n)).join('<br>') || '-';
+  const why = (name, n) => `${Math.round((n / best.days) * 100)}%（${best.days}回中${n}回）`;
+  list.push(['🎰 強い機種', top(best.machines, (name) => escapeHtml(name)), top(best.machines, why)]);
+  list.push(['🔢 強い末尾', top(best.tails, (name) => escapeHtml(name)), top(best.tails, why)]);
+
+  // ⑤ 次の狙い目(あとN日)
+  const next = nextAhead(entries);
+  list.push(['🎯 次の狙い目', next ? (next.ahead === 0 ? '今日' : `あと${next.ahead}日`) : '-', next ? escapeHtml(next.label) : '-']);
+
+  const body = `<table class="summary-table"><thead><tr><th>項目</th><th>値</th><th>根拠</th></tr></thead><tbody>${list
+    .map(([k, v, w]) => `<tr><th scope="row">${k}</th><td>${v}</td><td>${w}</td></tr>`).join('')}</tbody></table>`;
   const links = `<div class="chips chips--two"><button type="button" data-tab="daily">日ごとの表を見る</button>
     <button type="button" data-tab="trend">傾向・比較</button></div>`;
-  return card('data', 'summary', `📌 この店のまとめ（${spanLabel(span)}）`, spanTabs(span) + body + links);
+  return card('data', 'summary', '📌 この店のまとめ（直近30日）', body + links);
 }
