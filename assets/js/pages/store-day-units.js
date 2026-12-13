@@ -28,8 +28,8 @@ export function tailCard(units) {
     return { tail, count: list.length, avg: diffs.length ? Math.round(diffs.reduce((s, v) => s + v, 0) / diffs.length) : null, wins: diffs.filter((v) => v > 0).length, n: diffs.length };
   }).sort((a, b) => (b.avg ?? -Infinity) - (a.avg ?? -Infinity) || Number(a.tail) - Number(b.tail));
   const body = rows.map((r) => [
-    r.avg == null ? '-' : colored(r.avg),
-    r.n ? `${Math.round((100 * r.wins) / r.n)}%<br><small>${r.wins}/${r.n}台</small>` : '-',
+    r.avg == null ? '該当なし' : colored(r.avg),
+    r.n ? `${Math.round((100 * r.wins) / r.n)}%<br><small>${r.wins}/${r.n}台</small>` : '該当なし',
     `${r.count}台`,
     `末尾${r.tail}`,
   ]);
@@ -41,8 +41,8 @@ export function unitCard(units) {
   const list = byUnit(units);
   const rows = list.map((u) => [
     escapeHtml(String(u.unit)),
-    u.diff == null ? '-' : colored(u.diff),
-    u.g == null ? '-' : `${u.g.toLocaleString('ja-JP')}G`,
+    u.diff == null ? '該当なし' : colored(u.diff),
+    u.g == null ? '該当なし' : `${u.g.toLocaleString('ja-JP')}G`,
     escapeHtml(u.machine),
   ]);
   const order = list.some((u) => u.diff != null) ? '差枚が高い順' : '台番順';

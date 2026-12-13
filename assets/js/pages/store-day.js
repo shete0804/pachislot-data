@@ -25,13 +25,13 @@ function dayNav(number, prev, next) {
 
 function totalCard(day, wins, units, total) {
   const tile = (name, num, sub = '') => `<div class="tile"><small>${name}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
-  let totalText = '-';
+  let totalText = '該当なし';
   if (total != null) totalText = `<span class="${total >= 0 ? 'plus' : 'minus'}">${signedMai(total)}</span>`;
   return card('data', 'total', '📊 全体の数字', `<div class="stat-tiles stat-tiles--two">
       ${tile('総差枚', totalText)}
       ${tile('平均差枚', dayValue(day))}
-      ${tile('平均G', day.avg_g == null ? '-' : `${day.avg_g.toLocaleString('ja-JP')}G`)}
-      ${tile('勝率', units ? `${Math.round((100 * wins) / units)}%` : '-', units ? `${wins}/${units}台` : '')}
+      ${tile('平均G', day.avg_g == null ? '該当なし' : `${day.avg_g.toLocaleString('ja-JP')}G`)}
+      ${tile('勝率', units ? `${Math.round((100 * wins) / units)}%` : '該当なし', units ? `${wins}/${units}台` : '')}
     </div>`);
 }
 

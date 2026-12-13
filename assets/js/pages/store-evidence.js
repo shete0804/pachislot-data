@@ -46,13 +46,16 @@ function ordered(items, store) {
 
 const heading = (label, next, tail = '') => `<h3 class="data-sub">${escapeHtml(name(label))}${
   next ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
-const base = (v) => (v == null ? '-' : colored(v));
+const base = (v) => (v == null ? '該当なし' : colored(v));
+// 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
+const rateCell = (rate, times) => (rate == null ? '該当なし'
+  : `${rate}%${times ? `(${Math.round(rate * times / 100)}勝/${times}日)` : ''}`);
 
 function section(item, next) {
   const parts = [];
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(過去${item.md}回)</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
-      escapeHtml(m.name), colored(m.avg), base(m.base), m.rate == null ? '-' : `${m.rate}%`, `${m.times}回`]))}`);
+      escapeHtml(m.name), colored(m.avg), base(m.base), rateCell(m.rate, m.times), `${m.times}回`]))}`);
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番末尾(過去${item.ud}回)</h4>${table(TAIL_HEAD, item.tails.map((t) => [
@@ -60,7 +63,7 @@ function section(item, next) {
   }
   if (item.units.length) {
     parts.push(`<h4 class="data-sub">台番(過去${item.ud}回)</h4>${table(UNIT_HEAD, item.units.map((u) => [
-      escapeHtml(u.unit), escapeHtml(u.machine), colored(u.avg), `${u.rate}%`, `${u.times}回`]))}`);
+      escapeHtml(u.unit), escapeHtml(u.machine), colored(u.avg), rateCell(u.rate, u.times), `${u.times}回`]))}`);
   }
   return heading(item.label, next) + parts.join('');
 }

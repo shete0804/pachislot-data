@@ -41,8 +41,9 @@ const MONTH_HEAD = ['総差枚', '1台1日', '平均G', '勝率', '機種'];
 // 集計は build_report.py が上位3機種だけ作る。全機種は有料
 export function kishuMonthCard(free, full = null) {
   const data = full ? full.month : free;
-  const rows = (data?.rows || []).map(([machine, total, per, g, rate, units]) => [
-    colored(total), colored(per), g == null ? '-' : `${g.toLocaleString('ja-JP')}G`, `${rate}%`,
+  const rows = (data?.rows || []).map(([machine, total, per, g, rate, units, count, wins]) => [
+    colored(total), colored(per), g == null ? '該当なし' : `${g.toLocaleString('ja-JP')}G`,
+    rate == null || !count ? '該当なし' : `${rate}%(${wins}勝/${count}日)`,
     `${escapeHtml(machine)}（${units}台）`,
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
@@ -113,7 +114,7 @@ function body(top, cond, period, all) {
   const hit = top && top[cond];
   if (!hit) return `<p class="state">${spanName(period)}の${name}の台ごとのデータがありません</p>`;
   const rows = hit.rows.map(([machine, diff, g, units]) => [
-    colored(diff), g == null ? '-' : `${g.toLocaleString('ja-JP')}G`, `${units}台`, escapeHtml(machine),
+    colored(diff), g == null ? '該当なし' : `${g.toLocaleString('ja-JP')}G`, `${units}台`, escapeHtml(machine),
   ]);
   return `<h3 class="data-sub">${name}の${all ? '機種（平均差枚が高い順・' : '上位3機種・無料（'}${hit.days}日分）</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">平均差枚がプラスの機種はありません</p>'}`;

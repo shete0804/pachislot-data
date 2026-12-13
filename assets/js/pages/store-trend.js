@@ -28,10 +28,10 @@ function bars(recs) {
   return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率</h3><ul class="trend-bars">${
     groups.map(([label, test]) => {
       const hit = recs.filter((r) => test(r.day));
-      if (!hit.length) return row(label, 0, '-');
+      if (!hit.length) return row(label, 0, '該当なし');
       const wins = hit.filter((r) => r.win).length;
       const rate = Math.round((100 * wins) / hit.length);
-      return row(label, rate, `勝率${rate}%<small>${hit.length}回中${wins}回プラス</small>`);
+      return row(label, rate, `勝率${rate}%<small>(${wins}勝/${hit.length}日)</small>`);
     }).join('')}</ul>`).join('');
 }
 

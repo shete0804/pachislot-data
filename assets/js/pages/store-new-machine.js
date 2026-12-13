@@ -28,8 +28,8 @@ export function lockedNewMachineCard(counts) {
     + paywallBox('新台の成績を見る'));
 }
 
-const rate = (v) => (v == null ? '-' : `${v}%`);
-const mai = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+const rate = (v) => (v == null ? '該当なし' : `${v}%`);
+const mai = (v) => (v == null ? '該当なし' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
 
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {
@@ -37,7 +37,7 @@ export function newMachineCard(full) {
   const rows = full.list.map((m) => [
     `${escapeHtml(m.machine)}<small>${m.units}台</small>`,
     `${md(m.from)}<small>${m.days}日目</small>`,
-    `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '-' : signedMai(m.storeAvg)}</small>`,
+    `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '該当なし' : signedMai(m.storeAvg)}</small>`,
     `${rate(m.win)}<small>店平均 ${rate(m.storeWin)}</small>`,
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';

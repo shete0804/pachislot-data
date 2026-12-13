@@ -26,9 +26,23 @@ async function select(table, params, token) {
 }
 
 // 日別データ。会員はマイナスの日の実数を avg_diff に入れて返すので、画面側は同じ計算でよい
+// 未会員も public_days_view の real_avg_diff(server/free_minus_2026-12-13.sql)で実差枚を受け取る。
+// その列がまだ本番に無い間(400)は、列なしで読み直す(avg_diff が null の日は非公開のまま)
+let publicHasReal = true;
 async function selectDays(params) {
-  if (!member) return select('public_days_view', params);
-  const rows = await select('premium_days_view', { ...params, select: `${params.select},real_avg_diff` }, await accessToken());
+  const withReal = { ...params, select: `${params.select},real_avg_diff` };
+  let rows;
+  if (member) {
+    rows = await select('premium_days_view', withReal, await accessToken());
+  } else if (publicHasReal) {
+    try {
+      rows = await select('public_days_view', withReal);
+    } catch (error) {
+      if (!/: 400$/.test(error.message)) throw error;
+      publicHasReal = false;
+    }
+  }
+  rows ??= await select('public_days_view', params);
   return rows.map(({ real_avg_diff: real, ...row }) => ({ ...row, avg_diff: row.avg_diff ?? real }));
 }
 

@@ -31,9 +31,9 @@ export function byMachine(units) {
 
 export function machineCard(units) {
   const rows = byMachine(units).map((m) => [
-    m.avgDiff == null ? '-' : colored(m.avgDiff),
-    m.avgG == null ? '-' : `${m.avgG.toLocaleString('ja-JP')}G`,
-    m.units ? `${Math.round((100 * m.wins) / m.units)}%<br><small>${m.wins}/${m.units}台</small>` : '-',
+    m.avgDiff == null ? '該当なし' : colored(m.avgDiff),
+    m.avgG == null ? '該当なし' : `${m.avgG.toLocaleString('ja-JP')}G`,
+    m.units ? `${Math.round((100 * m.wins) / m.units)}%<br><small>${m.wins}/${m.units}台</small>` : '該当なし',
     escapeHtml(m.machine),
   ]);
   return card('data', 'machines', '🎰 機種別の表(平均差枚が高い順)',

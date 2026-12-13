@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores, fetchRanking,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -45,7 +45,7 @@ const toPeriod = (v) => (v === 'all' ? v : Number(v));
 
 function plusAvg(recs) {
   const pos = recs.map(value).filter((v) => v > 0);
-  return pos.length ? signedMai(round1(average(pos))) : '-';
+  return pos.length ? signedMai(round1(average(pos))) : '該当なし';
 }
 
 function recentCard(days, span = DEFAULT_SPAN) {
@@ -92,7 +92,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
   const samples = sum('sample_count');
   const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
-  // 自店も県平均と同じ get_overall_ranking の店別の平均差枚から出す(日別の欠けに左右されず、県平均と同じ基準でそろう)
+  // 自店も県平均と同じ店別集計表の店別の平均差枚から出す(日別の欠けに左右されず、県平均と同じ基準でそろう)
   const selfAvg = self && self.sample_count ? round1(self.avg_diff) : null;
   // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
   const ad = selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg);
@@ -100,8 +100,8 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   // 平均差枚は有料。未課金はぼかし、会員は実数
   const avg = ['平均差枚',
     ...(member
-      ? [selfAvg == null ? '-' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '-' : signedMai(prefAvg),
-        ad == null ? '-' : `<span class="${acls}">${signedMai(ad)}</span>`]
+      ? [selfAvg == null ? '該当なし' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '該当なし' : signedMai(prefAvg),
+        ad == null ? '該当なし' :`<span class="${acls}">${signedMai(ad)}</span>`]
       : [lockedMai(), lockedMai(), lockedMai()])];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
@@ -153,6 +153,22 @@ function patternEntries(store, days, annivValues) {
     if (recs.length) entries.unshift({ label: `周年日(${m}/${d})の履歴`, recs, anniv: true });
   }
   return entries.map((e, id) => ({ ...e, id }));
+}
+
+// 県の店別180日集計(表 store_stats_180)。従来の集計関数と同じ7列。県の店は数百なので1000行ずつ最後まで読む
+async function readStats(pref) {
+  const rows = [];
+  for (;;) {
+    const params = new URLSearchParams({
+      select: 'slug,sample_count,total_days,win_days,win_rate,avg_diff,avg_diff_positive',
+      pref: `eq.${pref}`, order: 'slug', limit: 1000, offset: rows.length,
+    });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/store_stats_180?${params}`, { headers: { apikey: SUPABASE_KEY } });
+    if (!res.ok) throw new Error(`store_stats_180: ${res.status}`);
+    const part = await res.json();
+    rows.push(...part);
+    if (part.length < 1000) return rows;
+  }
 }
 
 // 近くの店は読めなくてもほかの表に影響しないので、失敗したら枠を出さない
@@ -269,9 +285,8 @@ async function load(box) {
   // 県の直近180日の集計。県平均と他店との比較で使う。失敗したら次に読み直す
   let rankingRequest;
   const loadRanking = () => {
-    // avg_diff は差枚順の並べ替えにだけ使い、画面には出さない。同じ値の店は classic.html と同じ順(店の順)
-    rankingRequest ||= fetchRanking('get_overall_ranking', { period_days: RECENT_DAYS, target_pref: store.pref, order: 'slug' },
-      'slug,sample_count,total_days,win_days,win_rate,avg_diff,avg_diff_positive')
+    // 毎日作り直す店別の表 store_stats_180 を読むだけ(県全体の集計はしない)。同じ値の店は classic.html と同じ順(店の順)
+    rankingRequest ||= readStats(store.pref)
       .then((rows) => rows.sort((a, b) => b.avg_diff - a.avg_diff))
       .catch((error) => {
       rankingRequest = null;
@@ -279,36 +294,26 @@ async function load(box) {
     });
     return rankingRequest;
   };
-  const [days, annivValues, stores, ranking, report, dist, kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realIndex, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = await Promise.all([
+  // 県比較は遅れて届くので、待たずに先に描く。読み込みを始めるのはここ(基本表示の取得と並べて走らせる)
+  const rankingLoading = store.pref ? loadRanking().catch(() => []) : Promise.resolve([]);
+  // 基本表示(要約・日別・傾向)に要る分だけ待つ。台番・特定日・機種などの取得は並べて走らせ、届いたら差し込む
+  const lateLoading = Promise.all([
+    fetchKishuTop(number), fetchKishuMonth(number), fetchKishuRate(number), fetchAnnivCount(number), fetchMemberKishu(number),
+    fetchHiddenCount(number), fetchMemberHidden(number), fetchChangeCount(number), fetchMemberChange(number),
+    fetchMemberReal(number), fetchEvidenceCount(number), fetchMemberEvidence(number), fetchDentCount(number), fetchMemberDent(number),
+    fetchNewMachineCount(number), fetchMemberNewMachine(number), fetchAvoidCount(number), fetchMemberAvoid(number),
+    fetchAnnivAroundCount(number), fetchMemberAnnivAround(number),
+  ]);
+  lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
+  const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
     fetchStoreDays(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
-    // 県平均が読めなくても、ほかの表は出す
-    loadRanking().catch(() => []),
     fetchReport(number),
     fetchDist(number),
-    fetchKishuTop(number),
-    fetchKishuMonth(number),
-    fetchKishuRate(number),
-    fetchAnnivCount(number),
-    fetchMemberKishu(number),
-    fetchHiddenCount(number),
-    fetchMemberHidden(number),
-    fetchChangeCount(number),
-    fetchMemberChange(number),
     fetchRealIndex(),
-    fetchMemberReal(number),
-    fetchEvidenceCount(number),
-    fetchMemberEvidence(number),
-    fetchDentCount(number),
-    fetchMemberDent(number),
-    fetchNewMachineCount(number),
-    fetchMemberNewMachine(number),
-    fetchAvoidCount(number),
-    fetchMemberAvoid(number),
-    fetchAnnivAroundCount(number),
-    fetchMemberAnnivAround(number),
   ]);
+  let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull;
   const real = realIndex[number];
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -345,11 +350,29 @@ async function load(box) {
       grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),
     });
   };
-  box.innerHTML = tiles() + tabBar() + '<div class="info-grid"></div>' + panels({
+  box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({
     top: summaryCard({ days, entries, report, span }),
     daily: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
-    aim: cutTabs([
+    aim: '<p class="state">読み込み中…</p>',
+    kishu: '<p class="state">読み込み中…</p>',
+    daiban: '<p class="state">読み込み中…</p>',
+    trend: cutTabs([
+      ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
+      ['daily', '成績', recentCard(days, span)],
+      ['dates', '日付・<span>曜日</span>', trendCard(days)],
+      ['dist', '分布', distCard(dist) + scatterCard(days)],
+      // 県平均との比較は後から差し込む(下の rankingLoading)
+      ['compare', '比較', '<div id="pref-compare-host"></div>' + (recent.length ? compareCard() : '')],
+    ], 'trend-cuts'),
+  });
+  // 店舗情報・周年日・特定日のカードは、tiles() の直後の info-grid(タブより上)へ入れる
+  box.querySelector('.info-grid').append(...infoCards);
+  // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
+  lateLoading.then((late) => {
+    [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = late;
+    const fill = (key, html) => { const el = box.querySelector(`[data-panel="${key}"]`); if (el) el.innerHTML = html; };
+    fill('aim', cutTabs([
       ['year', '数字', yearCard(days, span)],
       ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)
         + (member ? annivAroundCard(aroundFull) : lockedAnnivAroundCard(aroundCount))],
@@ -359,31 +382,32 @@ async function load(box) {
         + (member ? changeCard(changeFull) : lockedChangeCard(changeCount))
         + (member ? avoidCard(avoidFull) : lockedAvoidCard(avoidCount))],
       ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
-    ]),
-    kishu: cutTabs([
+    ]));
+    fill('kishu', cutTabs([
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
       ['kmonth', '月間<span>累計</span>', kishuMonthCard(kishuMonth, full)],
       ['krate', '推移', kishuRateCard(kishuRate, undefined, undefined, full)],
       ['kbest', '優秀<span>回数</span>', machineCard(report)],
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
-    ]),
-    daiban: cutTabs([
+    ]));
+    fill('daiban', cutTabs([
       ['tails', '末尾', tailCard(report)],
       ['matrix', '台番末尾×<span>日付末尾</span>', lockedTailMatrixCard()],
       ['units', '台番<span>累計</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
-    ]),
-    trend: cutTabs([
-      ['calendar', 'カレンダー', calendarCard(days, weeksBack)],
-      ['daily', '成績', recentCard(days, span)],
-      ['dates', '日付・<span>曜日</span>', trendCard(days)],
-      ['dist', '分布', distCard(dist) + scatterCard(days)],
-      ['compare', '比較', prefCard(store.pref || '', slug, stores, ranking, storeRate, recent)
-        + (recent.length ? compareCard() : '')],
-    ], 'trend-cuts'),
+    ]));
+    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days);
+  }).catch((error) => {
+    console.error(error);
+    for (const key of ['aim', 'kishu', 'daiban']) {
+      const el = box.querySelector(`[data-panel="${key}"]`);
+      if (el) el.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
+    }
   });
-  box.querySelector('.info-grid').append(...infoCards);
-  loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days);
+  rankingLoading.then((ranking) => {
+    const host = box.querySelector('#pref-compare-host');
+    if (host) host.innerHTML = prefCard(store.pref || '', slug, stores, ranking, storeRate, recent);
+  });
   bindHistory(box.querySelector('#history'), days, number, report);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);

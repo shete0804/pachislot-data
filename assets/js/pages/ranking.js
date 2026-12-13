@@ -8,7 +8,7 @@ import { filterMachineNames, loadPages, loadRank, renderRankList, storeHref, FRE
 import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
-import { paywallBox } from '../paywall.js';
+import { mask, paywallBox } from '../paywall.js';
 import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
@@ -17,6 +17,7 @@ import { fetchRealIndex, realBadge } from '../real.js';
 import { loadIndex } from '../search.js';
 import { tier } from '../tier.js';
 
+const FREE_DAYS = 30; // 未課金で見られる期間の上限(日)。これを超える期間は黄色枠
 const DAY_MIN = '2019-01-01'; // 今のサイトの日別ランキングと同じ下限
 
 const parseDate = (iso) => {
@@ -118,6 +119,7 @@ const TABS = [
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
+      days: 90, // 30日を超える期間。未課金は全体を黄色枠にする(本物の値は取りに行かない)
       load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text), { persist: true }),
       order: byWin,
       title: `${pattern.title}の強い店`,
@@ -474,6 +476,11 @@ async function render() {
     }
     // 集計の読み込みは店一覧と同時に始める(店一覧を待ってから始めると、その分だけ遅れる)
     const view = tab.daily ? null : tab.view(option);
+    if (view && !member && view.days > FREE_DAYS) {
+      list.innerHTML = `<h2 class="list-title">${view.title}</h2><p class="list-sub">${escapeHtml(view.sub)}</p>${
+        paywallBox(mask('第1位 ███ 勝率 ██% 平均差枚 ████枚<br>第2位 ███ 勝率 ██% 平均差枚 ████枚<br>第3位 ███ 勝率 ██% 平均差枚 ████枚'), `過去${view.days}日の集計は有料限定`)}`;
+      return;
+    }
     const loading = view?.load();
     loading?.catch(() => {}); // 店一覧の失敗で先に抜けても未処理エラーにしない(失敗は下の await で拾う)
     // 市区の選択は集計より先に出す(集計が時間切れでも選び直せる)
@@ -520,7 +527,7 @@ async function render() {
         area: bySlug.get(r.slug).ward,
         lead: leadHtml,
         figure: `<div class="card__figure">${figure}</div>`,
-        extra: i < FREE_TOP ? top3Slot(numbers[r.slug]) : '',
+        extra: i < FREE_TOP && tab.key !== 'overall' ? top3Slot(numbers[r.slug]) : '', // 直近30日(勝率順・平均差枚順)は黄色枠を出さない
       });
     };
     const sub = [place, data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');

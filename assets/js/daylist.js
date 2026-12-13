@@ -1,6 +1,5 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
-import { fetchDays, fetchDayTotals, fetchDayWins, fetchStoreNumbers, fetchStores } from './api.js';
-import { member } from './auth.js';
+import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml } from './format.js';
@@ -56,6 +55,7 @@ export async function rankByLast(targets) {
     t.recent = rows.filter((r) => r.slug === t.store.slug && dates.has(r.date))
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
   });
+  attachWins(targets);
   return targets.sort((a, b) => (key(b) === key(a) ? Number(b.anniv) - Number(a.anniv) : key(b) - key(a)));
 }
 
@@ -75,32 +75,26 @@ async function loadWeek(pref, from) {
   return rankByLast(targets);
 }
 
-// 並び替えの種類。平均差枚は今までどおり。総差枚・勝率は classic.html と同じ範囲
-// 総差枚: マイナスの日の値は会員だけ(無料はぼかし)。勝率: 全員に公開(day_win_stats)
-const SORTS = [['avg', '平均差枚順'], ['total', '総差枚順'], ['win', '勝率順']];
-const SORT_NOTE = { avg: '前回の平均差枚が多い順', total: '前回の総差枚が多い順', win: '前回の勝率が高い順' };
+// 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
+// 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
+const SORTS = [['avg', '平均差枚順'], ['recent', '直近差枚順'], ['win', '勝率順']];
+const SORT_NOTE = { avg: '過去の平均差枚が多い順', recent: '前回の差枚が多い順', win: '過去の勝率が高い順' };
 const sortValue = {
-  avg: (t) => t.last?.avg_diff,
-  total: (t) => t.total,
+  avg: (t) => {
+    const v = (t.recent || []).map((r) => r.avg_diff).filter((x) => x != null);
+    return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
+  },
+  recent: (t) => t.last?.avg_diff,
   win: (t) => t.winRate,
 };
 
-// 各店の「前回の日」の総差枚と勝率を付ける(日ごとに1回ずつ読む。読めない列は null のまま)
-async function attachExtras(targets) {
-  const dates = [...new Set(targets.map((t) => t.last?.date).filter(Boolean))];
-  const byDate = new Map(await Promise.all(dates.map(async (d) => {
-    const [totals, wins] = await Promise.all([fetchDayTotals(d), fetchDayWins(d)]);
-    return [d, {
-      totals: new Map(totals.map((r) => [r.slug, r.total_diff])),
-      wins: new Map(wins.filter((r) => r.unit_count > 0).map((r) => [r.slug, r])),
-    }];
-  })));
+// 勝率はカードに出ている過去の記録(recent)のプラスの日数/日数。記録が1日も無い店だけ空
+function attachWins(targets) {
   targets.forEach((t) => {
-    const day = t.last && byDate.get(t.last.date);
-    t.total = day?.totals.get(t.store.slug) ?? null;
-    const w = day?.wins.get(t.store.slug);
-    t.winRate = w ? w.win_count / w.unit_count : null;
-    t.winText = w ? `${Math.round((w.win_count / w.unit_count) * 100)}%(${w.win_count}/${w.unit_count}台)` : '';
+    const days = t.recent?.length || 0;
+    const wins = days ? t.recent.filter((r) => r.avg_diff > 0).length : 0;
+    t.winRate = days ? wins / days : null;
+    t.winText = days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}日)` : '';
   });
 }
 
@@ -116,13 +110,14 @@ function sortTargets(targets, key) {
   }).map(([t]) => t);
 }
 
-// 総差枚・勝率の1行(並び替えがその項目のときだけカードの下に出す)
+// 並び替えの値の1行(平均差枚順のときは出さない)。値が無い店は「該当なし」
 function extraLine(t, key) {
-  if (key === 'total') {
-    if (t.total != null) return `総差枚 <b class="recent-num"><span class="${t.total >= 0 ? 'plus' : 'minus'}">${t.total >= 0 ? '+' : ''}${t.total.toLocaleString()}枚</span></b>`;
-    return member || !t.last ? '総差枚 <b class="recent-num">データなし</b>' : '総差枚 <b class="recent-num"><span class="locked minus">-█,███</span>枚</b>(会員で表示)';
+  if (key === 'recent') {
+    const v = t.last?.avg_diff;
+    if (v == null) return '前回の差枚 <b class="recent-num">該当なし</b>';
+    return `前回の差枚 <b class="recent-num"><span class="${v >= 0 ? 'plus' : 'minus'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString()}枚</span></b>`;
   }
-  return `勝率 <b class="recent-num">${t.winText || 'データなし'}</b>`;
+  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
@@ -172,8 +167,9 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     list.innerHTML = heading(escapeHtml(pref), date, targets);
     // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
     const cardsBox = document.createElement('div');
+    const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回の差枚順
     const show = (key) => {
-      const sorted = key === 'avg' ? targets : sortTargets(targets, key);
+      const sorted = sortTargets(targets, key);
       const ranked = sorted.filter((t) => sortValue[key](t) != null).length;
       cardsBox.innerHTML = '';
       moreList(cardsBox, sorted.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key)), storeCard);
@@ -184,23 +180,17 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       list.insertAdjacentHTML('beforeend', `<div class="chips chips--three" role="group" aria-label="並び替え">${
         SORTS.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`);
       let current = 'avg';
-      let extrasReady;
       list.querySelector('.chips').addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-sort]');
         if (!button || button.dataset.sort === current) return;
         const key = button.dataset.sort;
         current = key;
         list.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-        if (key !== 'avg') {
-          extrasReady ??= attachExtras(targets).catch((error) => { console.warn(error); });
-          await extrasReady;
-          if (mine !== seq || current !== key) return;
-        }
         show(key);
       });
     }
     list.append(cardsBox);
-    show('avg');
+    show(first);
     after?.(list, targets, pref, date, numbers);
   };
 }
@@ -230,7 +220,7 @@ export const dayList = (list) => storeList(list, {
   load: loadDay,
   sortable: true,
   heading: (pref, date, targets) => `${daySummary(targets)}
-      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub sort-note">${pref}・前回の平均差枚が多い順</p>${
+      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub sort-note">${pref}・過去の平均差枚が多い順</p>${
   patternBreakdown(targets) ? `<p class="list-sub">特定: ${patternBreakdown(targets)}</p>` : ''}</div>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });

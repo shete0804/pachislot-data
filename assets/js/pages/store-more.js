@@ -43,9 +43,9 @@ function pickBest(groups, count, overall) {
 function statTiles(st, enough = true) {
   const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   return `<div class="stat-tiles">
-    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '-', `（${st.total_days}回中${st.win_days}回プラス）`)}
-    ${tile('平均差枚', enough ? avgHtml(st.recs) : '-')}
-    ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '-')}
+    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '該当なし', `（${st.win_days}勝/${st.total_days}日）`)}
+    ${tile('平均差枚', enough ? avgHtml(st.recs) : '該当なし')}
+    ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '該当なし')}
   </div>`;
 }
 
@@ -79,7 +79,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     groups.map((g) => [`<b>${g.label}</b>`,
-      `勝率${Math.round(g.st.rate * 100)}%<small>（${g.st.total_days}回中${g.st.win_days}回プラス）</small>`, avgHtml(g.st.recs)]))}` : '');
+      `勝率${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}勝/${g.st.total_days}日）</small>`, avgHtml(g.st.recs)]))}` : '');
   return card('data', 'year', title, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${statTiles(all)}
     <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>`);
 }
@@ -130,8 +130,9 @@ export function calendarCard(days, offset) {
   const cells = [];
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
-    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b><span>${v != null
-      ? `${v >= 0 ? '+' : ''}${v}` : '-'}</span></div>`);
+    // 「該当なし」は4文字。375pxの1マス(約43px)に収めるため、マスの中だけ9pxにする
+    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null
+      ? `<span>${v >= 0 ? '+' : ''}${v}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
   }
   return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
     <div class="date-nav date-nav--two">
@@ -200,11 +201,11 @@ function reportTable(rows, number, report) {
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
       dayValue(r),
-      r.avg_g == null ? '-' : `${r.avg_g.toLocaleString('ja-JP')}G`,
+      r.avg_g == null ? '該当なし' :`${r.avg_g.toLocaleString('ja-JP')}G`,
     ];
     if (report) {
       const [wins, units] = report[r.date] || [];
-      cells.push(units ? `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>` : '-');
+      cells.push(units ? `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>` : '該当なし');
     }
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     const best = report?.[r.date]?.[2];
@@ -283,10 +284,10 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
     .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
   const items = rows.slice(0, 10).map((r, i) => {
     const store = bySlug.get(r.slug);
-    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '-',
+    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '該当なし',
       // 値が欠けた日がある店の平均は偏るので出さない
-      r.sample_count === r.total_days ? colored(r.avg_diff) : '-',
-      `勝率${r.win_rate}%<small>（${r.total_days}回中${r.win_days}回プラス）</small>`];
+      r.sample_count === r.total_days ? colored(r.avg_diff) : '該当なし',
+      `勝率${r.win_rate}%<small>（${r.win_days}勝/${r.total_days}日）</small>`];
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');

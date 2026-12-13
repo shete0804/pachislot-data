@@ -30,7 +30,7 @@ export function lockedAnnivAroundCard(counts) {
     + paywallBox('周年の前日・翌日を見る'));
 }
 
-const cell = (d) => (d.plus ? colored(d.avg ?? 0) : '<span class="minus">-</span>');
+const cell = (d) => (d.plus ? colored(d.avg ?? 0) : '<span class="minus">該当なし</span>');
 
 // 会員の表示。full = member_out/anniv_around/<店番号>.json(build_anniv_around.py)
 export function annivAroundCard(full) {
@@ -39,7 +39,7 @@ export function annivAroundCard(full) {
     ['プラスだった年', ...full.plus.map((n) => `${n}/${full.years}年`)],
     ['プラス率', ...full.plus.map((n) => pct(n / full.years))],
     ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
-    ['プラスの日の平均', ...full.avg.map((a) => (a == null ? '-' : colored(a)))],
+    ['プラスの日の平均', ...full.avg.map((a) => (a == null ? '該当なし' : colored(a)))],
   ];
   const years = full.rows.map((r) => [shortDate(r.date), ...r.days.map(cell)]);
   return card('anniv', 'anniv-around', TITLE,

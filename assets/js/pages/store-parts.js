@@ -5,16 +5,19 @@ import { tier } from '../tier.js';
 export const locked = (dummy, unit, sign = 'plus') => `<span class="locked ${sign}">${dummy}</span>${unit}`;
 export const lockedMai = () => locked('+███', '枚');
 export const round1 = (v) => Math.round(v * 10) / 10;
-export const value = (r) => r.avg_diff ?? r.real_avg_diff ?? null;
+export const value = (r) => {
+  const v = r.avg_diff ?? r.real_avg_diff;
+  return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
+};
 export const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
 export const colored = (v) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 // 値が無い日は、まだ取れていない日
 // マイナスの日は実差枚の札を付ける
-export const dayValue = (r) => (value(r) == null ? '-' : colored(value(r)) + realTag(value(r)));
+export const dayValue = (r) => (value(r) == null ? '該当なし' : colored(value(r)) + realTag(value(r)));
 // 平均差枚。1日でも値が欠けていたら、偏るので出さない
 export function avgHtml(recs) {
   const values = recs.map(value);
-  return !values.length || values.includes(null) ? '-' : colored(round1(average(values)));
+  return !values.length || values.includes(null) ? '該当なし' : colored(round1(average(values)));
 }
 
 export const toDate = (iso) => {
@@ -36,9 +39,9 @@ export const spanLabel = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
 export const sinceOf = (n) => (n === 'all' ? '' : daysAgo(n));
 export const spanTabs = (current) => tier('period', '期間', `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`);
-// 回数のある行は「勝率が先・サンプルは下」: 「勝率◯%」の下に小さく「◯回中◯回プラス」
+// 回数のある行は「勝率が先・サンプルは下」: 「勝率n%」の下に小さく「n%(n勝/n日)」の形の分母
 export const plusOf = (wins, total) => (total
-  ? `勝率${Math.round((100 * wins) / total)}%<small>（${total}回中${wins}回プラス）</small>` : 'データなし');
+  ? `勝率${Math.round((100 * wins) / total)}%<small>(${wins}勝/${total}日)</small>` : 'データなし');
 
 export const eventPatterns =(store) => (store.event_days || '')
   .split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');

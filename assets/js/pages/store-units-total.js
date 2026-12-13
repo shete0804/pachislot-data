@@ -54,7 +54,7 @@ const valueOf = (s, metric) => {
 };
 
 const text = (v, metric) => {
-  if (v == null) return '-';
+  if (v == null) return '該当なし';
   if (metric === 'g') return `${v.toLocaleString('ja-JP')}G`;
   return `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 };
