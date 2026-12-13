@@ -202,6 +202,49 @@ async function showClosedMark(slug) {
   }
 }
 
+// 営業時間とGoogleマップ。business_hours 列が本番に無い間は取得が失敗するので、営業時間だけ別に読んで『情報準備中』にする
+const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
+async function readStore(slug, columns) {
+  try {
+    const params = new URLSearchParams({ select: columns, slug: `eq.${slug}` });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/stores?${params}`, { headers: { apikey: SUPABASE_KEY } });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows[0] || null : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+// P-WORLDの「10:00 ～ 22:40」→「10:00～22:40」(classic.html と同じ整形)
+function formatHours(raw) {
+  if (!raw) return '';
+  return String(raw).normalize('NFKC').replace(/\s*[~～〜]\s*/g, '～').replace(/\s+/g, ' ').trim();
+}
+
+function mapUrl(store) {
+  const q = store.lat != null && store.lng != null
+    ? `${store.lat},${store.lng}` : [store.name, store.pref, store.ward].filter(Boolean).join(' ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
+async function showHoursCard(slug, store) {
+  if (document.getElementById('store-hours')) return;
+  const [hoursRow, place] = await Promise.all([readStore(slug, 'slug,business_hours'), readStore(slug, 'slug,ward,lat,lng')]);
+  if (document.getElementById('store-hours')) return;
+  const hours = formatHours(hoursRow?.business_hours);
+  const pending = '<span class="muted">情報準備中</span>';
+  const link = `<a class="store-link" href="${mapUrl({ ...store, ...place })}" target="_blank" rel="noopener noreferrer">Googleマップ</a>`;
+  const html = card('data', 'store-hours', '🕒 営業時間・地図', `<table class="info-table">
+    <tr><th>営業時間</th><td id="storeHours">${hours ? escapeHtml(hours) : pending}</td></tr>
+    <tr><th>地図</th><td>${link}</td></tr></table>`);
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  box.before(holder.firstElementChild);
+}
+
 async function load(box) {
   box.innerHTML = '<p class="state">出玉データを読み込み中…</p>';
   const number = Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]);
@@ -222,6 +265,7 @@ async function load(box) {
   // 再読み込みで2つ付かないようにする
   if (!app.querySelector('.fav-button')) app.querySelector('.page-title').after(favoriteButton(slug, '../../my/'));
   showClosedMark(slug);
+  showHoursCard(slug, store).catch((error) => console.error(error));
   // 県の直近180日の集計。県平均と他店との比較で使う。失敗したら次に読み直す
   let rankingRequest;
   const loadRanking = () => {
