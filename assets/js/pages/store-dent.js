@@ -32,10 +32,14 @@ export function lockedDentCard(counts) {
 // 会員の表示。full = member_out/dent/<店番号>.json(build_dent_units.py)
 export function dentCard(full) {
   if (!full?.list?.length) return '';
+  // 仕様書 A-6: 表だけでなくグラフでも見られるよう、合計差枚の下に棒を付ける(.unit-bar は台番の表と同じ。長さは最大絶対値との割合)
+  const maxAbs = Math.max(1, ...full.list.map((u) => Math.abs(Number(u.total)) || 0));
+  const bar = (v) => (Number.isFinite(Number(v)) && v !== null && v !== ''
+    ? `<i class="unit-bar${Number(v) < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(Number(v))) / maxAbs}%"></b></i>` : '');
   const rows = full.list.map((u) => [
     escapeHtml(String(u.unit)),
     `${countText(u.days, '日')}${u.from ? `<small>${md(u.from)}〜</small>` : ''}`,
-    `<span class="minus">${signedMai(u.total)}</span><small>最新 ${signedMai(u.last)}</small>`,
+    `<span class="minus">${signedMai(u.total)}</span>${bar(u.total)}<small>最新 ${signedMai(u.last)}</small>`,
     escapeHtml(u.machine),
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}台</p>` : '';

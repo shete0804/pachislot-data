@@ -104,7 +104,8 @@ function wardCounts(stores) {
 // 周年日と特定日(無料の固定情報だけ)
 function daysHtml({ anniversary_date: anniv, event_days: events }) {
   const parts = [];
-  if (anniv) parts.push(`🎉 周年日 ${anniv.split('-').map(Number).join('/')}`);
+  const annivText = anniv ? anniv.split('-').map(Number).join('/') : '';
+  if (annivText && !annivText.includes('NaN')) parts.push(`🎉 周年日 ${annivText}`); // 形が崩れた日付で「NaN」を出さない
   const patterns = (events || '').split(/[、,]/).map((s) => s.trim()).filter((s) => s && s !== '情報募集中');
   if (patterns.length) parts.push(`📅 ${patterns.join('・')}`);
   return parts.length ? `<span class="result__area">${escapeHtml(parts.join(' / '))}</span>` : '';

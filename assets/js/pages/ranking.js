@@ -41,7 +41,7 @@ const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
-const rateOf = (r) => (r.total_days && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null);
+const rateOf = (r) => (r.total_days && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 const lead = (label, big, sub) => `<span class="lead-label">${label}</span>${big}${sub ? `<span class="lead-sub">${sub}</span>` : ''}`;
 const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`);
 const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : ''); // 日数が欠けても「undefined日」を出さない
@@ -367,7 +367,7 @@ async function renderPick(mine, tab) {
     }),
   });
   if (!shown && mine === seq) {
-    list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name || tab.pick)}は順位に出せる店がありません</p>`;
+    list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name || tab.pick)}は順位に出せる店はありません</p>`;
   }
 }
 

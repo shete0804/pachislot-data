@@ -152,8 +152,8 @@ export function calendarCard(days, offset) {
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
     // 「該当なし」は4文字。375pxの1マス(約43px)に収めるため、マスの中だけ9pxにする
-    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null
-      ? `<span>${cellNum(v)}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
+    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null && v !== '' && Number.isFinite(Number(v)) // 非数も「該当なし」の小さい字にして 375px で溢れさせない
+      ?`<span>${cellNum(v)}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
   }
   return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
     <div class="date-nav date-nav--two">
@@ -267,7 +267,7 @@ export function bindHistory(root, days, number, report) {
     const list = filtered ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
       ? reportTable(list, number, report)
-      : '<p class="state">該当する日がありません</p>';
+      : '<p class="state">当てはまる日はありません</p>';
     more.hidden = filtered || shown >= days.length;
   };
   const toggle = (event, key) => {
@@ -340,7 +340,7 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');
   return `<div class="chips chips--two">${sorts}</div>
-    ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店がありません</p>'}
+    ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店はありません</p>'}
     <p class="data-note">${actualDaysNote(rows.slice(0, 10))}(各店の日数は勝率の「n日」)・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>`;
 }
 

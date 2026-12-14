@@ -15,6 +15,9 @@ const TITLE = '🎯 周年日の機種・末尾';
 const MACHINE_HEAD = ['機種', '回数', '平均差枚', '勝率']; // 仕様書 B: 機種名は左
 const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
 
+// 仕様書 A-6: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ)
+const tailBar = (v, max) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / max}%"></b></i>`;
+
 // 台数で重みをつけた平均。平均差枚が高い順
 const ranked = (map) => [...map]
   .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: s.n > 0 ? Math.round((100 * s.wins) / s.n) : null, wins: s.wins, n: s.n, times: s.dates.size }))
@@ -50,6 +53,7 @@ export function annivStats(days) {
 export function annivCard(days) {
   const { machines, tails } = annivStats(days);
   const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
+  const tailMax = Math.max(1, ...tails.map((r) => Math.abs(r.avg)));
   const machineRows = machines.map((r) => [escapeHtml(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
   const rest = machineRows.slice(FIRST_MACHINES);
   return card('anniv', 'anniv-machines', TITLE,
@@ -57,7 +61,7 @@ export function annivCard(days) {
     + (rest.length
       ? `<details><summary class="more-button">もっと見る(残り${rest.length}機種)</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
     + part('台番末尾(平均差枚が高い順)', TAIL_HEAD, tails.map((r) => [
-      r.name === 'z' ? 'ゾロ目' : r.name, colored(r.avg), rateText(r)]))
+      r.name === 'z' ? 'ゾロ目' : r.name, `${colored(r.avg)}${tailBar(r.avg, tailMax)}`, rateText(r)]))
     || '<p class="state">周年日のデータがありません</p>');
 }
 

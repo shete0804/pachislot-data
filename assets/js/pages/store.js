@@ -153,7 +153,7 @@ function patternEntries(store, days, annivValues) {
   if (store.anniversary_date) {
     const [m, d] = store.anniversary_date.split('-').map(Number);
     const recs = all.filter((r) => r.date.slice(5) === store.anniversary_date);
-    if (recs.length) entries.unshift({ label: `周年日(${m}/${d})の履歴`, recs, anniv: true });
+    if (recs.length) entries.unshift({ label: Number.isFinite(m) && Number.isFinite(d) ? `周年日(${m}/${d})の履歴` : '周年日の履歴', recs, anniv: true }); // 形が崩れた日付で「NaN/NaN」を出さない
   }
   return entries.map((e, id) => ({ ...e, id }));
 }
