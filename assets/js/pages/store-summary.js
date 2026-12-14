@@ -117,7 +117,7 @@ function periodTable(head, report, key, rankOf) {
   const at = (name, i) => maps[i].get(name) || 0;
   const names = [...maps[last].keys()].sort((a, b) => at(b, 0) - at(a, 0)
     || at(b, last) - at(a, last) || a.localeCompare(b, 'ja'));
-  if (!names.length) return '<p class="state">データがありません</p>';
+  if (!names.length) return '<p class="state">該当なし</p>'; // 同じ画面の他の空欄(日付で見る・棒グラフ)と語をそろえる
   // 未課金は30日の列と名前だけ(90日以上の数字は HTML に書かない)
   const shown = member ? PERIODS.map((n, i) => i) : [0];
   const rows = names.map((name) => [...shown.map((i) => `${at(name, i)}回`), escapeHtml(name)]);

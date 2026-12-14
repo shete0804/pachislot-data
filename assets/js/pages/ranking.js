@@ -43,7 +43,7 @@ const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? nul
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
 const rateOf = (r) => (r.total_days && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 const lead = (label, big, sub) => `<span class="lead-label">${label}</span>${big}${sub ? `<span class="lead-sub">${sub}</span>` : ''}`;
-const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`);
+const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `(${r.win_days}勝/${r.total_days}日)`); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
 const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : ''); // 日数が欠けても「undefined日」を出さない
 // 左に出していない方の数字を札にする
 const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) == null ? '該当なし' : `${rateOf(r)}%(${r.win_days}勝/${r.total_days}日)`}</span>`;
@@ -246,7 +246,7 @@ function dayCard({ row, store, rank }, option, numbers) {
   const rate = row.win_rate == null || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
   // 勝数・台数が数でないときは「undefined勝」「NaN台」と出さず、札ごと省く
   const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count === null || !Number.isFinite(Number(row.unit_count)) || row.unit_count === null ? ''
-    : ` <span class="pill">${row.win_count}勝/${row.unit_count}台</span>`;
+    : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;
   const figure = {
     diff: () => `${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span>`,
     g: () => `<span class="big-num">${g}</span> ${diffPill}`,
@@ -394,7 +394,7 @@ const RANK_FILES = {
     title: '穴場の店ランキング',
     sub: '直近30日・勝率が高く平均Gが少ない順',
     lead: ([, rate, wins, days]) => (Number.isFinite(rate) && Number.isFinite(wins) && Number.isFinite(days)
-      ? lead('勝率', `<span class="big-num">${rate}%</span>`, `${wins}勝/${days}日`)
+      ? lead('勝率', `<span class="big-num">${rate}%</span>`, `(${wins}勝/${days}日)`)
       : lead('勝率', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , g]) => `<span class="pill">平均G ${Number.isFinite(g) ? `${g.toLocaleString('ja-JP')}G` : '該当なし'}</span>`,
   },
