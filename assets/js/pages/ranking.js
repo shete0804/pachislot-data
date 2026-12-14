@@ -39,11 +39,12 @@ const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a
 
 
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
-const maiOf = (v) => (v == null ? null : Math.round(Number(v)));
-const rateOf = (r) => (r.total_days ? Math.round((100 * r.win_days) / r.total_days) : null);
+const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
+// 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
+const rateOf = (r) => (r.total_days && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null);
 const lead = (label, big, sub) => `<span class="lead-label">${label}</span>${big}${sub ? `<span class="lead-sub">${sub}</span>` : ''}`;
 const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`);
-const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), `${r.total_days}日`);
+const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : ''); // 日数が欠けても「undefined日」を出さない
 // 左に出していない方の数字を札にする
 const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) == null ? '該当なし' : `${rateOf(r)}%(${r.win_days}勝/${r.total_days}日)`}</span>`;
 const avgPill = (r) => `<span class="pill">平均差枚 ${maiHtml(maiOf(r.avg_diff))}</span>`;
@@ -240,7 +241,7 @@ function syncDayNav() {
 // 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
   const g = row.avg_g == null || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
-  const diff = row.avg_diff == null ? '該当なし' : signedMai(row.avg_diff);
+  const diff = signedMai(row.avg_diff); // 値が無い・数でないときは signedMai が「該当なし」を返す
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
   const rate = row.win_rate == null || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
   // 勝数・台数が数でないときは「undefined勝」「NaN台」と出さず、札ごと省く
@@ -300,7 +301,9 @@ async function renderDay(mine, chosen, bySlug, place) {
   });
   // この日・この地域に値が無い並び順は押せない。選ばれていたら平均差枚順で出す(URLの選択は残す)
   const { options } = TABS.find((t) => t.daily);
-  const usable = (o) => !o.optional || items.some((item) => o.value(item.row) != null);
+  // 数でない値(NaN・文字)は「値なし」として扱う。並べ替えが NaN で崩れない
+  const numOf = (o, row) => { const v = o.value(row); return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
+  const usable = (o) => !o.optional || items.some((item) => numOf(o, item.row) != null);
   const option = usable(chosen) ? chosen : options[0];
   for (const o of options) {
     const button = conditionsBox.querySelector(`button[data-key=${o.key}]`);
@@ -309,13 +312,13 @@ async function renderDay(mine, chosen, bySlug, place) {
   }
   const title = `${date.slice(0, 4)}/${dayLabel(parseDate(date))}の日別ランキング`;
   if (!items.length) {
-    list.innerHTML = `<h2 class="list-title">${title}</h2><p class="state">${escapeHtml(place)}のこの日のデータはありません</p>`;
+    list.innerHTML = `<h2 class="list-title">${title}</h2><p class="state">${escapeHtml(place)}のこの日のデータがありません</p>`;
     return;
   }
   // 値がある店を大きい順に。値が無い店(平均差枚ならマイナスの日)は後ろ。同じ値は店名順
-  const value = (item) => option.value(item.row) ?? -Number.MAX_VALUE;
+  const value = (item) => numOf(option, item.row) ?? -Number.MAX_VALUE;
   items.sort((a, b) => value(b) - value(a) || a.store.name.localeCompare(b.store.name, 'ja'));
-  items.forEach((item, i) => { item.rank = option.value(item.row) == null ? 0 : i + 1; });
+  items.forEach((item, i) => { item.rank = numOf(option, item.row) == null ? 0 : i + 1; });
   list.innerHTML = `<h2 class="list-title">${title}</h2>
     <p class="list-sub">${escapeHtml(place)}・${items.length}店・${option.text}</p>`;
   moreList(list, items, (item) => dayCard(item, option, numbers));
@@ -460,7 +463,7 @@ async function render() {
       `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}</button>`).join('')}</div>`)
     : '';
   dayNav.hidden = !tab.daily;
-  list.innerHTML = '<p class="state">読み込み中...</p>';
+  list.innerHTML = '<p class="state">読み込み中…</p>';
   wardSelect.parentElement.hidden = Boolean(tab.pick || tab.week); // 機種別・シリーズ別・今週の周年は県ごと
   try {
     if (tab.week) {
@@ -519,7 +522,7 @@ async function render() {
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
-      return `${realPill(numbers[slug])}${g ? ` <span class="pill">平均G ${g.toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
+      return `${realPill(numbers[slug])}${Number.isFinite(Number(g)) && Number(g) > 0 ? ` <span class="pill">平均G ${Number(g).toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
     };
 
     const card = (r, i) => {
@@ -550,7 +553,7 @@ async function render() {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
-    list.innerHTML = '<p class="state">読み込みに失敗しました</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
+    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
     document.getElementById('retry').addEventListener('click', render);
   }
 }

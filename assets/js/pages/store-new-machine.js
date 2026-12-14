@@ -2,10 +2,10 @@
 // 無料は直近90日に入った新台の機種数だけ(new_machine_count/<店番号>.json = [機種数])。機種名と数字は会員だけ。
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, signedMai } from '../format.js';
-import { card, locked, table } from './store-parts.js';
+import { card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '🆕 新台';
-const md = (iso) => iso.slice(5).split('-').map(Number).join('/');
+const md = (iso) => (iso ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
 export async function fetchNewMachineCount(number) {
   try {
@@ -24,7 +24,7 @@ export function lockedNewMachineCard(counts) {
   const dummy = [1, 2, 3].map(() => [locked('██████████', '', ''), locked('██/██', '', ''), locked('-███', '枚', 'minus'), locked('██', '%', '')]);
   return card('data', 'new-machines', TITLE,
     `<p class="state">直近90日に入った新台が${count}機種あります</p>`
-    + table(['機種', '導入', '平均差枚', '勝率'], dummy)
+    + table(['機種', '導入日', '導入後の平均差枚', '勝率'], dummy)
     + paywallBox('新台の成績を見る'));
 }
 
@@ -35,12 +35,13 @@ const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該�
 export function newMachineCard(full) {
   if (!full?.list?.length) return '';
   const rows = full.list.map((m) => [
-    `${escapeHtml(m.machine)}<small>${m.units}台</small>`,
-    `${md(m.from)}<small>${m.days}日目</small>`,
+    `${escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
+    // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
+    `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${Number.isFinite(Number(m.days)) && m.days !== null && m.days !== '' ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
     `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '該当なし' : signedMai(m.storeAvg)}</small>`,
     `${rate(m.win)}<small>店平均 ${rate(m.storeWin)}</small>`,
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';
   return card('data', 'new-machines', `${TITLE}(${md(full.asof)}まで・導入が新しい順)`,
-    table(['機種', '導入', '導入後の平均差枚', '勝率'], rows) + more);
+    table(['機種', '導入日', '導入後の平均差枚', '勝率'], rows) + more);
 }

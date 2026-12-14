@@ -64,7 +64,7 @@ function section(title, head, rows) {
     </table>`;
 }
 
-const entry = (store) => store.event_days && store.event_days !== '情報募集中' ? escapeHtml(store.event_days) : 'なし';
+const entry = (store) => store.event_days && store.event_days !== '情報募集中' ? escapeHtml(store.event_days) : '該当なし'; // 語は「該当なし」にそろえる(仕様書 A-3)
 const text = (a, b) => [`<td>${a}</td>`, `<td>${b}</td>`];
 const annivText = (store) => (store.anniversary_date ? store.anniversary_date.split('-').map(Number).join('/') : '該当なし');
 

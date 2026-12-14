@@ -35,7 +35,8 @@ export const toMMDD = (date) => `${pad(date.getMonth() + 1)}-${pad(date.getDate(
 export const toISODate = (date) => `${date.getFullYear()}-${toMMDD(date)}`;
 
 // 12/7(月)
-export const dayLabel = (date) => `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})`;
+export const dayLabel = (date) => (date instanceof Date && !Number.isNaN(date.getTime()) // 日付が読めないとき「NaN/NaN(undefined)」にしない
+  ? `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})` : NO_DATA);
 
 // '2025-12-07' → 2025/12/7
-export const slashDate = (iso) => iso.split('-').map(Number).join('/');
+export const slashDate = (iso) => (iso ? String(iso).split('-').map(Number).join('/') : NO_DATA); // 日付が無いとき落ちない・NaNを出さない

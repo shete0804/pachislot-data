@@ -12,13 +12,13 @@ import { matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
 import { strengthGrade } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, lockedMai, plusOf, round1, sinceOf, spanLabel, spanTabs, table, toDate, toSpan, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, lockedMai, plusOf, round1, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 import {
-  bestWeekday, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
+  bestAims, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 import {
-  bestCounts, machineCard, panels, selectTab, selectCut, summaryCard, summaryTiles, tabBar, tailCard, cutTabs,
+  bestCounts, machineCard, panels, selectTab, selectCut, annivSummary, summaryTiles, tabBar, tailCard, cutTabs,
 } from './store-summary.js';
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
@@ -49,12 +49,13 @@ function plusAvg(recs) {
 }
 
 function recentCard(days, span = DEFAULT_SPAN) {
-  const title = `📊 ${spanLabel(span)}の成績`;
   const rows = days.filter((r) => r.date >= sinceOf(span));
+  const title = `📊 ${spanLabelActual(span, rows.length)}の成績`;
   if (!rows.length) return card('data', 'recent', title, `${spanTabs(span)}<p class="state">${spanLabel(span)}のデータがありません</p>`);
   const wins = rows.filter((r) => value(r) > 0).length;
+  const valuedCount = rows.filter((r) => value(r) !== null).length; // 差枚が取れていない日は勝率の日数に入れない
   const summary = table(['平均差枚', 'プラス日の平均', '勝率'], [
-    [avgHtml(rows), plusAvg(rows), plusOf(wins, rows.length)],
+    [avgHtml(rows), plusAvg(rows), plusOf(wins, valuedCount)],
   ]);
   const daily = `<h3 class="data-sub">日別（新しい順・直近${Math.min(rows.length, LIST_ROWS)}日分）</h3>${table(['日付', '平均差枚'],
     rows.slice(0, LIST_ROWS).map((r) => [dayLabel(toDate(r.date)), dayValue(r)]))}`;
@@ -93,7 +94,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const samples = sum('sample_count');
   const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
   // 自店も県平均と同じ店別集計表の店別の平均差枚から出す(日別の欠けに左右されず、県平均と同じ基準でそろう)
-  const selfAvg = self && self.sample_count ? round1(self.avg_diff) : null;
+  const selfAvg = self && self.sample_count && self.avg_diff != null && self.avg_diff !== '' && Number.isFinite(Number(self.avg_diff)) ? round1(Number(self.avg_diff)) : null; // 平均が無いのに「+0枚」と出さない
   // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
   const ad = selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg);
   const acls = ad == null ? '' : ad >= 0 ? 'plus' : 'minus';
@@ -105,7 +106,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
       : [lockedMai(), lockedMai(), lockedMai()])];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
-     <p class="data-note">直近180日・${rows.length}店${total}日分の平均</p>`);
+     <p class="data-note">${escapeHtml(name)}平均は直近180日のうち記録がある日だけ(${rows.length}店${total}日分)。この店は実際の${recent.length}日分で比べています</p>`); // 仕様書 A-7: 日数は実際の日数を書く
 }
 
 // 周年日・特定日1つ分。recs は新しい順
@@ -115,9 +116,11 @@ function patternCard(entry, count) {
   const free = anniv ? 1 : 3;
   const shown = recs.slice(0, count);
   const freeRecs = recs.slice(0, free);
+  // 勝率の日数は、差枚が取れた日だけ(店の成績・今日明日のカードと同じ数え方。取れていない日を負けに数えない)
+  const rateOf = (recs) => plusOf(recs.filter((r) => value(r) > 0).length, recs.filter((r) => value(r) !== null).length);
   const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], [
-    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), avgHtml(freeRecs), plusOf(freeRecs.filter((r) => value(r) > 0).length, freeRecs.length)],
-    [`直近${shown.length}${unit}`, plusAvg(shown), avgHtml(shown), plusOf(shown.filter((r) => value(r) > 0).length, shown.length)],
+    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)],
+    [`直近${shown.length}${unit}`, plusAvg(shown), avgHtml(shown), rateOf(shown)],
   ]);
   const thisYear = new Date().getFullYear();
   const list = shown.map((r) => {
@@ -218,7 +221,7 @@ async function showClosedMark(slug) {
   }
 }
 
-// 営業時間とGoogleマップ。business_hours 列が本番に無い間は取得が失敗するので、営業時間だけ別に読んで『情報準備中』にする
+// 営業時間とGoogleマップ。business_hours 列が本番に無い間は取得が失敗するので、営業時間だけ別に読む(取れない店は営業時間を出さない)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
 async function readStore(slug, columns) {
@@ -240,25 +243,23 @@ function formatHours(raw) {
   return String(raw).normalize('NFKC').replace(/\s*[~～〜]\s*/g, '～').replace(/\s+/g, ' ').trim();
 }
 
-function mapUrl(store) {
-  const q = store.lat != null && store.lng != null
-    ? `${store.lat},${store.lng}` : [store.name, store.pref, store.ward].filter(Boolean).join(' ');
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-}
-
 async function showHoursCard(slug, store) {
-  if (document.getElementById('store-hours')) return;
+  if (app.querySelector('.store-meta')) return;
   const [hoursRow, place] = await Promise.all([readStore(slug, 'slug,business_hours'), readStore(slug, 'slug,ward,lat,lng')]);
-  if (document.getElementById('store-hours')) return;
+  if (app.querySelector('.store-meta')) return;
   const hours = formatHours(hoursRow?.business_hours);
-  const pending = '<span class="muted">情報準備中</span>';
-  const link = `<a class="store-link" href="${mapUrl({ ...store, ...place })}" target="_blank" rel="noopener noreferrer">Googleマップ</a>`;
-  const html = card('data', 'store-hours', '🕒 営業時間・地図', `<table class="info-table">
-    <tr><th>営業時間</th><td id="storeHours">${hours ? escapeHtml(hours) : pending}</td></tr>
-    <tr><th>地図</th><td>${link}</td></tr></table>`);
-  const holder = document.createElement('div');
-  holder.innerHTML = html;
-  box.before(holder.firstElementChild);
+  // 地図リンクは生成元(build_v2.py)のHTMLにある1つだけ。ここでは作らず、見出し下の1行へ移す
+  const addrRow = [...app.querySelectorAll('.info-table tr')].find((tr) => ['住所', '地域'].includes(tr.querySelector('th')?.textContent.trim()));
+  const address = (addrRow?.querySelector('td')?.firstChild?.textContent || '').trim();
+  const mapLink = addrRow?.querySelector('a.map-link');
+  if (mapLink) { mapLink.className = 'store-link'; mapLink.textContent = 'Googleマップ'; }
+  addrRow?.remove();
+  const link = mapLink ? mapLink.outerHTML : '';
+  const parts = [hours && `<span>${escapeHtml(hours)}</span>`, address && `<span>${escapeHtml(address)}</span>`, link].filter(Boolean);
+  const meta = document.createElement('p');
+  meta.className = 'store-meta';
+  meta.innerHTML = parts.join('<span class="store-meta__sep"> ｜ </span>');
+  (app.querySelector('.fav-button') || app.querySelector('.page-title')).after(meta);
 }
 
 async function load(box) {
@@ -318,11 +319,11 @@ async function load(box) {
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
     app.append(box);
-    box.innerHTML = '<p class="state">この店の出玉データはまだありません</p>';
+    box.innerHTML = '<p class="state">この店のデータがありません</p>';
     await showNearby(box, slug, numbers);
     return;
   }
-  const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS));
+  const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS) && value(r) !== null); // 差枚が取れていない日は負けに数えない(傾向タブと同じ数え方)
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
   const badges = statusBadges(storeRate, recent.length, wins);
@@ -342,17 +343,16 @@ async function load(box) {
   let span = DEFAULT_SPAN;
   const spanBest = () => bestCounts(report, span);
   const tiles = () => {
-    const inSpan = days.filter((r) => r.date >= sinceOf(span));
+    const inSpan = days.filter((r) => r.date >= sinceOf(span) && value(r) !== null);
     const spanWins = inSpan.filter((r) => value(r) > 0).length;
     return summaryTiles({
       store, winRate: inSpan.length ? Math.round((spanWins / inSpan.length) * 100) : null, wins: spanWins, total: inSpan.length,
-      weekday: bestWeekday(days, span), tails: spanBest().tails, tailDays: spanBest().days, span,
+      aims: bestAims(days, span), tails: spanBest().tails, tailDays: spanBest().days, span,
       // 次の狙い目のランク。周年は「周年」、特定日は表記(7のつく日など)で引く
       grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),
     });
   };
   box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({
-    top: summaryCard({ days, entries, report, span }),
     daily: historyCard(store, days[0].date),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: '<p class="state">読み込み中…</p>',
@@ -368,7 +368,18 @@ async function load(box) {
     ], 'trend-cuts'),
   });
   // 店舗情報・周年日・特定日のカードは、tiles() の直後の info-grid(タブより上)へ入れる
-  box.querySelector('.info-grid').append(...infoCards);
+  // 店舗情報(アクセス・台数・朝の入場)は閉じた状態でタブの下へ。住所と地図は見出し下に移すので表から外れる(showHoursCard)
+  const dataCard = infoCards.find((c) => c.dataset.card === 'data');
+  box.querySelector('.info-grid').append(...infoCards.filter((c) => c !== dataCard));
+  if (dataCard) {
+    const details = document.createElement('details');
+    details.className = 'card store-info';
+    details.innerHTML = '<summary class="store-info__summary">🏪 店舗情報</summary>';
+    details.append(dataCard.querySelector('.card__body'));
+    dataCard.remove();
+    box.append(details);
+  }
+  infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
   lateLoading.then((late) => {
     [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = late;
@@ -393,9 +404,9 @@ async function load(box) {
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));
     fill('daiban', cutTabs([
+      ['units', '総合', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['tails', '末尾', tailCard(report)],
       ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
-      ['units', '台番の<span>詳細</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
     loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days, eventPatterns(store).join('、'));
@@ -422,7 +433,6 @@ async function load(box) {
     if (pickedSpan) {
       span = toSpan(pickedSpan);
       box.querySelector('.summary-tiles').outerHTML = tiles();
-      box.querySelector('#summary').outerHTML = summaryCard({ days, entries, report, span });
       for (const [id, html] of [['#year', yearCard(days, span)], ['#recent', recentCard(days, span)]]) {
         const old = box.querySelector(id);
         if (old && html) old.outerHTML = html;
@@ -486,7 +496,7 @@ async function load(box) {
     const entry = entries[Number(select.dataset.id)];
     box.querySelector(`#pattern-${entry.id}`).outerHTML = patternCard(entry, Number(select.value));
   };
-  await showNearby(box.querySelector('[data-panel="top"]'), slug, numbers);
+  await showNearby(box, slug, numbers);
 }
 
 // 台番別の累計(無料・ログイン不要)。直近30日分の台番ファイルを読んで mountUnitTotals で描く
@@ -507,7 +517,7 @@ async function loadUnitTotals(host, slug, days, eventDays = '') {
   if (matrixHost) mountTailMatrix(matrixHost, byDate, undefined, eventDays);
   // 日別ページの機種名から来たとき(?m=機種名)は、台番の詳細をその機種に絞って開く
   const machine = new URLSearchParams(location.search).get('m') || '';
-  mountUnitTotals(host, byDate, { machine });
+  mountUnitTotals(host, byDate, { machine, eventDays });
   if (machine) {
     const root = host.closest('#store-data') || document;
     selectTab(root, 'daiban');
@@ -528,7 +538,7 @@ async function start() {
     await load(box);
   } catch (error) {
     console.error(error);
-    box.innerHTML = '<p class="state">出玉データを読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+    box.innerHTML = '<p class="state">出玉データを読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
     box.querySelector('#retry').addEventListener('click', start);
   }
 }

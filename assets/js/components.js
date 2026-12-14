@@ -6,7 +6,7 @@ export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeH
 
 // 差枚の大きな数字。値が無い日は「該当なし」(仕様書 A-3。大きい字だと375pxで窮屈なので小さめ)。マイナスの日は実差枚の札を付ける
 export const diffNumberHtml = (avgDiff) => (avgDiff == null || avgDiff === '' || !Number.isFinite(Number(avgDiff)) ? '<span class="big-num" style="font-size:16px">該当なし</span>'
-  : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>${realTag(avgDiff)}`);
+  : `<span class="big-num ${Number(avgDiff) >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>${realTag(avgDiff)}`);
 
 // 周年・特定日の強さランク。直近の記録(recent)のプラスだった割合で決め、3回未満は判定しない
 // 周年・特定日の強さ(2026-12-10): 3つの観点で点をつけ、合計(0〜100点)で S〜D を決める。3回未満は判定しない
@@ -19,10 +19,11 @@ export const gradeScore = (recs) => {
   const list = recs || [];
   const n = list.length;
   if (n < 3) return null;
-  const wins = list.filter((r) => r.avg_diff > 0).length;
-  const nums = list.map((r) => r.avg_diff).filter((v) => v != null && Number.isFinite(Number(v))); // NaN が混ざると点数が NaN になり必ず D になる
+  const nums = list.map((r) => r.avg_diff).filter((v) => v != null && v !== '' && Number.isFinite(Number(v))); // NaN が混ざると点数が NaN になり必ず D になる
+  if (!nums.length) return null; // 差枚が1日も取れていないのに「D」を付けない(判定しない)
+  const wins = nums.filter((v) => Number(v) > 0).length;
   const mean = nums.length ? nums.reduce((a, b) => a + Number(b), 0) / nums.length : 0;
-  const rate = wins / n;
+  const rate = nums.length ? wins / nums.length : 0; // 画面の勝率(periodText)と同じく、差枚が取れた日だけを分母にする
   const diff = Math.min(Math.max(mean / 400, 0), 1);
   const sample = Math.min(n, 6) / 6;
   return Math.round(rate * 50 + diff * 30 + sample * 20);
@@ -35,7 +36,7 @@ export const recentGrade = (recs) => {
 
 // 前回1回分の数字
 function lastNumberHtml(label, rec) {
-  if (!rec) return `<div class="card__figure"><span class="pill">${escapeHtml(label)}の記録なし</span></div>`;
+  if (!rec) return `<div class="card__figure"><span class="pill">${escapeHtml(label)} 該当なし</span></div>`; // 語は「該当なし」にそろえる(仕様書 A-3)
   return `<div class="card__figure">${diffNumberHtml(rec.avg_diff)} <span class="pill pill--data">${escapeHtml(label)} ${slashDate(rec.date)}</span></div>`;
 }
 
@@ -43,8 +44,9 @@ function lastNumberHtml(label, rec) {
 // null だけでなく undefined・NaN など数値でない値も「平均が出せない」扱いにする
 export function fullAverage(recs) {
   const values = recs.map((r) => r.avg_diff);
-  if (!values.length || values.some((v) => !Number.isFinite(v))) return null;
-  return Math.round(values.reduce((s, v) => s + v, 0) / values.length);
+  // 他の所と同じく、数字の文字列("147.2")は数として扱う。null・空文字・NaN は平均を出さない
+  if (!values.length || values.some((v) => v == null || v === '' || !Number.isFinite(Number(v)))) return null;
+  return Math.round(values.reduce((s, v) => s + Number(v), 0) / values.length);
 }
 // 値が無い・数でない(NaN など)ときは色を付けず「該当なし」だけ
 export const maiHtml = (v) => (v == null || v === '' || !Number.isFinite(Number(v))
@@ -54,10 +56,13 @@ export const maiHtml = (v) => (v == null || v === '' || !Number.isFinite(Number(
 export function periodText(recs) {
   if (!recs.length) return '該当なし';
   const avg = fullAverage(recs);
-  const wins = recs.filter((r) => r.avg_diff > 0).length;
-  const rate = `${Math.round((wins / recs.length) * 100)}%`;
-  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${recs.length}日)</small>`;
-  // 平均が出せない日は勝率だけ（「平均 データなし」を勝率と並べない）
+  // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
+  const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
+  if (!valued.length) return avg == null ? '該当なし' : maiHtml(avg);
+  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
+  const rate = `${Math.round((wins / valued.length) * 100)}%`;
+  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>`;
+  // 平均が出せない日は勝率だけ（「平均 該当なし」を勝率と並べない）
   if (avg == null) return rateHtml;
   return `平均 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`;
 }
@@ -81,7 +86,7 @@ export function storeCard(card) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
       ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
-      : `<span class="pill">${escapeHtml(card.lastLabel)}の記録なし</span>`);
+      : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
     <div class="card__body card__body--compact">

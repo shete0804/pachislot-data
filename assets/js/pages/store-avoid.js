@@ -3,7 +3,7 @@
 // 無料は件数だけ(avoid_count/<店番号>.json = [件数])。日の名前と数字は会員だけ。
 import { escapeHtml, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { card, locked, table } from './store-parts.js';
+import { baseNote, card, locked, table } from './store-parts.js';
 
 const TITLE = '⚠️ 避けた方がいい日';
 const HEAD = ['勝率','前半→後半', '他の日との差', '日数', '日'];
@@ -34,11 +34,17 @@ export function lockedAvoidCard(counts) {
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「NaN→NaN%」にせず「該当なし」(仕様書 A-3)
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
+// 勝率は「60%(3勝/5日)」の形(仕様書 A-2)。勝日数 = 勝率×日数(整数に丸める)。日数・勝率が欠けたら % だけ/該当なし
+const rateWithWins = (r) => {
+  const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
+  return `${pct(r.rate)}(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)`;
+};
 const row = (r) => [
-  pct(r.rate),
+  rateWithWins(r),
   halves(r.h1, r.h2),
-  `<span class="minus">${pt(r.lift)}</span>`,
-  `${r.n}日`,
+  `<span class="${r.lift == null || r.lift === '' || !Number.isFinite(Number(r.lift)) ? '' : 'minus'}">${pt(r.lift)}</span>`,
+  r.n == null || r.n === '' || !Number.isFinite(Number(r.n)) ? '該当なし' : `${Number(r.n)}日`, // 日数が欠けても「undefined日」にしない
   `${escapeHtml(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
 ];
 
@@ -46,5 +52,5 @@ const row = (r) => [
 export function avoidCard(full) {
   if (!full?.avoid?.length) return '';
   return card('event', 'avoid-days', TITLE,
-    `${table(HEAD, full.avoid.map(row))}<p class="data-note">過去${full.days}日・店の全日の勝率${pct(full.base)}</p>`);
+    `${table(HEAD, full.avoid.map(row))}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
 }

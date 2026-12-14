@@ -5,11 +5,30 @@ import { tier } from '../tier.js';
 export const locked = (dummy, unit, sign = 'plus') => `<span class="locked ${sign}">${dummy}</span>${unit}`;
 export const lockedMai = () => locked('+███', '枚');
 export const round1 = (v) => Math.round(v * 10) / 10;
+// 根拠カードの注: 日数か店の勝率が無いとき「過去undefined日」「勝率該当なし」と出さず、無い部分は文から外す
+// 勝ち日数は元データの値(wins)があればそれを使う。無ければ 勝率(3桁丸め)×日数 から戻す(下の注を参照)
+export const baseNote = (days, base, wins) => {
+  const d = days !== null && days !== undefined && days !== '' && Number.isFinite(Number(days)) ? `過去${Number(days)}日` : '';
+  // 仕様書 A-2: 勝率は「n%(n勝/n日)」。日数が分かるときは勝ち日数(勝率×日数)も添える。日数が無ければ勝率だけ
+  const rateOk = base !== null && base !== undefined && base !== '' && Number.isFinite(Number(base));
+  const daysOk = d !== '' && Number(days) > 0;
+  // 元データに wins が無いとき(build_*.py は base=round(勝率,3) だけを出す)は、勝率×日数から戻す。
+  // 3桁丸めの誤差は最大 0.0005×日数。日数が1000日未満なら 0.5 未満なので四捨五入で勝ち日数が一つに決まる。
+  // 1000日以上は決まらない(1ずれうる)ので戻さず、従来どおり勝率だけを出す
+  const given = wins !== null && wins !== undefined && wins !== '' && Number.isInteger(Number(wins)) && Number(wins) >= 0 && Number(wins) <= Number(days);
+  const derivable = rateOk && daysOk && Number.isInteger(Number(days)) && Number(days) < 1000;
+  const winCount = given ? Number(wins) : (derivable ? Math.round(Number(base) * Number(days)) : null);
+  const winsOk = winCount !== null && winCount >= 0 && winCount <= Number(days);
+  const b = rateOk ? `店の全日の勝率${Math.round(Number(base) * 100)}%${daysOk && winsOk ? `(${winCount}勝/${Number(days)}日)` : ''}` : '';
+  return [d, b].filter(Boolean).join('・');
+};
+// 日数・台数・回数が欠けたとき「undefined日」「NaN台」と出さず「該当なし」(仕様書 A-3)
+export const countText = (v, unit) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Number(v)}${unit}`);
 export const value = (r) => {
   const v = r.avg_diff ?? r.real_avg_diff;
   return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 };
-export const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
+export const average = (values) => (values.length ? values.reduce((s, v) => s + Number(v), 0) / values.length : null); // 文字の数でも文字つなぎにならない・空なら NaN でなく null
 // 値が無い・数でないときは色を付けず「該当なし」だけ(以前は null が緑の「該当なし」、NaN が赤の「該当なし」になった)
 export const colored = (v) => (v == null || v === '' || !Number.isFinite(Number(v))
   ? '該当なし' : `<span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
@@ -23,7 +42,7 @@ export function avgHtml(recs) {
 }
 
 export const toDate = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y, m, d] = String(iso ?? '').split('-').map(Number); // 日付が欠けても落ちない(Invalid Date になり、どの集計にも当たらない)
   return new Date(y, m - 1, d);
 };
 export const daysAgo = (n) => {
@@ -38,11 +57,13 @@ export const DEFAULT_SPAN = 180;
 export const toSpan = (v) => (v === 'all' ? v : Number(v));
 export const spanName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 export const spanLabel = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
-export const sinceOf = (n) => (n === 'all' ? '' : daysAgo(n));
+// 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少ないときは「N日分」(例: 直近180日 → 4日分)
+export const spanLabelActual = (n, count) => (n !== 'all' && count < n ? `${count}日分` : spanLabel(n));
+export const sinceOf =(n) => (n === 'all' ? '' : daysAgo(n));
 export const spanTabs = (current) => tier('period', '期間', `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`);
 // 回数のある行は「勝率が先・サンプルは下」: 「勝率n%」の下に小さく「n%(n勝/n日)」の形の分母
-export const plusOf = (wins, total) => (total
+export const plusOf = (wins, total) => (total && wins !== null && wins !== undefined && wins !== '' && Number.isFinite(Number(wins)) && Number.isFinite(Number(total)) // 勝ち日数が欠けても「NaN%」「undefined勝」にしない
   ? `勝率${Math.round((100 * wins) / total)}%<small>(${wins}勝/${total}日)</small>` : '該当なし');
 
 export const eventPatterns =(store) => (store.event_days || '')

@@ -38,7 +38,8 @@ function bars(recs) {
 export function trendCard(days, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
   const since = period === 'all' ? '' : daysAgo(period);
-  const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
+  // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
+  const recs = days.filter((r) => r.date >= since && value(r) !== null).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
   const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}のデータがありません</p>`;
   // 仕様書 A-7: 見出しの日数は実際に集計した日数。選んだ期間より少ないときは「N日分」と書く(例: 180日 → 4日分)
   const span = period === 'all' ? `全期間・${recs.length}日分` : recs.length >= period ? `直近${period}日` : `${recs.length}日分`;

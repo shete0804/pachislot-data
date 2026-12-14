@@ -30,7 +30,7 @@ export function loadIndex() {
       machines: data.machines.map((name) => ({ name, key: fold(name) })),
       series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
       stores: data.stores.map(([no, name, pref, ward, units]) => (
-        { no, name, pref, ward, units, nameKey: fold(name), areaKey: fold(pref + ward) })),
+        { no, name, pref, ward, units, nameKey: fold(name), areaKey: fold(`${pref ?? ''}${ward ?? ''}`) })),
     };
   })();
   loading.catch(() => { loading = undefined; }); // 失敗したら次の入力で読み直す
@@ -171,7 +171,7 @@ function attach(form) {
     const terms = termLinks(query).map(termItem).join('');
     box.innerHTML = result.hits.length
       ? `${terms}${result.hits.slice(0, SUGGEST_ROWS).map(resultItem).join('')}
-         ${result.hits.length > SUGGEST_ROWS ? `<a class="suggest__all" href="${escapeHtml(all.href)}">すべて見る(${result.hits.length}店) →</a>` : ''}`
+         ${result.hits.length > SUGGEST_ROWS ? `<a class="suggest__all" href="${escapeHtml(all.href)}">すべて見る(${result.hits.length}店)</a>` : ''}`
       : terms || '<p class="state">当てはまる店はありません</p>';
     box.hidden = false;
   }

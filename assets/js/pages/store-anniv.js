@@ -17,7 +17,7 @@ const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
 
 // 台数で重みをつけた平均。平均差枚が高い順
 const ranked = (map) => [...map]
-  .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: Math.round((100 * s.wins) / s.n), wins: s.wins, n: s.n, times: s.dates.size }))
+  .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: s.n > 0 ? Math.round((100 * s.wins) / s.n) : null, wins: s.wins, n: s.n, times: s.dates.size }))
   .sort((a, b) => b.avg - a.avg || b.times - a.times);
 
 function add(map, key, date, sum, n, wins) {
@@ -33,14 +33,14 @@ export function annivStats(days) {
   const machines = new Map();
   const tails = new Map();
   for (const [date, day] of Object.entries(days)) {
-    const rows = (day.machines || []).filter((m) => !m.is_variety && m.unit_count >= MIN_UNITS && m.avg_diff != null);
+    const rows = (day.machines || []).filter((m) => !m.is_variety && m.unit_count >= MIN_UNITS && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff))); // 非数の差枚を混ぜて平均が NaN→「+0枚」にならないようにする(仕様書 A-3)
     // 全部±1以内の日は枚数が無い
     if (rows.some((m) => Math.abs(m.avg_diff) > 1)) {
       for (const m of rows) add(machines, m.machine_name, date, m.avg_diff * m.unit_count, m.unit_count, m.win_count || 0);
     }
     if (!day.units || hasNoDiff(day.units)) continue;
     for (const u of day.units) {
-      if (u.diff == null) continue;
+      if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue;
       for (const t of unitTails(u.unit)) add(tails, t, date, u.diff, 1, u.diff > 0 ? 1 : 0);
     }
   }

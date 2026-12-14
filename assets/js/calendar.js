@@ -118,7 +118,7 @@ export function calendarView(box, onMonth, onWeek) {
     const last = addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
     const state = failed
       ? '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>'
-      : (stores ? '' : '<p class="state">読み込み中...</p>');
+      : (stores ? '' : '<p class="state">読み込み中…</p>');
     const dow = ['日', '月', '火', '水', '木', '金', '土'].map((d) => `<span class="cal__dow">${d}</span>`).join('');
     let head;
     let body;

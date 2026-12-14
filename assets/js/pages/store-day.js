@@ -20,8 +20,8 @@ function dayNav(number, prev, next) {
   const link = (row, id, rel, text) => (row
     ? `<a id="${id}" rel="${rel}" href="${href(number, row.date)}">${text}</a>` : '<span></span>');
   return `<nav class="day-nav" aria-label="日の移動">
-    ${link(prev, 'prev-day', 'prev', `← 前の日 ${prev ? label(prev.date) : ''}`)}
-    ${link(next, 'next-day', 'next', `次の日 ${next ? label(next.date) : ''} →`)}
+    ${link(prev, 'prev-day', 'prev', `← 前日 ${prev ? label(prev.date) : ''}`)}
+    ${link(next, 'next-day', 'next', `翌日 ${next ? label(next.date) : ''} →`)}
   </nav>`;
 }
 
@@ -57,7 +57,7 @@ function bestCard(best) {
   const group = (name, list) => (list.length
     ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '');
   const body = group('機種', items.filter((i) => !isTail(i))) + group('末尾', items.filter(isTail));
-  return card('data', 'best', title, body || '<p class="state">この日の優秀機種・末尾はありません</p>');
+  return card('data', 'best', title, body || '<p class="state">この日の強かった機種・末尾はありません</p>');
 }
 
 function sameDayCard(number, days, date) {
@@ -72,7 +72,7 @@ async function load(app, number) {
   const slug = Object.keys(numbers).find((s) => numbers[s] === number);
   const store = slug && (await fetchStore(slug));
   if (!store) {
-    app.innerHTML = '<h1 class="page-title">店が見つかりません</h1><a class="day-link" href="../stores/">店を探す →</a>';
+    app.innerHTML = '<h1 class="page-title">店が見つかりません</h1><a class="day-link" href="../stores/">店を探す</a>';
     return;
   }
   const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number)]);
@@ -82,16 +82,17 @@ async function load(app, number) {
   const prev = days.find((r) => r.date < date);
   const next = [...days].reverse().find((r) => r.date > date);
   const name = store.name || slug;
-  const title = day ? `${slashDate(date)}(${label(date).slice(-2, -1)})` : '';
-  document.title = `${name} ${title}の出玉データ | パチスロ周年日検索`;
+  // データが無い日でも、読める日付なら見出しに出す(空欄にしない)
+  const title = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${slashDate(date)}(${label(date).slice(-2, -1)})` : '';
+  document.title = `${name} ${title ? `${title}の` : ''}出玉データ | パチスロ周年日検索`;
 
   const parts = [
     `<h1 class="page-title">${escapeHtml(name)}<small class="page-title__sub">${title}</small></h1>`,
-    `<a class="day-link" href="../s/${number}/">この店のページ →</a>`,
+    `<a class="day-link" href="../s/${number}/">この店のページ</a>`,
     dayNav(number, prev, next),
   ];
   if (!day) {
-    parts.push('<p class="state">この日のデータはありません</p>');
+    parts.push('<p class="state">この日のデータがありません</p>');
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
     const [wins, units, best, total] = report?.[date] || [];
@@ -100,7 +101,7 @@ async function load(app, number) {
     if (recent) {
       const units = await fetchDayUnits(slug, date);
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
-      else parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表', '<p class="state">この日の機種別・台番ごとのデータはありません</p>'));
+      else parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表', '<p class="state">この日の機種別・台番ごとのデータがありません</p>'));
     } else {
       // 古い日は「記録なし」ではなく、台番ごとの表を見られる範囲を伝える(仕様書 2026-12-14)
       parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表',
@@ -120,7 +121,7 @@ export async function showStoreDay(app, number) {
     await load(app, number);
   } catch (error) {
     console.error(error);
-    app.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+    app.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
     app.querySelector('#retry').addEventListener('click', () => showStoreDay(app, number));
   }
 }

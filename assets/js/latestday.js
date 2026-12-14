@@ -39,7 +39,7 @@ export function latestDayList(list) {
   let seq = 0;
   return async function render(pref) {
     const mine = ++seq;
-    list.innerHTML = '<p class="state">読み込み中...</p>';
+    list.innerHTML = '<p class="state">読み込み中…</p>';
     let date;
     let rows;
     let stores;
@@ -59,6 +59,10 @@ export function latestDayList(list) {
     const numbers = await numbersPromise;
     if (mine !== seq) return; // 読み込み中に県を切り替えた
 
+    if (!date) { // 最新日が取れないとき「NaN/NaN」にせず、空と同じ文言
+      list.innerHTML = `<p class="state">${escapeHtml(pref)}のデータがありません</p>`;
+      return;
+    }
     const when = parseDate(date);
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
@@ -68,13 +72,13 @@ export function latestDayList(list) {
     const items = rows.filter((r) => bySlug.has(r.slug)).map((r) => ({ row: r, store: bySlug.get(r.slug) }));
     const rankUrl = new URL('ranking/', V2_URL);
     rankUrl.hash = `day/diff/${date}`;
-    const more = `<a class="day-link" href="${escapeHtml(rankUrl.href)}">市区での絞り込み・勝率順・ほかの日は日別ランキング →</a>`;
+    const more = `<a class="day-link" href="${escapeHtml(rankUrl.href)}">市区での絞り込み・勝率順・ほかの日は日別ランキング</a>`;
     if (!items.length) {
-      list.innerHTML = `<h2 class="list-title">${label}の出た店</h2><p class="state">${escapeHtml(pref)}の${label}のデータはありません</p>${more}`;
+      list.innerHTML = `<h2 class="list-title">${label}の出た店</h2><p class="state">${escapeHtml(pref)}の${label}のデータがありません</p>${more}`;
       return;
     }
     // 値がある店を平均差枚の多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
-    const has = (item) => item.row.avg_diff != null && Number.isFinite(Number(item.row.avg_diff)); // NaN は「値なし」と同じ扱い(並びが崩れない)
+    const has = (item) => item.row.avg_diff != null && item.row.avg_diff !== '' && Number.isFinite(Number(item.row.avg_diff)); // NaN は「値なし」と同じ扱い(並びが崩れない)
     const value = (item) => (has(item) ? Number(item.row.avg_diff) : -Number.MAX_VALUE);
     items.sort((a, b) => value(b) - value(a) || a.store.name.localeCompare(b.store.name, 'ja'));
     items.forEach((item, i) => { item.rank = has(item) ? i + 1 : 0; });

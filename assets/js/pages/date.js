@@ -224,7 +224,7 @@ function toCard(t, index, ranked, pref, condition, numbers) {
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(t.next)} 周年` : t.patterns.join('・'),
+    title: t.anniv ? `${dayLabel(t.next)} 周年日` : ((t.patterns || []).join('・') || '特定日'), // 見出しを空欄にしない
     chips: [t.anniv ? countdown(t.next) : `次は ${dayLabel(t.next)}`],
     name: t.store.name,
     area: t.store.ward,
@@ -261,7 +261,7 @@ async function render() {
   const focused = conditionsBox.contains(document.activeElement) ? document.activeElement.id : '';
   conditionsBox.innerHTML = date ? dateFormHtml(date) : '';
   if (date && focused) document.getElementById(focused)?.focus();
-  list.innerHTML = '<p class="state">読み込み中...</p>';
+  list.innerHTML = '<p class="state">読み込み中…</p>';
   try {
     const stores = await loadStores(pref);
     if (mine !== seq) return;
@@ -292,13 +292,14 @@ async function render() {
     if (mine !== seq) return;
 
     // 下限: 前回の値が無い店は外す。記録が無い店は classic.html と同じく残す
-    if (date?.min) targets = targets.filter((t) => !t.last || (t.last.avg_diff ?? -Infinity) >= date.min);
+    if (date?.min) targets = targets.filter((t) => !t.last || (t.last.avg_diff == null || t.last.avg_diff === '' || !Number.isFinite(Number(t.last.avg_diff)) ? -Infinity : Number(t.last.avg_diff)) >= date.min); // 空文字・NaN も「値なし」と同じく外す
     if (!targets.length) {
       list.innerHTML = `<p class="state">${escapeHtml(pref)}の${selected.title}に当てはまる店はありません</p>`;
       return;
     }
 
-    const ranked = targets.filter((t) => t.last).length;
+    // 「n位/m店」の m は、順位の札が付く店(前回の値が数の店)だけ数える(日ページ daylist.js と同じ)
+    const ranked = targets.filter((t) => t.last?.avg_diff != null && Number.isFinite(Number(t.last.avg_diff))).length;
     const grade = groupGrade(targets);
     list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!${gradeBadge(grade)}</h2>
       <p class="list-sub">${escapeHtml(pref)} ${targets.length}店・前回の差枚が多い順</p>`;

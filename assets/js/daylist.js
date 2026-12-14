@@ -94,8 +94,10 @@ const sortValue = {
 // 勝率はカードに出ている過去の記録(recent)のプラスの日数/日数。記録が1日も無い店だけ空
 function attachWins(targets) {
   targets.forEach((t) => {
-    const days = t.recent?.length || 0;
-    const wins = days ? t.recent.filter((r) => r.avg_diff > 0).length : 0;
+    // 差枚が取れていない日は負けに数えない(日数にも入れない)
+    const valued = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null);
+    const days = valued.length;
+    const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
     t.winRate = days ? wins / days : null;
     t.winText = days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}日)` : '';
   });
@@ -130,7 +132,7 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(date)} 周年` : t.patterns.join('・'),
+    title: t.anniv ? `${dayLabel(date)} 周年日` : ((t.patterns || []).join('・') || '特定日'), // 見出しを空欄にしない
     chips: t.anniv ? t.patterns : [],
     name: t.store.name,
     area: t.store.ward,
@@ -151,7 +153,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
   let seq = 0;
   return async function render(pref, date) {
     const mine = ++seq;
-    list.innerHTML = '<p class="state">読み込み中...</p>';
+    list.innerHTML = '<p class="state">読み込み中…</p>';
     let targets;
     try {
       targets = await load(pref, date);
@@ -234,7 +236,7 @@ export const dayList = (list) => storeList(list, {
 export const weekList = (list) => storeList(list, {
   load: loadWeek,
   heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>
-      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の平均差枚が多い順</p>
+      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の差枚が多い順</p>
       <div class="share"></div>`,
   empty: (pref) => `${pref}の今週に周年日の店はありません`,
   after: (box, targets, pref, from) => {

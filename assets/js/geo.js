@@ -15,4 +15,6 @@ export function currentPosition() {
   });
 }
 
-export const kmText = (km) => `${km < 10 ? km.toFixed(1) : Math.round(km)}km`;
+// 距離が数でない(座標が壊れている)ときは「NaNkm」にせず「該当なし」(仕様書 A-3)
+export const kmText = (km) => (km == null || km === '' || !Number.isFinite(Number(km)) ? '該当なし'
+  : `${Number(km) < 10 ? Number(km).toFixed(1) : Math.round(Number(km))}km`);

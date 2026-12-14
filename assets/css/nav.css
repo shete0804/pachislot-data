@@ -173,6 +173,12 @@
 .result--off .result__name { color: var(--ink); }
 .result--off::after { content: none; }
 
+/* 仕様書 A-5(T401): 店ページへ飛ぶ検索結果(a.result)は「→」ではなく「ページを開く ›」の札にする。同じ画面で動く .result--pick(button)は対象外 */
+a.result:not(.result--off) { padding-right: 112px; }
+a.result:not(.result--off)::after { content: "ページを開く ›"; right: 8px; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; font-size: 11px; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* 「すべて見る(N店)」も別ページ(店を探す)へ飛ぶので札を付ける */
+.suggest__all::after { content: "ページを開く ›"; display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; font-size: 11px; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+
 #results .result,
 #browse .result {
   margin-bottom: 8px;

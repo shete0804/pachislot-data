@@ -3,10 +3,10 @@
 // 無料は台数だけ(dent_count/<店番号>.json = [台数])。台番と数字は会員だけ。
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, signedMai } from '../format.js';
-import { card, locked, table } from './store-parts.js';
+import { card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '📉 凹み台';
-const md = (iso) => iso.slice(5).split('-').map(Number).join('/');
+const md = (iso) => (iso ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
 export async function fetchDentCount(number) {
   try {
@@ -34,7 +34,7 @@ export function dentCard(full) {
   if (!full?.list?.length) return '';
   const rows = full.list.map((u) => [
     escapeHtml(String(u.unit)),
-    `${u.days}日<small>${md(u.from)}〜</small>`,
+    `${countText(u.days, '日')}${u.from ? `<small>${md(u.from)}〜</small>` : ''}`,
     `<span class="minus">${signedMai(u.total)}</span><small>最新 ${signedMai(u.last)}</small>`,
     escapeHtml(u.machine),
   ]);

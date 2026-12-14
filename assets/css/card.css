@@ -76,7 +76,8 @@
   font-weight: bold;
   text-decoration: none;
 }
-.card__go::after { content: " →"; }
+/* T393 仕様書 A-5: 別ページ(店の詳細)へ飛ぶ .card__go も「→」ではなく「ページを開く ›」の札にする */
+.card__go::after { content: "ページを開く ›"; display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .card--link .card__go::before {
   content: "";
   position: absolute;
@@ -187,7 +188,9 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
   text-align: center;
   text-decoration: none;
 }
-.day-link { margin: 0 0 12px; }
+.day-link { margin: 0 0 12px; gap: 8px; flex-wrap: wrap; }
+/* T353 仕様書 A-5: 別ページへ飛ぶ .day-link も「→」ではなく「ページを開く ›」の札にする(.tap-link と同じ見た目) */
+.day-link::after { content: "ページを開く ›"; flex: none; padding: 0 8px; border-radius: 999px; background: #fff; border: 1px solid currentColor; font-size: 11px; line-height: 1.6; white-space: nowrap; }
 .day-link[hidden] { display: none; }
 
 /* ①の小タブは4つ。狭い画面でも「カレンダー」が折れないように */
@@ -412,7 +415,10 @@ h2.chip-title { font-size: 12px; }
 .heat--3 { background: #43a047; color: #fff; }
 .heat--4 { background: #1b5e20; color: #fff; }
 .heat--none { background: #eee; color: #666; }
-.chips--wd { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.chips--wd { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.chips--dg { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.chips--wd small, .chips--dg small { display: inline; margin-left: 2px; color: #d98c00; font-size: 10px; }
+.chips--wd button[aria-pressed="true"] small, .chips--dg button[aria-pressed="true"] small { color: #ffd54f; }
 .history-rows { margin-bottom: 8px; }
 .history-rows tbody tr { cursor: pointer; }
 .history-rows tbody tr:active { background: var(--soft); }
@@ -430,12 +436,17 @@ h2.chip-title { font-size: 12px; }
 .rank-rows li { padding: 8px 0 0; }
 .rank-row__name { font-weight: bold; }
 .rank-row__name small { color: var(--sub); font-weight: normal; }
+/* T377 仕様書 A-5: 「他の店との比較」の店名リンク(別ページへ飛ぶ)に「ページを開く ›」の札を付ける */
+.compare-panel .rank-row__name a::after { content: "ページを開く ›"; display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; text-decoration: none; vertical-align: middle; }
 .near-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); }
 .near-list li:first-child { border-top: 0; }
 .near-list li > div { min-width: 0; }
 .near-list a { display: block; padding: 10px 0; font-weight: bold; }
 .near-list small { display: block; margin-top: -8px; padding-bottom: 6px; color: var(--sub); font-size: 11px; }
 .near-list li > span { white-space: nowrap; }
+/* T387 仕様書 A-5: 「近くの店」の店名リンク(別ページへ飛ぶ)にも「ページを開く ›」の札を付ける。375pxでは店名の下に折り返す */
+.near-list a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.near-list a::after { content: "ページを開く ›"; flex: none; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .history-rows .year-row th { padding: 6px 4px; border-top: 0; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; text-align: left; }
 .history-rows .row-plus { background: #f1faf3; }
 .history-rows .dow-sat { color: #1a62c9; }
@@ -475,7 +486,8 @@ h2.chip-title { font-size: 12px; }
 .summary-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
 .summary-tiles .tile { min-width: 0; padding: 6px 4px; border: 2px solid var(--ink); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
 .summary-tiles b { display: block; font-size: 20px; line-height: 1.35; }
-.summary-tiles small:first-child::after { content: " ›"; }
+/* 仕様書 A-5(T401): 移動しないタイル(未会員の鍵つき「次の狙い目」)に「›」を付けない。移動するタイルは下の「ページを開く ›」の札 */
+.summary-tiles small:first-child::after { content: none; }
 .store-tabs button { padding: 4px 6px; min-height: 44px; font-size: 15px; font-weight: bold; line-height: 1.25; white-space: nowrap; background: var(--event-bg); color: var(--event-ink); border: 2px solid var(--event-ink); }
 .store-tabs button[aria-selected="true"] { background: var(--event-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
 @media (max-width: 479px) {
@@ -517,11 +529,17 @@ h2.chip-title { font-size: 12px; }
 .unit-bar.is-minus b { background: #d32f2f; }
 .data-table .unit-past { white-space: normal; }
 
+/* 機種タブの表: 機種名は左端で幅を広く取り、折り返して読めるようにする */
+#kishu-month .data-table :is(th, td):first-child,
+#kishu-total .data-table :is(th, td):first-child,
+#kishu-days .data-table :is(th, td):first-child { width: 34%; text-align: left; padding-left: 4px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 /* 機種タブ: 末尾の数字10個とゾロ目 */
 .chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
 #kishu-days td:last-child, #kishu-month td:last-child { white-space: normal; overflow-wrap: anywhere; }
 #kishu-month td:not(:last-child) { white-space: nowrap; }
-#kishu-month th:first-child { width: 23%; } /* 総差枚は6桁(+221,530枚)まで出る */
+#kishu-month .data-table :is(th, td):last-child, #kishu-total .data-table :is(th, td):last-child { width: 62px; }
+.spark { display: block; width: 56px; height: 22px; margin: 0 auto; }
+.spark__zero { stroke: var(--line); stroke-width: 1; }
 @media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 @media (min-width: 768px) { .chips--conds { max-width: 720px; } }
 .chips--rate { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
@@ -624,6 +642,9 @@ h2.chip-title { font-size: 12px; }
 .tap-link::after { content: "›"; flex: none; font-size: 1.3em; line-height: 1; }
 /* T331 仕様書 A-5: 別ページへ飛ぶリンク(a.tap-link)は「›」だけでなく「ページを開く ›」の札にする(同じ画面で動くボタンは対象外) */
 a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-height: 1.6; padding: 0 8px; border-radius: 999px; background: #fff; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* T373 仕様書 A-5: マイページの履歴・お気に入りの行リンクも「›」だけでなく「ページを開く ›」の札にする */
+.fav-list a > span[aria-hidden="true"] { font-size: 0; flex: none; }
+.fav-list a > span[aria-hidden="true"]::after { content: "ページを開く ›"; display: inline-block; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .tap-link:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b4fa8; }
 
 /* 店を探す: 地図と現在地から近い順 */
@@ -777,5 +798,19 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 }
 
 /* T300 仕様書 B: 優秀機種の日付プルダウンの結果(375pxで折り返す) */
+.best-bars { display: flex; align-items: flex-end; gap: 2px; height: 64px; margin: 8px 0 4px; padding: 0 2px; border-bottom: 1px solid #ccc; }
+.best-bars__col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+.best-bars__col i { display: block; width: 100%; min-height: 2px; background: var(--link, #1a6fd6); border-radius: 2px 2px 0 0; }
 .best-day-list { list-style: none; margin: 8px 0; padding: 0; }
 .best-day-list li { padding: 6px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+
+.store-meta{margin:.25rem 0 .75rem;font-size:.85rem;line-height:1.6;color:#4b5563;overflow-wrap:anywhere}
+.store-meta__sep{color:#9ca3af}
+
+/* 店舗情報(閉じた状態でタブの下。初期は1行) */
+.store-info { margin-top: 12px; }
+.store-info__summary { padding: 10px 12px; font-weight: bold; cursor: pointer; list-style: none; }
+.store-info__summary::-webkit-details-marker { display: none; }
+.store-info__summary::after { content: '＋'; float: right; color: var(--sub); }
+.store-info[open] > .store-info__summary::after { content: '－'; }
+.store-info > .card__body { padding: 0 12px 10px; }

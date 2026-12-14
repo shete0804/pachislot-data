@@ -27,22 +27,26 @@ export function lockedAnnivAroundCard(counts) {
   const row = (label, dummy, unit = '') => [label, ...Array(3).fill(locked(dummy, unit, ''))];
   return card('anniv', 'anniv-around', TITLE,
     `<p class="state">周年の前後1日ずつの成績(${years}年分)</p>`
-    + table(HEAD, [row('プラスだった年', '█/█', '年'), row('勝率', '██', '%'), row('店の普通の日', '██', '%'), row('プラスの日の平均', '+███', '枚')])
+    + table(HEAD, [row('プラスだった年', '█/█', '年'), row('勝率', '██', '%'), row('店の普通の日', '██', '%'), row('プラス日の平均', '+███', '枚')])
     + paywallBox('周年の前日・翌日を見る'));
 }
 
-const cell = (d) => (d.plus ? colored(d.avg) : '<span class="minus">該当なし</span>');
+const cell = (d) => (d.plus ? colored(d.avg) : '該当なし');
 
 // 会員の表示。full = member_out/anniv_around/<店番号>.json(build_anniv_around.py)
 export function annivAroundCard(full) {
   if (!full?.rows?.length) return '';
+  // 年数・配列が欠けても「undefined年」「NaN%」にせず「該当なし」(仕様書 A-3)
+  const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  const plus = Array.isArray(full.plus) ? full.plus : [null, null, null];
+  const avg = Array.isArray(full.avg) ? full.avg : [null, null, null];
   const summary = [
-    ['プラスだった年', ...full.plus.map((n) => `${n}/${full.years}年`)],
-    ['勝率', ...full.plus.map((n) => pct(n / full.years))],
+    ['プラスだった年', ...plus.map((n) => (ok(n) && ok(full.years) ? `${n}/${full.years}年` : '該当なし'))],
+    ['勝率', ...plus.map((n) => (ok(n) && Number(full.years) > 0 ? pct(n / full.years) : '該当なし'))],
     ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
-    ['プラスの日の平均', ...full.avg.map((a) => (a == null ? '該当なし' : colored(a)))],
+    ['プラス日の平均', ...avg.map((a) => (!ok(a) ? '該当なし' : colored(a)))],
   ];
-  const years = full.rows.map((r) => [shortDate(r.date), ...r.days.map(cell)]);
+  const years = full.rows.map((r) => [shortDate(r.date), ...(Array.isArray(r.days) ? r.days : []).map(cell)]);
   return card('anniv', 'anniv-around', TITLE,
     `${table(HEAD, summary)}`
     + `<h3 class="data-sub">年ごと</h3>${table(['周年日', ...LABELS], years)}`);

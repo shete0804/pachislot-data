@@ -10,7 +10,7 @@ import {
 } from './store-parts.js';
 
 const TABS = [
-  ['top', 'まとめ'], ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
+  ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
 ];
 
 // 今日から先で最初の周年日か特定日
@@ -44,13 +44,13 @@ export function bestCounts(report, period = 180) {
 }
 
 // 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
-const tailGrade = (n, days) => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
+const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n))) return ''; const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員の鍵のダミーは同じ形の『あと██日』
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
 const LOCKED_AHEAD = `あと${mask('██')}日`;
 
-export function summaryTiles({ store, winRate, wins, total, weekday, tails, tailDays, span, grades = {} }) {
+export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
     <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
   const next = nextTarget(store);
@@ -70,10 +70,10 @@ export function summaryTiles({ store, winRate, wins, total, weekday, tails, tail
       // 表示はまとめの表と同じ「周年日」(grades を引くキーは「周年」のまま)
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null ? '該当なし' : `${winRate}%`, total ? `<small>(${wins}勝/${total}日)</small>` : '')}
-    ${tile('weekday', 'aim', `狙い目の曜日（${spanText(total)}）`, weekday ? weekday.label : '該当なし',
-    weekday ? `勝率${Math.round(weekday.st.rate * 100)}%<small>(${weekday.st.win_days}勝/${weekday.st.total_days}日)</small>` : '')}
-    ${tile('tail', 'daiban', `強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</small>` : '<small>台番・末尾を見る →</small>')}
+    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `<small>(${wins}勝/${total}日)</small>` : '')}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
+    aims.length ? aims.map((a) => `<span style="display:block;font-size:.8em">${escapeHtml(a.label)}<small style="display:block">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
+    ${tile('tail', 'daiban', `強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</small>` : '<small>台番・末尾を見る</small>')}
   </div>`;
 }
 
@@ -121,9 +121,15 @@ function periodTable(head, report, key, rankOf) {
   // 未課金は30日の列と名前だけ(90日以上の数字は HTML に書かない)
   const shown = member ? PERIODS.map((n, i) => i) : [0];
   const rows = names.map((name) => [...shown.map((i) => `${at(name, i)}回`), escapeHtml(name)]);
-  const heads = [...shown.map((i) => (PERIODS[i] === Infinity ? '全期間' : `${PERIODS[i]}日`)), head];
+  // 仕様書 A-7: 見出しの日数は実際の日数。記録が選んだ期間より少ない列は「30日(実12日)」と書く
+  const actualDays = PERIODS.map((n) => bestCounts(report, n).days);
+  const periodHead = (i) => {
+    if (PERIODS[i] === Infinity) return Number.isFinite(actualDays[i]) ? `全期間(${actualDays[i]}日分)` : '全期間';
+    return Number.isFinite(actualDays[i]) && actualDays[i] < PERIODS[i] ? `${PERIODS[i]}日(実${actualDays[i]}日)` : `${PERIODS[i]}日`;
+  };
+  const heads = [...shown.map((i) => periodHead(i)), head];
   if (rankOf && member) {
-    // 180日の割合で、ランク(S〜B)・基準未満・データなし を出す
+    // 180日の割合で、ランク(S〜B)・基準未満・該当なし を出す
     const base = bestCounts(report, 180);
     rows.forEach((row, i) => row.splice(row.length - 1, 0, rankOf(maps[2].get(names[i]) || 0, base.days)));
     // 仕様書 A-7(T288): 見出しは実際の日数を書く(180日に満たない店は「N日分」)
@@ -132,7 +138,7 @@ function periodTable(head, report, key, rankOf) {
   // 仕様書 A-6(T297): 表と同じ30日の回数(無料の列)を棒グラフでも見られるようにする(上位10件)
   const top = names.slice(0, 10).map((name) => [name, at(name, 0)]);
   const max = Math.max(1, ...top.map(([, n]) => n));
-  const chart = `<h3 class="data-sub">30日の回数(グラフ)</h3><ul class="tail-chart tail-chart--count">${top.map(([name, n]) => `<li class="tail-row"><span class="tail-row__name">${escapeHtml(name)}</span>
+  const chart = `<h3 class="data-sub">${Number.isFinite(actualDays[0]) && actualDays[0] < 30 ? `実際の${actualDays[0]}日分` : '30日'}の回数(グラフ)</h3><ul class="tail-chart tail-chart--count">${top.map(([name, n]) => `<li class="tail-row"><span class="tail-row__name">${escapeHtml(name)}</span>
     <span class="tail-row__track"><i class="tail-row__bar tail-row__bar--plus" style="width:${n ? Math.max(1, Math.round((n / max) * 100)) : 0}%"></i></span>
     <span class="tail-row__num">${n}回</span></li>`).join('')}</ul>`;
   return chart + table(heads, rows.slice(0, 10)) + (rows.length > 10
@@ -146,10 +152,25 @@ const bestOfDay = (report, date, kind = 'machine') => {
   const items = ((report || {})[date]?.[2] || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s)));
   return items.length ? `<ul class="best-day-list">${items.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '<p class="state">該当なし</p>';
 };
+// 仕様書 B(T365): 優秀回数をグラフでも見る。日ごとの優秀機種(末尾)の数を、古い日→新しい日の順に棒で出す(最大30日分。実際の日数を書く)
+const countOfDay = (report, date, kind) => {
+  const isTail = (s) => s.slice(1).startsWith('末尾');
+  return ((report || {})[date]?.[2] || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s))).length;
+};
+const dayBars = (report, dates, kind) => {
+  const shown = dates.slice(0, 30).reverse();
+  if (!shown.length) return '<p class="state">該当なし</p>'; // 日が無いとき「undefined〜undefined」「0日分」を出さない
+  const counts = shown.map((d) => countOfDay(report, d, kind));
+  const max = Math.max(...counts, 1);
+  const label = kind === 'tail' ? '強い末尾' : '優秀機種';
+  return `<div class="best-bars" role="img" aria-label="日ごとの${label}の数(直近${shown.length}日分)">${counts.map((n, i) =>
+    `<span class="best-bars__col" title="${shown[i]}: ${n}件"><i style="height:${Math.round((n / max) * 100)}%"></i></span>`).join('')}</div>
+  <p class="data-note">日ごとの${label}の数(${shown[0]}〜${shown[shown.length - 1]}、実際の${shown.length}日分。最大は${max}件)</p>`;
+};
 const dayPicker = (report, kind = 'machine') => {
   const dates = Object.keys(report || {}).sort().reverse();
   if (!dates.length) return '';
-  return `<h3 class="data-sub">日付で見る(実際の${dates.length}日分)</h3>
+  return `${dayBars(report, dates, kind)}<h3 class="data-sub">日付で見る(実際の${dates.length}日分)</h3>
   <label class="ward-pick"><span>日付</span><select class="best-day-select" data-kind="${kind}" aria-label="日付で見る">${dates.map((d) => `<option value="${d}">${d}</option>`).join('')}</select></label>
   <div class="best-day-body">${bestOfDay(report, dates[0], kind)}</div>`;
 };
@@ -166,89 +187,35 @@ if (typeof document !== 'undefined') {
 export const machineCard = (report) => { dayReport = report; return card('data', 'best-machines', '🎰 優秀機種に入った回数',
   dayPicker(report) + periodTable('機種', report, 'machines')); };
 // 末尾のランク(180日の割合)。S 10%以上・A 6%以上・B 4%以上。4%未満は『基準未満』、3日未満は『該当なし』(2026-12-10)
-const tailRankCell = (n, days) => (days < 3 ? '該当なし' : (() => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : '基準未満'; })());
+const tailRankCell = (n, days) => (!(days >= 3) || !Number.isFinite(Number(n)) ? '該当なし' : (() => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : '基準未満'; })());
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
   dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)
   + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="aim">周年日・特定日の狙い目を見る</button></div>'
   + paywallBox('台番ごとの成績を見る'));
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
-// 期間は SUMMARY_SPAN(直近30日。これより長い期間は有料)。勝ち負けの回数は欠けた日(マイナスで実数が取れていない日)も数えるが、平均・合計は全日そろった時だけ出す
-const SUMMARY_SPAN = 30;
 const pct = (w, n) => Math.round((100 * w) / n);
 // 回数の行は全部この書き方: 勝率n%(n勝/n日)
 const plusText = (n, w) => (n > 0 ? `勝率${pct(w, n)}%(${w}勝/${n}日)` : '該当なし');
 const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
+const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は日数に入れない
 
-// 周年日・特定日のうち、今日から先で一番近いもの。周年は label の月日、特定日は matchingPatterns で判定(store は渡されないため entries から読む)
-function nextAhead(entries) {
-  const today = new Date();
-  let best = null;
-  for (const e of entries) {
-    const md = e.anniv ? /(\d+)\/(\d+)/.exec(e.label) : null;
-    for (let ahead = 0; ahead <= 400; ahead++) {
-      if (best && ahead >= best.ahead) break;
-      const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + ahead);
-      const hit = e.anniv
-        ? md && date.getMonth() + 1 === Number(md[1]) && date.getDate() === Number(md[2])
-        : matchingPatterns(e.label, date).length > 0;
-      if (hit) { best = { ahead, label: e.anniv ? '周年日' : e.label }; break; }
-    }
-  }
-  return best;
-}
-
-export function summaryCard({ days, entries, report }) {
+// 周年日・特定日の欄に足す2行(前回の周年日・複数年の勝率)。旧「まとめ」タブの中身。次の狙い目は上の要点、強い機種・末尾は要点と機種タブにある
+export function annivSummary({ entries }) {
   const list = [];
-
-  // ① 直近30日(無料)
-  const recent = days.filter((r) => r.date >= daysAgo(SUMMARY_SPAN));
-  if (recent.length) {
-    const wins = winsOf(recent);
-    const known = !recent.map(value).includes(null);
-    list.push(['📅 直近30日', `平均${known ? avgHtml(recent) : '該当なし'}`, plusText(recent.length, wins)]);
-  } else {
-    list.push(['📅 直近30日', '該当なし', '該当なし']);
-  }
-
-  // ② 前回の周年日(無料。日付の文字は出さない)
   const last = entries.find((e) => e.anniv)?.recs[0];
   if (last) {
     const v = value(last);
-    list.push(['🎉 前回の周年日', v == null ? 'マイナス' : `${v > 0 ? 'プラス' : 'マイナス'}<br>平均${avgHtml([last])}`, 'その日1日の成績']);
+    list.push(['前回の周年日', v == null ? '該当なし' : `${v > 0 ? 'プラス' : 'マイナス'} 平均${avgHtml([last])}`]);
   } else {
-    list.push(['🎉 前回の周年日', '該当なし', '該当なし']);
+    list.push(['前回の周年日', '該当なし']);
   }
-
-  // ③ 複数年の勝率(有料。未会員は既存の鍵。鍵の中はダミー値)
   if (member) {
-    const lines = entries.filter((e) => e.recs.length).slice(0, 3)
-      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${plusText(e.recs.length, winsOf(e.recs))}`);
-    list.push(['🔁 周年日・特定日の複数年', lines.join('<br>') || '該当なし', '全期間の記録']);
+    const lines = entries.filter((e) => valuedOf(e.recs)).slice(0, 3)
+      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${plusText(valuedOf(e.recs), winsOf(e.recs))}`);
+    list.push(['複数年の勝率', lines.join('<br>') || '該当なし']);
   } else {
-    list.push(['🔁 周年日・特定日の複数年', paywallBox(`勝率${mask('██')}%(${mask('██')}勝/${mask('██')}日)`), '有料会員で表示']);
+    list.push(['複数年の勝率', paywallBox(`勝率${mask('██')}%(${mask('██')}勝/${mask('██')}日)`)]);
   }
-
-  // ④ 直近30日の強い機種・末尾 上位3(無料)
-  const best = bestCounts(report, SUMMARY_SPAN);
-  const top = (items, fmt) => items.slice(0, 3).map(([name, n]) => fmt(name, n)).join('<br>') || '該当なし';
-  const line = (name, n) => (best.days > 0 ? `${escapeHtml(name)} ${Math.round((n / best.days) * 100)}%(${n}勝/${best.days}日)` : `${escapeHtml(name)} 該当なし`); // 日数0で「NaN%」にしない
-  list.push(['🎰 強い機種', top(best.machines, line), '']);
-  list.push(['🔢 強い末尾', top(best.tails, line), '']);
-
-  // ⑤ 次の狙い目(あとN日)
-  const next = nextAhead(entries);
-  // 有料(T123): 未会員は鍵(ダミー値)。データなし('該当なし')の店は鍵にしない
-  if (next && !member) {
-    list.push(['🎯 次の狙い目', paywallBox(LOCKED_AHEAD), '有料会員で表示']);
-  } else {
-    list.push(['🎯 次の狙い目', next ? aheadText(next.ahead) : '該当なし', next ? escapeHtml(next.label) : '該当なし']);
-  }
-
-  const cell = (v, w) => `<td>${v}${w && w !== '該当なし' ? `<small class="why">${w}</small>` : ''}</td>`;
-  const body = `<table class="summary-table"><thead><tr><th>項目</th><th>値</th></tr></thead><tbody>${list
-    .map(([k, v, w]) => `<tr><th scope="row">${k}</th>${cell(v, w)}</tr>`).join('')}</tbody></table>`;
-  const links = `<div class="chips chips--two"><button type="button" class="tap-link" data-tab="daily">日ごとの表を見る</button>
-    <button type="button" class="tap-link" data-tab="trend">傾向・比較</button></div>`;
-  return card('data', 'summary', '📌 この店のまとめ（直近30日）', body + links);
+  return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

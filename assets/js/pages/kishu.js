@@ -15,7 +15,7 @@ async function render() {
   const mine = ++seq; // 後から呼んだ分が勝つ
   const prefNo = prefSelect.selectedIndex;
   const pref = prefSelect.value;
-  list.innerHTML = '<p class="state">読み込み中...</p>';
+  list.innerHTML = '<p class="state">読み込み中…</p>';
   try {
     const [data, index] = await Promise.all([loadRank(prefNo), loadIndex()]);
     if (mine !== seq) return;
@@ -29,7 +29,7 @@ async function render() {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
-    list.innerHTML = '<p class="state">読み込みに失敗しました</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
+    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
     document.getElementById('retry').addEventListener('click', render);
   }
 }

@@ -33,7 +33,8 @@ export function tailStrength(withDiff) {
 
 export function summaryCard(units) {
   if (!units?.length || hasNoDiff(units)) return '';
-  const withDiff = units.filter((u) => u.diff != null);
+  // 空文字・NaN・文字の差枚は最高台・最低台・末尾の平均に混ぜない(並べ替えが NaN で崩れる)
+  const withDiff = units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))).map((u) => ({ ...u, diff: Number(u.diff) }));
   if (!withDiff.length) return '';
   const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || Number(a.unit) - Number(b.unit));
   const top = sorted[0];

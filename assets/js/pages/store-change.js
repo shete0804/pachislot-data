@@ -10,7 +10,12 @@ import { card, locked, table } from './store-parts.js';
 const TITLE = '🔄 傾向の傾向';
 const pct = pctText;
 const pt = ptText;
-const cls = (v) => (v >= 0 ? 'plus' : 'minus');
+// 値が無い・非数のときは色を付けない(null >= 0 が真で、「該当なし」が緑になるのを防ぐ)
+const cls = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v) >= 0 ? 'plus' : 'minus');
+// 日数・年数が欠けたとき「(undefined日)」と出さず、括弧ごと外す
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const nDays = (v) => (num(v) === null ? '' : `<small>(${num(v)}日)</small>`);
+const fraction = (a, b) => (num(a) === null || num(b) === null ? '該当なし' : `${num(a)}/${num(b)}年プラス`);
 
 export async function fetchChangeCount(number) {
   try {
@@ -40,32 +45,32 @@ export function changeCard(full) {
   if (full.change) {
     const c = full.change;
     parts.push(`<h3 class="data-sub">特定日の強さが変わった</h3>${table(['直近90日', 'その前9か月', '変化'], [[
-      `${pct(c.recent)}<small>(${c.recent_n}日)</small>`,
-      `${pct(c.before)}<small>(${c.before_n}日)</small>`,
+      `${pct(c.recent)}${nDays(c.recent_n)}`,
+      `${pct(c.before)}${nDays(c.before_n)}`,
       `<span class="${cls(c.diff)}">${pt(c.diff)}</span>`,
     ]])}`);
   }
   if (full.next) {
     const n = full.next;
     parts.push(`<h3 class="data-sub">周年の翌日も強い</h3>${table(['周年の翌日', '周年当日', '店の普通の日'], [[
-      `${n.next_plus}/${n.years}年プラス`,
-      `${n.anniv_plus}/${n.years}年プラス`,
+      fraction(n.next_plus, n.years),
+      fraction(n.anniv_plus, n.years),
       pct(n.base),
     ]])}`);
   }
   if (full.weekday) {
     const w = full.weekday;
-    const row = (day, recent, before, n1, n2) => [`${day}曜`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
+    const row = (day, recent, before, n1, n2) => [day == null || day === '' ? '該当なし' : `${escapeHtml(String(day))}曜`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
     parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(勝率)','直近90日', 'その前9か月'], [
-      row(`${w.now}`, w.now_recent, w.now_before, w.recent_n, w.before_n),
-      row(`${w.was}`, w.was_recent, w.was_before, 0, 0),
+      row(w.now, w.now_recent, w.now_before, w.recent_n, w.before_n),
+      row(w.was, w.was_recent, w.was_before, 0, 0),
     ])}`);
   }
   if (full.machine?.length) {
     parts.push(`<h3 class="data-sub">強くなった機種</h3>${table(['機種(平均差枚)', '直近90日', 'その前9か月', '変化'], full.machine.map((m) => [
       escapeHtml(m.name),
-      `${signedMai(m.recent)}<small>(${m.recent_n}日)</small>`,
-      `${signedMai(m.before)}<small>(${m.before_n}日)</small>`,
+      `${signedMai(m.recent)}${nDays(m.recent_n)}`,
+      `${signedMai(m.before)}${nDays(m.before_n)}`,
       `<span class="${cls(m.diff)}">${signedMai(m.diff)}</span>`,
     ]))}`);
   }

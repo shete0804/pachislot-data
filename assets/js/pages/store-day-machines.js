@@ -6,7 +6,7 @@ import { average, card, colored, table } from './store-parts.js';
 export const MACHINE_HEAD = ['機種', '台数', '平均差枚', '勝率', '平均G'];
 
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
-export const hasNoDiff = (units) => units.every((u) => Math.abs(u.diff ?? 0) <= 1);
+export const hasNoDiff = (units) => units.every((u) => Math.abs(Number.isFinite(Number(u.diff)) ? Number(u.diff) : 0) <= 1); // NaN・空文字の台があっても「差枚なし」の判定が崩れない
 
 // 平均差枚が高い順。差枚が無い台は平均差枚と勝率に入れない
 export function byMachine(units) {
@@ -33,17 +33,22 @@ export function byMachine(units) {
 
 // number があれば、機種名は店ページの「台番の詳細」(その機種に絞った状態)へのリンクにする(仕様書の手順2)
 export function machineCard(units, number = '') {
-  const rows = byMachine(units).map((m) => [
+  const list = byMachine(units);
+  // 仕様書 A-6: 表だけでなく棒でも見られるよう、平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ。長さは最大絶対値との割合)
+  const finiteAbs = (v) => (v == null || !Number.isFinite(Number(v)) ? 0 : Math.abs(Number(v))); // 非数が混じっても最大値を NaN にしない
+  const maxAbs = Math.max(1, ...list.map((m) => finiteAbs(m.avgDiff)));
+  const bar = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`);
+  const rows = list.map((m) => [
     number
       ? `<a class="tap-link" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
       : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
     `${m.count}台`,
-    m.avgDiff == null ? '該当なし' : colored(m.avgDiff),
+    m.avgDiff == null ? '該当なし' : `${colored(m.avgDiff)}${bar(m.avgDiff)}`,
     m.units ? `${Math.round((100 * m.wins) / m.units)}%(${m.wins}勝/${m.units}台)` : '該当なし',
-    m.avgG == null ? '該当なし' : `${m.avgG.toLocaleString('ja-JP')}G`,
+    m.avgG == null || !Number.isFinite(Number(m.avgG)) ? '該当なし' : `${Number(m.avgG).toLocaleString('ja-JP')}G`,
   ]);
   // 375px で横にはみ出さないよう、小さい文字・折り返しにする
   const wrap = (html) => `<div style="font-size:12px;overflow-wrap:anywhere;word-break:break-all">${html}</div>`;
   return card('data', 'machines', '🎰 機種別の表(平均差枚が高い順)',
-    rows.length ? wrap(table(MACHINE_HEAD, rows)) : '<p class="state">この日の機種別データはありません</p>');
+    rows.length ? wrap(table(MACHINE_HEAD, rows)) : '<p class="state">この日の機種別データがありません</p>');
 }

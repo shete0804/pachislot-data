@@ -5,7 +5,7 @@ import { fetchAllStores, fetchStoreNumbers } from '../api.js';
 import { moreList } from '../components.js';
 import { escapeHtml } from '../format.js';
 import { tier } from '../tier.js';
-import { currentPosition, distanceKm } from '../geo.js';
+import { currentPosition, distanceKm, kmText } from '../geo.js';
 import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
 
 const ALL = 'all';   // 県の全部の店
@@ -50,7 +50,7 @@ function showError(target, retry) {
 async function renderSearch() {
   const mine = ++seq;
   const pref = prefSelect.value;
-  box.innerHTML = '<p class="state">読み込み中...</p>';
+  box.innerHTML = '<p class="state">読み込み中…</p>';
   let result;
   try {
     result = await search(query, pref);
@@ -61,7 +61,7 @@ async function renderSearch() {
   }
   if (mine !== seq) return;
   const { hits, byMachine } = result;
-  const back = `<a class="day-link" href="./">県・市区から探す →</a>${termLinks(query).map(termItem).join('')}`;
+  const back = `<a class="day-link" href="./">県・市区から探す</a>${termLinks(query).map(termItem).join('')}`;
   if (!hits.length) {
     box.innerHTML = termLinks(query).length ? back
       : `${back}<p class="state">「${escapeHtml(query)}」に当てはまる店はありません</p>`;
@@ -104,7 +104,7 @@ function wardCounts(stores) {
 // 周年日と特定日(無料の固定情報だけ)
 function daysHtml({ anniversary_date: anniv, event_days: events }) {
   const parts = [];
-  if (anniv) parts.push(`🎉 周年 ${anniv.split('-').map(Number).join('/')}`);
+  if (anniv) parts.push(`🎉 周年日 ${anniv.split('-').map(Number).join('/')}`);
   const patterns = (events || '').split(/[、,]/).map((s) => s.trim()).filter((s) => s && s !== '情報募集中');
   if (patterns.length) parts.push(`📅 ${patterns.join('・')}`);
   return parts.length ? `<span class="result__area">${escapeHtml(parts.join(' / '))}</span>` : '';
@@ -172,7 +172,8 @@ function renderStep(stores, step, input, prefs) {
 
 // ---- 地図と現在地から近い順(現在地は端末の中だけで使い、送らない) ----
 
-const hasPos = (s) => s.lat != null && s.lng != null;
+// 座標が空文字・非数の店は距離が NaN になるので、地図・近い順から外す(「NaNkm」を出さない)
+const hasPos = (s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng));
 
 let leafletLoading;
 function loadLeaflet() {
@@ -203,7 +204,7 @@ function setupGeo(root, all, stores, pref) {
   let Lf = null;
   let nearOpen = false;
   if (activeMap) { activeMap.remove(); activeMap = null; }
-  const nearRow = (item) => `${storeRow(item.store).replace(/<\/(a|div)>$/, `<span class="result__area">${item.km < 10 ? item.km.toFixed(1) : Math.round(item.km)}km</span></$1>`)}`;
+  const nearRow = (item) => `${storeRow(item.store).replace(/<\/(a|div)>$/, `<span class="result__area">${kmText(item.km)}</span></$1>`)}`;
 
   async function locate() {
     if (here) return here;
@@ -284,7 +285,7 @@ function selectedPrefs(options) {
 
 async function renderBrowse() {
   const mine = ++seq;
-  box.innerHTML = '<p class="state">読み込み中...</p>';
+  box.innerHTML = '<p class="state">読み込み中…</p>';
   let all;
   try {
     all = await loadStores();
@@ -365,7 +366,7 @@ function holders(index, ids, pref) {
 
 async function renderMachines() {
   const mine = ++seq;
-  box.innerHTML = '<p class="state">読み込み中...</p>';
+  box.innerHTML = '<p class="state">読み込み中…</p>';
   let index;
   try {
     index = await loadIndex();
@@ -386,7 +387,7 @@ async function renderMachines() {
     box.innerHTML = `<button type="button" class="back-button">← ${KIND}を選び直す</button>
       <h2 class="list-title">${escapeHtml(chosen.name)}がある店</h2>
       <p class="list-sub">${escapeHtml(pref)}・${hits.length}店・台数が多い順</p>
-      ${hits.length ? `<a class="day-link" href="${escapeHtml(rank.href)}">強い店ランキング →</a>` : ''}`;
+      ${hits.length ? `<a class="day-link" href="${escapeHtml(rank.href)}">強い店ランキング</a>` : ''}`;
     box.querySelector('.back-button').addEventListener('click', () => {
       setUrl({ m: '' }, true);
       renderMachines();

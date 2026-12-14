@@ -2,7 +2,7 @@
 import { fetchStoreDays, fetchStoreNumbers, fetchStoresBySlugs } from '../api.js';
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
-import { escapeHtml, dayLabel } from '../format.js';
+import { escapeHtml, dayLabel, slashDate } from '../format.js';
 import { isAnniversary } from '../events.js';
 import { lockedRecordHtml, nextTarget, pastRecordFor } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
@@ -66,9 +66,9 @@ function favoriteRow(store, number) {
   const anniv = store.anniversary_date;
   const left = daysUntil(store);
   const when = left !== null
-    ?`<b>${left === 0 ? '本日' : `あと${left}日`}</b><small>周年 ${anniv.split('-').map(Number).join('/')}</small>`
+    ?`<b>${left === 0 ? '今日' : `あと${left}日`}</b><small>周年日 ${slashDate(anniv)}</small>`
     : '';
-  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い日を調べています…</small></span>
+  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
   return `<li>${number ? `<a href="../s/${number}/">${inner}<span aria-hidden="true">›</span></a>` : `<div>${inner}</div>`}</li>`;
 }
@@ -82,11 +82,11 @@ async function fillNextTargets(box, stores) {
     const cell = cells[i];
     const target = nextTarget(store, today);
     if (!target) {
-      cell.textContent = '狙い日の登録なし';
+      cell.textContent = '次の狙い目 該当なし';
       return;
     }
     const names = target.hits.map((h) => h.label).join('・');
-    const head = `次の狙い日 ${target.date.getTime() === today.getTime() ? '本日' : dayLabel(target.date)} ${names}`;
+    const head = `次の狙い目 ${target.date.getTime() === today.getTime() ? '今日' : dayLabel(target.date)} ${names}`;
     try {
       const record = await pastRecordFor(member, store, target.primary, () => fetchStoreDays(store.slug), today);
       if (record.locked) {
@@ -95,7 +95,7 @@ async function fillNextTargets(box, stores) {
       }
       cell.textContent = record.total
         ? `${head} / 過去の勝率 ${record.rate}%(${record.plus}勝/${record.total}日)`
-        : `${head} / 過去の記録は該当なし`;
+        : `${head} / 過去の勝率 該当なし`;
     } catch (error) {
       console.error(error);
       cell.textContent = `${head} / 勝率を読み込めませんでした`;
@@ -130,7 +130,7 @@ async function showFavorites(box) {
     }
   } catch (error) {
     console.error(error);
-    box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';
+    box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">もう一度読み込む</button>';
     box.querySelector('button').addEventListener('click', () => showFavorites(box));
     showCompare(compareBox, null);
   }
@@ -186,7 +186,7 @@ function showCompare(box, stores) {
     } catch (error) {
       console.error(error);
       if (mine !== version) return;
-      result.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">再読み込み</button>';
+      result.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">もう一度読み込む</button>';
       result.querySelector('button').addEventListener('click', render);
     }
   }

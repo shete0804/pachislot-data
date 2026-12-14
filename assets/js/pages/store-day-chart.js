@@ -10,10 +10,11 @@ const CHART_H = 140;
 // 台番順(数字として小さい順)で、差枚がある台だけ
 export function chartUnits(units) {
   if (hasNoDiff(units)) return [];
-  return units.filter((u) => u.diff != null).sort((a, b) => Number(a.unit) - Number(b.unit));
+  return units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))) // NaN・文字の差枚は棒にも平均にも混ぜない
+    .map((u) => ({ ...u, diff: Number(u.diff) })).sort((a, b) => Number(a.unit) - Number(b.unit));
 }
 
-function unitChart(list) {
+export function unitChart(list) {
   const max = Math.max(1, ...list.map((u) => Math.abs(u.diff)));
   const mid = CHART_H / 2;
   const width = list.length * BAR_W;
@@ -32,7 +33,7 @@ function unitChart(list) {
     <p class="chart-note">台番 ${first} 〜 ${last}(左から台番順・上がプラス、下がマイナス。最大 ${signedMai(max)})。棒は横にスクロールできます</p>`;
 }
 
-function tailChart(list) {
+export function tailChart(list) {
   const groups = new Map();
   for (const u of list) {
     const tail = String(u.unit).slice(-1);

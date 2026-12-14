@@ -19,13 +19,13 @@ const PICK = 3;
 function todayTargets(stores, today) {
   const annivDates = pastAnniversaryDates(today);
   return stores
-    .filter((s) => s.lat != null && s.lng != null)
+    .filter((s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)))
     .map((store) => ({ store, patterns: matchingPatterns(store.event_days, today), anniv: isAnniversary(store, today) }))
     .filter((t) => t.anniv || t.patterns.length)
     .map((t) => ({ ...t, pastDates: t.anniv ? annivDates : pastPatternDates(t.patterns, today) }));
 }
 
-const winsOf = (t) => t.recent.filter((r) => r.avg_diff > 0).length;
+const winsOf = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number(r.avg_diff) > 0).length;
 // 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。判定できる回数(3回)に満たない店は候補にしない
 const scoreOf = (t) => winScore({ total_days: t.recent.length, win_days: winsOf(t) });
 const gradable = (t) => t.recent.length >= GRADE_MIN_DAYS;
@@ -55,7 +55,7 @@ function cardOf(t, index, today, numbers) {
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(today)} 周年` : t.patterns.join('・'),
+    title: t.anniv ? `${dayLabel(today)} 周年日` : t.patterns.join('・'),
     chips: t.anniv ? t.patterns : [],
     name: t.store.name,
     area: t.store.ward,

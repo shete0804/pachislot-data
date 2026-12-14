@@ -4,12 +4,12 @@
 import { escapeHtml } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { paywallBox } from '../paywall.js';
-import { card, colored, locked, table } from './store-parts.js';
+import { card, colored, countText, locked, table } from './store-parts.js';
 
 const TITLE = '🔥 熱い日の根拠';
 const ANNIV = '周年';
 const MACHINE_HEAD = ['機種', '平均差枚', '他の日', '勝率', '回数'];
-const TAIL_HEAD = ['台番末尾', '平均差枚', '他の日', '台数'];
+const TAIL_HEAD = ['台番末尾', '平均差枚', '他の日', '勝率', '台数'];
 const UNIT_HEAD = ['台番', '機種', '平均差枚', '勝率', '回数'];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -49,21 +49,25 @@ const heading = (label, next, tail = '') => `<h3 class="data-sub">${escapeHtml(n
 const base = (v) => (v == null ? '該当なし' : colored(v));
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
 const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFinite(Number(rate)) ? '該当なし'
-  : `${Math.round(Number(rate))}%${times ? `(${Math.round(Number(rate) * times / 100)}勝/${times}日)` : ''}`);
+  : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `(${Math.round(Number(rate) * times / 100)}勝/${times}日)` : ''}`);
+
+// 末尾の勝率は台数が分母。「n%(n勝/n台)」(仕様書 A-2)。値が無ければ「該当なし」
+const tailRate = (t) => (t.rate == null || t.rate === '' || !Number.isFinite(Number(t.rate)) ? '該当なし'
+  : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `(${Math.round(Number(t.rate) * t.n / 100)}勝/${t.n}台)` : ''}`);
 
 function section(item, next) {
   const parts = [];
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(過去${item.md}回)</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
-      escapeHtml(m.name), colored(m.avg), base(m.base), rateCell(m.rate, m.times), `${m.times}回`]))}`);
+      escapeHtml(m.name), colored(m.avg), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番末尾(過去${item.ud}回)</h4>${table(TAIL_HEAD, item.tails.map((t) => [
-      t.t === 'z' ? 'ゾロ目' : t.t, colored(t.avg), base(t.base), `${t.n}台`]))}`);
+      t.t === 'z' ? 'ゾロ目' : t.t, colored(t.avg), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
   }
   if (item.units.length) {
     parts.push(`<h4 class="data-sub">台番(過去${item.ud}回)</h4>${table(UNIT_HEAD, item.units.map((u) => [
-      escapeHtml(u.unit), escapeHtml(u.machine), colored(u.avg), rateCell(u.rate, u.times), `${u.times}回`]))}`);
+      escapeHtml(u.unit), escapeHtml(u.machine), colored(u.avg), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
   }
   return heading(item.label, next) + parts.join('');
 }

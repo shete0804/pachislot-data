@@ -4,7 +4,7 @@
 import { escapeHtml, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { realBadge } from '../real.js';
-import { card, locked, table } from './store-parts.js';
+import { baseNote, card, locked, table } from './store-parts.js';
 
 const TITLE = '✅ 特定日の本物度';
 const HEAD = ['特定日', '判定', '勝率','他の日との差', '日数'];
@@ -33,5 +33,5 @@ export function realCard(full) {
     pt(r.lift) === '該当なし' ? '該当なし' : `<span class="${Number(r.lift) >= 0 ? 'plus' : 'minus'}">${pt(r.lift)}</span>`,
     Number.isFinite(Number(r.n)) && r.n !== null && r.n !== '' ? `${r.n}日` : '該当なし']);
   return card('event', 'real-days', TITLE,
-    `${table(HEAD, rows)}<p class="data-note">過去${full.days}日・店の全日の勝率${pct(full.base)}</p>`);
+    `${table(HEAD, rows)}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
 }
