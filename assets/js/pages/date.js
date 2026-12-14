@@ -229,7 +229,7 @@ function toCard(t, index, ranked, pref, condition, numbers) {
     name: t.store.name,
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
-    rank: t.last?.avg_diff != null ? `${pref}${index + 1}位/${ranked}店` : '',
+    rank: t.last?.avg_diff != null && Number.isFinite(Number(t.last.avg_diff)) ?`${pref}${index + 1}位/${ranked}店` : '',
     lastLabel: lastLabelFor(t),
     last: t.last,
     recent: t.recent,

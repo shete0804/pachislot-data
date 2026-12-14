@@ -48,8 +48,8 @@ const heading = (label, next, tail = '') => `<h3 class="data-sub">${escapeHtml(n
   next ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
 const base = (v) => (v == null ? '該当なし' : colored(v));
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
-const rateCell = (rate, times) => (rate == null ? '該当なし'
-  : `${rate}%${times ? `(${Math.round(rate * times / 100)}勝/${times}日)` : ''}`);
+const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFinite(Number(rate)) ? '該当なし'
+  : `${Math.round(Number(rate))}%${times ? `(${Math.round(Number(rate) * times / 100)}勝/${times}日)` : ''}`);
 
 function section(item, next) {
   const parts = [];

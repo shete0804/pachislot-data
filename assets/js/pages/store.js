@@ -23,12 +23,12 @@ import {
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
 import {
-  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, rateOptions,
+  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, kishuTotalCard, rateOptions, setRateDigit, setRateWeekday,
 } from './store-kishu.js';
 import { mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
-import { lockedTailMatrixCard } from './store-tail-matrix.js';
+import { mountTailMatrix } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
 import { avoidCard, fetchAvoidCount, lockedAvoidCard } from './store-avoid.js';
@@ -88,7 +88,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const name = pref.replace(/[都府県]$/, '');
   const d = storeRate - prefRate;
   const cls = d >= 0 ? 'plus' : 'minus';
-  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b>`, `${prefRate}%`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
+  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
   const samples = sum('sample_count');
   const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
@@ -129,7 +129,7 @@ function patternCard(entry, count) {
   const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
     .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>直近${n}回分</option>`).join('')}</select>`;
   const compare = `<button type="button" class="more-button" data-compare="${id}">${anniv
-    ? '周年日が近い(前後7日)ホールと比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
+    ? '周年日が近い(前後7日)店と比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
     `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${gradeBadge(entryGrade(entry))}${realBadge(entry.real)} ${select}`,
     `${summary}<ul class="day-chips">${list}</ul>${compare}`);
@@ -287,7 +287,7 @@ async function load(box) {
   const loadRanking = () => {
     // 毎日作り直す店別の表 store_stats_180 を読むだけ(県全体の集計はしない)。同じ値の店は classic.html と同じ順(店の順)
     rankingRequest ||= readStats(store.pref)
-      .then((rows) => rows.sort((a, b) => b.avg_diff - a.avg_diff))
+      .then((rows) => rows.sort((a, b) => (Number(b.avg_diff) || 0) - (Number(a.avg_diff) || 0))) // 平均が無い店で並べ替えが NaN にならない
       .catch((error) => {
       rankingRequest = null;
       throw error;
@@ -333,6 +333,7 @@ async function load(box) {
   let kishuCond;
   let kishuPeriod;
   let rateMachine = 0;
+  let totalPeriod;
   let ratePeriod;
 
   // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
@@ -384,19 +385,20 @@ async function load(box) {
       ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
     ]));
     fill('kishu', cutTabs([
+      ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full)],
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
-      ['kmonth', '月間<span>累計</span>', kishuMonthCard(kishuMonth, full)],
+      // 仕様書 B(T294): 「30日」が月間累計にあたるため、月間累計のタブは出さない(kishuMonthCard は他で使えるよう残す)
       ['krate', '推移', kishuRateCard(kishuRate, undefined, undefined, full)],
       ['kbest', '優秀<span>回数</span>', machineCard(report)],
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));
     fill('daiban', cutTabs([
       ['tails', '末尾', tailCard(report)],
-      ['matrix', '台番末尾×<span>日付末尾</span>', lockedTailMatrixCard()],
-      ['units', '台番<span>累計</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
+      ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
+      ['units', '台番の<span>詳細</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
-    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days);
+    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days, eventPatterns(store).join('、'));
   }).catch((error) => {
     console.error(error);
     for (const key of ['aim', 'kishu', 'daiban']) {
@@ -415,6 +417,7 @@ async function load(box) {
     const button = event.target.closest('button');
     if (!button) return;
     const { tab, weeks, compare, sort, period, dist: distPeriod, kishuCond: cond, kishuPeriod: kSpan } = button.dataset;
+    const { totalPeriod: totalSpan } = button.dataset;
     const { rateMachine: machine, ratePeriod: rateSpan, cut, span: pickedSpan } = button.dataset;
     if (pickedSpan) {
       span = toSpan(pickedSpan);
@@ -428,6 +431,9 @@ async function load(box) {
       selectTab(box, tab);
     } else if (cut) {
       selectCut(button);
+    } else if (totalSpan) {
+      totalPeriod = toPeriod(totalSpan);
+      box.querySelector('#kishu-total').outerHTML = kishuTotalCard(kishuRate, totalPeriod, full);
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
       ratePeriod = rateSpan ? toPeriod(rateSpan) : ratePeriod;
@@ -461,6 +467,15 @@ async function load(box) {
     if (event.target.matches('.rate-filter') && event.key === 'Enter') event.target.blur();
   };
   box.onchange = (event) => {
+    if (event.target.matches('.rate-weekday, .rate-digit')) {
+      if (event.target.matches('.rate-digit')) setRateDigit(event.target.value);
+      else setRateWeekday(event.target.value);
+      const rateBox = box.querySelector('#kishu-rate');
+      if (rateBox) rateBox.outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
+      const totalBox = box.querySelector('#kishu-total'); // 機種の総合も同じ曜日で絞る(仕様書 B)
+      if (totalBox) totalBox.outerHTML = kishuTotalCard(kishuRate, totalPeriod, full);
+      return;
+    }
     if (event.target.matches('.rate-select')) {
       rateMachine = Number(event.target.value);
       box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
@@ -475,7 +490,7 @@ async function load(box) {
 }
 
 // 台番別の累計(無料・ログイン不要)。直近30日分の台番ファイルを読んで mountUnitTotals で描く
-async function loadUnitTotals(host, slug, days) {
+async function loadUnitTotals(host, slug, days, eventDays = '') {
   if (!host) return;
   const dates = days.slice(0, 30).map((r) => r.date);
   const units = await Promise.all(dates.map((d) => fetchDayUnits(slug, d)));
@@ -483,9 +498,23 @@ async function loadUnitTotals(host, slug, days) {
   dates.forEach((d, i) => { if (units[i]?.length) byDate[d] = { units: units[i] }; });
   if (!Object.keys(byDate).length) {
     host.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+    const mh = document.getElementById('tail-matrix-host');
+    if (mh) mh.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
     return;
   }
-  mountUnitTotals(host, byDate);
+  // 仕様書 C: 台番末尾×日付末尾は無料(同じ台番データを使う)
+  const matrixHost = document.getElementById('tail-matrix-host');
+  if (matrixHost) mountTailMatrix(matrixHost, byDate, undefined, eventDays);
+  // 日別ページの機種名から来たとき(?m=機種名)は、台番の詳細をその機種に絞って開く
+  const machine = new URLSearchParams(location.search).get('m') || '';
+  mountUnitTotals(host, byDate, { machine });
+  if (machine) {
+    const root = host.closest('#store-data') || document;
+    selectTab(root, 'daiban');
+    const cut = root.querySelector('[data-panel="daiban"] [data-cut="units"]');
+    if (cut) selectCut(cut);
+    host.scrollIntoView({ block: 'start' });
+  }
 }
 
 const box = document.createElement('div');

@@ -63,7 +63,8 @@ function cardOf(t, index, today, numbers) {
     lastLabel: lastLabelFor(t),
     last: t.last,
     recent: t.recent,
-    summary: `直近${t.recent.length}${unit}中 <b class="recent-num">${winsOf(t)}${unit}</b>プラス・${periodText(t.recent)}`,
+    // 「n回中 n回プラス」は使わない(仕様 A-2: 勝率は「n%(n勝/n日)」にそろえる)。空にすると、ほかのカードと同じ「直近n年/回 平均…／勝率 n%(n勝/n日)」が出る
+    summary: '',
     compact: true,
   };
 }

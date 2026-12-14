@@ -4,12 +4,12 @@
 //   癖の変化: 強い曜日が変わった・強くなった機種(habit_change.py。検証 docs/habit_change_result.txt)
 // 作り方は build_trend_change.py。無料は件数だけ(change_count/<店番号>.json = [件数])。数字と中身は会員だけ。
 import { paywallBox } from '../paywall.js';
-import { escapeHtml, signedMai } from '../format.js';
+import { escapeHtml, pctText, ptText, signedMai } from '../format.js';
 import { card, locked, table } from './store-parts.js';
 
 const TITLE = '🔄 傾向の傾向';
-const pct = (v) => `${Math.round(v * 100)}%`;
-const pt = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 100)}pt`;
+const pct = pctText;
+const pt = ptText;
 const cls = (v) => (v >= 0 ? 'plus' : 'minus');
 
 export async function fetchChangeCount(number) {
@@ -56,7 +56,7 @@ export function changeCard(full) {
   if (full.weekday) {
     const w = full.weekday;
     const row = (day, recent, before, n1, n2) => [`${day}曜`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
-    parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(プラス率)', '直近90日', 'その前9か月'], [
+    parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(勝率)','直近90日', 'その前9か月'], [
       row(`${w.now}`, w.now_recent, w.now_before, w.recent_n, w.before_n),
       row(`${w.was}`, w.was_recent, w.was_before, 0, 0),
     ])}`);

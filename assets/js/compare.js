@@ -16,7 +16,7 @@ const ZERO_SHARE = 0.1;
 function aggregate(rows, noDiff) {
   const valued = noDiff ? [] : rows.filter((r) => r.avg_diff != null);
   const gs = rows.filter((r) => r.avg_g);
-  const wins = valued.filter((r) => r.avg_diff >= 0).length;
+  const wins = valued.filter((r) => r.avg_diff > 0).length; // 店ページの勝率と同じ数え方(0枚の日は勝ちにしない)
   return {
     n: valued.length,
     wins,
@@ -42,9 +42,9 @@ export function compareStats(store, days, today) {
   };
 }
 
-const rateCell = (s) => (s.n ? `${s.rate}%<small>${s.wins}/${s.n}回</small>` : '-');
-const avgCell = (s) => (s.avg != null ? colored(s.avg) : '-');
-const gCell = (s) => (s.avgG ? `${s.avgG.toLocaleString('ja-JP')}G` : '-');
+const rateCell = (s) => (s.n && Number.isFinite(Number(s.rate)) ?`${s.rate}%<small>(${s.wins}勝/${s.n}日)</small>` : '該当なし');
+const avgCell = (s) => (s.avg != null ? colored(s.avg) : '該当なし');
+const gCell = (s) => (s.avgG && Number.isFinite(Number(s.avgG)) ? `${Number(s.avgG).toLocaleString('ja-JP')}G` : '該当なし');
 
 // 優劣の印: 高い方のセルに cmp-best。どちらも3回以上で、値が違うときだけ
 function pair(key, pick, render, sa, sb) {
@@ -66,7 +66,7 @@ function section(title, head, rows) {
 
 const entry = (store) => store.event_days && store.event_days !== '情報募集中' ? escapeHtml(store.event_days) : 'なし';
 const text = (a, b) => [`<td>${a}</td>`, `<td>${b}</td>`];
-const annivText = (store) => (store.anniversary_date ? store.anniversary_date.split('-').map(Number).join('/') : '不明');
+const annivText = (store) => (store.anniversary_date ? store.anniversary_date.split('-').map(Number).join('/') : '該当なし');
 
 // a, b = { store, stats }
 export function compareHtml(a, b) {

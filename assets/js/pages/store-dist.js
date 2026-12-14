@@ -23,17 +23,17 @@ export async function fetchDist(number) {
   }
 }
 
-const percent = (count, total) => `${((100 * count) / total).toFixed(1)}%`;
+const percent = (count, total) => (total && Number.isFinite(Number(count)) ?`${((100 * count) / total).toFixed(1)}%` : '該当なし');
 const row = (label, minus, width, text) => `<li${minus ? ' class="is-minus"' : ''}><span>${label}</span><i><b style="width:${width}%"></b></i><em>${text}</em></li>`;
 const tiles = (values) => `<dl class="dist-rates">${RATES
   .map(([label], i) => `<div><dt>${label}</dt><dd>${values[i]}</dd></div>`).join('')}</dl>`;
 const list = (rows, extra = '') => `<ul class="trend-bars${extra}">${rows}</ul>`;
 
 function body(dist, period) {
-  const max = Math.max(...dist.bins);
+  const max = Math.max(1, ...dist.bins); // 全部0台でも幅が NaN% にならない
   return `${tiles(RATES.map(([, key]) => percent(dist[key], dist.units)))}
     ${list(dist.bins.map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n}台</small>`)).join(''))}
-    <p class="data-note">${period === 'all' ? '全期間' : `直近${period}日`}の${dist.days}日分・延べ${dist.units.toLocaleString('ja-JP')}台</p>`;
+    <p class="data-note">${period === 'all' ? '全期間' : `直近${period}日`}の${Number.isFinite(Number(dist.days)) ? Number(dist.days) : 0}日分・延べ${(Number(dist.units) || 0).toLocaleString('ja-JP')}台</p>`;
 }
 
 export function distCard(dist, period = FREE_DAYS) {

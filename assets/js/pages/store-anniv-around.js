@@ -1,12 +1,13 @@
 // 店ページの周年日タブ: 周年の前日・当日・翌日の成績(有料)。作り方は build_anniv_around.py。
 // 無料は取れた年数だけ(anniv_around_count/<店番号>.json = [年数])。数字は会員だけ。マイナスの日は「-」で枚数が無いので、平均差枚はプラスの日だけ。
+import { pctText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { card, colored, locked, table } from './store-parts.js';
 
 const TITLE = '📅 周年の前日・翌日';
 const LABELS = ['前日', '周年当日', '翌日'];
 const HEAD = ['', ...LABELS];
-const pct = (v) => `${Math.round(v * 100)}%`;
+const pct = pctText;
 const shortDate = (iso) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
 
 export async function fetchAnnivAroundCount(number) {
@@ -26,18 +27,18 @@ export function lockedAnnivAroundCard(counts) {
   const row = (label, dummy, unit = '') => [label, ...Array(3).fill(locked(dummy, unit, ''))];
   return card('anniv', 'anniv-around', TITLE,
     `<p class="state">周年の前後1日ずつの成績(${years}年分)</p>`
-    + table(HEAD, [row('プラスだった年', '█/█', '年'), row('プラス率', '██', '%'), row('店の普通の日', '██', '%'), row('プラスの日の平均', '+███', '枚')])
+    + table(HEAD, [row('プラスだった年', '█/█', '年'), row('勝率', '██', '%'), row('店の普通の日', '██', '%'), row('プラスの日の平均', '+███', '枚')])
     + paywallBox('周年の前日・翌日を見る'));
 }
 
-const cell = (d) => (d.plus ? colored(d.avg ?? 0) : '<span class="minus">該当なし</span>');
+const cell = (d) => (d.plus ? colored(d.avg) : '<span class="minus">該当なし</span>');
 
 // 会員の表示。full = member_out/anniv_around/<店番号>.json(build_anniv_around.py)
 export function annivAroundCard(full) {
   if (!full?.rows?.length) return '';
   const summary = [
     ['プラスだった年', ...full.plus.map((n) => `${n}/${full.years}年`)],
-    ['プラス率', ...full.plus.map((n) => pct(n / full.years))],
+    ['勝率', ...full.plus.map((n) => pct(n / full.years))],
     ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
     ['プラスの日の平均', ...full.avg.map((a) => (a == null ? '該当なし' : colored(a)))],
   ];

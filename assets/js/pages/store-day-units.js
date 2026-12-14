@@ -4,7 +4,11 @@ import { escapeHtml } from '../format.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, table } from './store-parts.js';
 
-export const UNIT_HEAD = ['台番', '差枚', 'G数', '機種'];
+// 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、差枚の下に棒を付ける(.unit-bar は store-units-total.js と同じ)
+const barHtml = (v, max) => (v == null || !Number.isFinite(Number(v)) ? ''
+  : `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / max}%"></b></i>`);
+
+export const UNIT_HEAD = ['台番', '機種', '差枚', 'G数', '出率'];
 
 // 差枚が高い順(同じなら台番順)。差枚が無い台は後ろに台番順で並べる
 export function byUnit(units) {
@@ -27,25 +31,88 @@ export function tailCard(units) {
     const diffs = noDiff ? [] : list.map((u) => u.diff).filter((v) => v != null);
     return { tail, count: list.length, avg: diffs.length ? Math.round(diffs.reduce((s, v) => s + v, 0) / diffs.length) : null, wins: diffs.filter((v) => v > 0).length, n: diffs.length };
   }).sort((a, b) => (b.avg ?? -Infinity) - (a.avg ?? -Infinity) || Number(a.tail) - Number(b.tail));
+  const maxAvg = Math.max(1, ...rows.map((r) => Math.abs(r.avg ?? 0)));
   const body = rows.map((r) => [
-    r.avg == null ? '該当なし' : colored(r.avg),
-    r.n ? `${Math.round((100 * r.wins) / r.n)}%<br><small>${r.wins}/${r.n}台</small>` : '該当なし',
-    `${r.count}台`,
     `末尾${r.tail}`,
+    `${r.count}台`,
+    r.avg == null ? '該当なし' : `${colored(r.avg)}${barHtml(r.avg, maxAvg)}`,
+    r.n ? `${Math.round((100 * r.wins) / r.n)}%(${r.wins}勝/${r.n}台)` : '該当なし',
   ]);
   return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
-    body.length ? table(['平均差枚', '勝率', '台数', '台番末尾'], body) : '<p class="state">この日の台番データはありません</p>');
+    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番データはありません</p>');
+}
+
+// 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし
+export function payout(u) {
+  if (u.diff == null || !Number.isFinite(Number(u.diff)) || !(u.g > 0)) return '該当なし'; // diff が NaN でも「NaN%」にしない
+  const rate = ((u.g * 3 + u.diff) / (u.g * 3)) * 100;
+  return `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
+}
+
+// 台番順(差枚の有無に関わらず台番の小さい順)
+export function byUnitNo(units) {
+  return byUnit(units).sort((a, b) => Number(a.unit) - Number(b.unit));
+}
+
+const SORTS = { diff: '差枚順', no: '台番順' };
+let current = { units: [], sort: 'diff', machine: '' };
+
+function unitRows(list) {
+  const max = Math.max(1, ...list.map((u) => Math.abs(u.diff ?? 0)));
+  return list.map((u) => [
+    escapeHtml(String(u.unit)),
+    escapeHtml(u.machine),
+    u.diff == null ? '該当なし' : `${colored(u.diff)}${barHtml(u.diff, max)}`,
+    u.g === null || u.g === undefined || u.g === '' || !Number.isFinite(Number(u.g)) ? '該当なし' : `${Number(u.g).toLocaleString('ja-JP')}G`,
+    payout(u),
+  ]);
+}
+
+function unitBody(units, sort, machine = '') {
+  const all = sort === 'no' ? byUnitNo(units) : byUnit(units);
+  // 機種別の表で機種名をタップすると、その機種の台だけに絞る(「全機種に戻す」で解除)
+  const list = machine ? all.filter((u) => u.machine === machine) : all;
+  const rows = unitRows(list);
+  if (!rows.length) return '<p class="state">この日の台番データはありません</p>';
+  const hasDiff = list.some((u) => u.diff != null);
+  const buttons = hasDiff
+    ? `<div class="chips" role="group" aria-label="並び替え">${Object.entries(SORTS)
+      .map(([k, name]) => `<button type="button" data-unit-sort="${k}" aria-pressed="${k === sort}">${name}</button>`).join('')}</div>`
+    : '';
+  const filter = machine
+    ? `<p class="chart-note">${escapeHtml(machine)}の台だけ表示中(${list.length}台) <button type="button" class="tap-link" data-unit-reset="1">全機種に戻す</button></p>` : '';
+  return `${buttons}${filter}<div class="unit-table">${table(UNIT_HEAD, rows)}</div>`;
+}
+
+// 切り替えボタンは、描き直す度に消えるので、文書全体で1回だけ受ける
+let bound = false;
+function bindSort() {
+  if (bound || typeof document === 'undefined') return;
+  bound = true;
+  document.addEventListener('click', (e) => {
+    const pick = e.target.closest?.('button[data-unit-machine], button[data-unit-reset]');
+    if (pick) {
+      const target = document.getElementById('units');
+      if (!target) return;
+      current.machine = pick.dataset.unitMachine || '';
+      target.querySelector('.card__body').innerHTML = unitBody(current.units, current.sort, current.machine);
+      target.scrollIntoView({ block: 'start' });
+      return;
+    }
+    const btn = e.target.closest?.('button[data-unit-sort]');
+    if (!btn) return;
+    const box = btn.closest('#units');
+    if (!box) return;
+    current.sort = btn.dataset.unitSort;
+    box.querySelector('.card__body').innerHTML = unitBody(current.units, current.sort, current.machine);
+    const title = box.querySelector('.card__band');
+    if (title) title.textContent = `🔢 台番ごとの表(${SORTS[current.sort]})`;
+  });
 }
 
 export function unitCard(units) {
-  const list = byUnit(units);
-  const rows = list.map((u) => [
-    escapeHtml(String(u.unit)),
-    u.diff == null ? '該当なし' : colored(u.diff),
-    u.g == null ? '該当なし' : `${u.g.toLocaleString('ja-JP')}G`,
-    escapeHtml(u.machine),
-  ]);
-  const order = list.some((u) => u.diff != null) ? '差枚が高い順' : '台番順';
-  return card('data', 'units', `🔢 台番ごとの表(${order})`,
-    rows.length ? table(UNIT_HEAD, rows) : '<p class="state">この日の台番データはありません</p>');
+  const hasDiff = byUnit(units).some((u) => u.diff != null);
+  current = { units, sort: hasDiff ? 'diff' : 'no', machine: '' };
+  bindSort();
+  return card('data', 'units', `🔢 台番ごとの表(${SORTS[current.sort]})`, unitBody(units, current.sort));
 }

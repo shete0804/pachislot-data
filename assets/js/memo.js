@@ -68,8 +68,9 @@ export function patternsOf(iso) {
 }
 
 function tally(list) {
-  const wins = list.filter((e) => e.diff >= 0).length;
+  const wins = list.filter((e) => e.diff > 0).length; // 店ページの勝率と同じ数え方(0枚は勝ちにしない)
   const total = list.reduce((s, e) => s + e.diff, 0);
+  if (!list.length) return { n: 0, wins: 0, rate: null, total: 0, avg: null }; // 0件で NaN にしない
   return { n: list.length, wins, rate: Math.round((100 * wins) / list.length), total, avg: Math.round(total / list.length) };
 }
 

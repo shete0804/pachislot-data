@@ -4,9 +4,11 @@
 import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
 import { machineCard } from './store-day-machines.js';
+import { chartCard } from './store-day-chart.js';
+import { summaryCard } from './store-day-summary.js';
 import { tailCard, unitCard } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
-import { card, daysAgo, dayValue, toDate } from './store-parts.js';
+import { card, colored, daysAgo, dayValue, round1, toDate, value } from './store-parts.js';
 
 const FREE_DAYS = 30;
 const SAME_DAY_LINKS = 12;
@@ -23,15 +25,27 @@ function dayNav(number, prev, next) {
   </nav>`;
 }
 
-function totalCard(day, wins, units, total) {
+// 前日との差(平均差枚)。前日がちょうど1日前で、両方に値があるときだけ出す
+function diffFromPrev(day, prevDay) {
+  const now = value(day);
+  const before = prevDay && value(prevDay);
+  if (now == null || before == null) return '';
+  const gap = new Date(toDate(day.date) - toDate(prevDay.date)).getTime();
+  if (Math.round(gap / 86400000) !== 1) return '';
+  return `前日比 ${colored(round1(now - before))}`;
+}
+
+function totalCard(day, wins, units, total, prevDay) {
   const tile = (name, num, sub = '') => `<div class="tile"><small>${name}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
-  let totalText = '該当なし';
-  if (total != null) totalText = `<span class="${total >= 0 ? 'plus' : 'minus'}">${signedMai(total)}</span>`;
+  // 値が無い・数でない(空文字など)ときは colored が色を付けず「該当なし」だけ出す(仕様書 A-3)
+  const totalText = colored(total);
+  // 勝ち台数が欠けているときに「undefined勝」「NaN%」を出さない
+  const hasRate = Number(units) > 0 && wins != null && Number.isFinite(Number(wins));
   return card('data', 'total', '📊 全体の数字', `<div class="stat-tiles stat-tiles--two">
       ${tile('総差枚', totalText)}
-      ${tile('平均差枚', dayValue(day))}
-      ${tile('平均G', day.avg_g == null ? '該当なし' : `${day.avg_g.toLocaleString('ja-JP')}G`)}
-      ${tile('勝率', units ? `${Math.round((100 * wins) / units)}%` : '該当なし', units ? `${wins}/${units}台` : '')}
+      ${tile('平均差枚', dayValue(day), diffFromPrev(day, prevDay))}
+      ${tile('平均G', day.avg_g == null || !Number.isFinite(Number(day.avg_g)) ? '該当なし' : `${Number(day.avg_g).toLocaleString('ja-JP')}G`)}
+      ${tile('勝率', hasRate ? `${Math.round((100 * wins) / units)}%` : '該当なし', hasRate ? `(${wins}勝/${units}台)` : '')}
     </div>`);
 }
 
@@ -50,7 +64,7 @@ function sameDayCard(number, days, date) {
   const rows = days.filter((r) => r.date !== date && r.date.slice(8) === date.slice(8)).slice(0, SAME_DAY_LINKS);
   if (!rows.length) return '';
   return card('data', 'same-day', `📅 ほかの月の${Number(date.slice(8))}日`, `<ul class="day-chips day-chips--links">${rows
-    .map((r) => `<li><a href="${href(number, r.date)}">${slashDate(r.date)} ›</a></li>`).join('')}</ul>`);
+    .map((r) => `<li><a class="tap-link" href="${href(number, r.date)}">${slashDate(r.date)}</a></li>`).join('')}</ul>`);
 }
 
 async function load(app, number) {
@@ -81,12 +95,16 @@ async function load(app, number) {
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
     const [wins, units, best, total] = report?.[date] || [];
-    parts.push(totalCard(day, wins, units, total), bestCard(best));
+    parts.push(totalCard(day, wins, units, total, prev), bestCard(best));
     // 台番号のデータが残っているのは直近30日だけ
     if (recent) {
       const units = await fetchDayUnits(slug, date);
-      if (units?.length) parts.push(machineCard(units), tailCard(units), unitCard(units));
+      if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
       else parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表', '<p class="state">この日の機種別・台番ごとのデータはありません</p>'));
+    } else {
+      // 古い日は「記録なし」ではなく、台番ごとの表を見られる範囲を伝える(仕様書 2026-12-14)
+      parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表',
+        `<p class="state">台番ごとのデータは直近${FREE_DAYS}日分(${slashDate(daysAgo(FREE_DAYS))}以降)だけ残っています。この日は全体の数字までです。</p>`));
     }
     parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
   }

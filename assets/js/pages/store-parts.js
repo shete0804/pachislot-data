@@ -10,7 +10,9 @@ export const value = (r) => {
   return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 };
 export const average = (values) => values.reduce((s, v) => s + v, 0) / values.length;
-export const colored = (v) => `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
+// 値が無い・数でないときは色を付けず「該当なし」だけ(以前は null が緑の「該当なし」、NaN が赤の「該当なし」になった)
+export const colored = (v) => (v == null || v === '' || !Number.isFinite(Number(v))
+  ? '該当なし' : `<span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
 // 値が無い日は、まだ取れていない日
 // マイナスの日は実差枚の札を付ける
 export const dayValue = (r) => (value(r) == null ? '該当なし' : colored(value(r)) + realTag(value(r)));
@@ -41,7 +43,7 @@ export const spanTabs = (current) => tier('period', '期間', `<div class="chips
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`);
 // 回数のある行は「勝率が先・サンプルは下」: 「勝率n%」の下に小さく「n%(n勝/n日)」の形の分母
 export const plusOf = (wins, total) => (total
-  ? `勝率${Math.round((100 * wins) / total)}%<small>(${wins}勝/${total}日)</small>` : 'データなし');
+  ? `勝率${Math.round((100 * wins) / total)}%<small>(${wins}勝/${total}日)</small>` : '該当なし');
 
 export const eventPatterns =(store) => (store.event_days || '')
   .split(/[、,]/).map((p) => p.trim()).filter((p) => p && p !== '情報募集中');

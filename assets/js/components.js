@@ -4,8 +4,8 @@ import { strengthGrade } from './rank.js';
 
 export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
 
-// 差枚の大きな数字。値が無い日は「-」。マイナスの日は実差枚の札を付ける
-export const diffNumberHtml = (avgDiff) => (avgDiff == null ? '<span class="big-num">-</span>'
+// 差枚の大きな数字。値が無い日は「該当なし」(仕様書 A-3。大きい字だと375pxで窮屈なので小さめ)。マイナスの日は実差枚の札を付ける
+export const diffNumberHtml = (avgDiff) => (avgDiff == null || avgDiff === '' || !Number.isFinite(Number(avgDiff)) ? '<span class="big-num" style="font-size:16px">該当なし</span>'
   : `<span class="big-num ${avgDiff >= 0 ? 'plus' : 'minus'}">${signedMai(avgDiff)}</span>${realTag(avgDiff)}`);
 
 // 周年・特定日の強さランク。直近の記録(recent)のプラスだった割合で決め、3回未満は判定しない
@@ -20,8 +20,8 @@ export const gradeScore = (recs) => {
   const n = list.length;
   if (n < 3) return null;
   const wins = list.filter((r) => r.avg_diff > 0).length;
-  const nums = list.map((r) => r.avg_diff).filter((v) => v != null);
-  const mean = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+  const nums = list.map((r) => r.avg_diff).filter((v) => v != null && Number.isFinite(Number(v))); // NaN が混ざると点数が NaN になり必ず D になる
+  const mean = nums.length ? nums.reduce((a, b) => a + Number(b), 0) / nums.length : 0;
   const rate = wins / n;
   const diff = Math.min(Math.max(mean / 400, 0), 1);
   const sample = Math.min(n, 6) / 6;
@@ -46,14 +46,17 @@ export function fullAverage(recs) {
   if (!values.length || values.some((v) => !Number.isFinite(v))) return null;
   return Math.round(values.reduce((s, v) => s + v, 0) / values.length);
 }
-export const maiHtml = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+// 値が無い・数でない(NaN など)ときは色を付けず「該当なし」だけ
+export const maiHtml = (v) => (v == null || v === '' || !Number.isFinite(Number(v))
+  ? '該当なし' : `<span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
 
 // 平均差枚と勝率の文
 export function periodText(recs) {
+  if (!recs.length) return '該当なし';
   const avg = fullAverage(recs);
   const wins = recs.filter((r) => r.avg_diff > 0).length;
   const rate = `${Math.round((wins / recs.length) * 100)}%`;
-  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">（${wins}勝 / ${recs.length}日）</small>`;
+  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${recs.length}日)</small>`;
   // 平均が出せない日は勝率だけ（「平均 データなし」を勝率と並べない）
   if (avg == null) return rateHtml;
   return `平均 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`;
@@ -77,7 +80,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${slashDate(card.last.date).replace(/^\d+\//, '')}</span>`
+      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)}の記録なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
@@ -105,7 +108,7 @@ export function storeCard(card) {
     ${body}
     ${card.extra || ''}
     ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
-    ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">タップで店の詳細</a>` : ''}
+    ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }
 

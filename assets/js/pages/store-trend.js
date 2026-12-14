@@ -40,5 +40,7 @@ export function trendCard(days, period = FREE_DAYS) {
   const since = period === 'all' ? '' : daysAgo(period);
   const recs = days.filter((r) => r.date >= since).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
   const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}のデータがありません</p>`;
-  return card('data', 'trend-dates', `📆 日付・曜日の傾向（${period === 'all' ? '全期間' : `直近${period}日`}）`, `${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
+  // 仕様書 A-7: 見出しの日数は実際に集計した日数。選んだ期間より少ないときは「N日分」と書く(例: 180日 → 4日分)
+  const span = period === 'all' ? `全期間・${recs.length}日分` : recs.length >= period ? `直近${period}日` : `${recs.length}日分`;
+  return card('data', 'trend-dates', `📆 日付・曜日の傾向（${span}）`,`${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
 }

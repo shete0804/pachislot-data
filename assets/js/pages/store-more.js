@@ -4,7 +4,7 @@ import { fetchDays, fetchRanking } from '../api.js';
 import { fullAverage, maiHtml } from '../components.js';
 import { member } from '../auth.js';
 import { matchingPatterns } from '../events.js';
-import { escapeHtml, slashDate, toISODate, toMMDD } from '../format.js';
+import { escapeHtml, signedMai, slashDate, toISODate, toMMDD } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
@@ -43,9 +43,9 @@ function pickBest(groups, count, overall) {
 function statTiles(st, enough = true) {
   const tile = (label, num, sub = '') => `<div class="tile"><small>${label}</small><b>${num}</b>${sub && `<small>${sub}</small>`}</div>`;
   return `<div class="stat-tiles">
-    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '該当なし', `（${st.win_days}勝/${st.total_days}日）`)}
+    ${tile('勝率', enough ? `${Math.round(st.rate * 100)}%` : '該当なし', enough ? `(${st.win_days}勝/${st.total_days}日)` : '')}
     ${tile('平均差枚', enough ? avgHtml(st.recs) : '該当なし')}
-    ${tile('プラス日の平均', enough && st.plusAvg != null ? `+${Math.round(st.plusAvg)}枚` : '該当なし')}
+    ${tile('プラス日の平均', enough && st.plusAvg != null && Number.isFinite(Number(st.plusAvg)) ? `+${Math.round(st.plusAvg)}枚` : '該当なし')}
   </div>`;
 }
 
@@ -79,7 +79,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     groups.map((g) => [`<b>${g.label}</b>`,
-      `勝率${Math.round(g.st.rate * 100)}%<small>（${g.st.win_days}勝/${g.st.total_days}日）</small>`, avgHtml(g.st.recs)]))}` : '');
+      `勝率${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>`, avgHtml(g.st.recs)]))}` : '');
   return card('data', 'year', title, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${statTiles(all)}
     <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>`);
 }
@@ -87,14 +87,14 @@ export function yearCard(days, span = DEFAULT_SPAN) {
 // ---- G数×平均差枚の分布(直近90日) ----
 export function scatterCard(days) {
   const title = '📈 G数×平均差枚（直近90日）';
-  const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null)
-    .map((r) => ({ g: r.avg_g, diff: value(r) }));
+  const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null && Number.isFinite(Number(r.avg_g)))
+    .map((r) => { const v = value(r); return { g: Number(r.avg_g), diff: v != null && Number.isFinite(Number(v)) ? Number(v) : null }; }); // 文字・NaN の G数は点に出さない
   if (points.length < 3) return card('data', 'scatter', title, '<p class="state">データが少なく表示できません</p>');
 
   const W = 320;
   const H = 220;
   const PAD = 36;
-  const gMax = Math.max(...points.map((p) => p.g)) * 1.05;
+  const gMax = Math.max(...points.map((p) => p.g)) * 1.05 || 1; // 全部 0G や非数でも x が NaN にならない
   const known = points.filter((p) => p.diff != null).map((p) => Math.abs(p.diff));
   const diffMax = (known.length ? Math.max(...known) : 100) * 1.1 || 1;
   const x = (g) => (PAD + (g / gMax) * (W - PAD * 1.5)).toFixed(1);
@@ -127,12 +127,14 @@ export function calendarCard(days, offset) {
   const byDate = new Map(days.filter((r) => r.date >= first && r.date <= last).map((r) => [r.date, value(r)]));
   const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
   const level = (v) => (v == null ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
+  // マスの数字は整数の枚数(小数のまま出すと 375px の1マスに入らない。signedMai と同じ丸め)
+  const cellNum = (v) => { const n = Math.round(v) + 0; return `${n >= 0 ? '+' : ''}${n}`; };
   const cells = [];
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
     // 「該当なし」は4文字。375pxの1マス(約43px)に収めるため、マスの中だけ9pxにする
     cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null
-      ? `<span>${v >= 0 ? '+' : ''}${v}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
+      ? `<span>${cellNum(v)}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
   }
   return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
     <div class="date-nav date-nav--two">
@@ -201,11 +203,11 @@ function reportTable(rows, number, report) {
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
       dayValue(r),
-      r.avg_g == null ? '該当なし' :`${r.avg_g.toLocaleString('ja-JP')}G`,
+      r.avg_g == null || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
     if (report) {
       const [wins, units] = report[r.date] || [];
-      cells.push(units ? `${Math.round((100 * wins) / units)}%<small>${wins}/${units}台</small>` : '該当なし');
+      cells.push(units ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
     }
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     const best = report?.[r.date]?.[2];
@@ -280,14 +282,16 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
   const rows = enoughDays(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)));
   if (sort === 'win') rows.sort((a, b) => winScore(b) - winScore(a));
-  const sorts = [['win', '勝率順'], ['avg', '差枚順']]
+  const sorts = [['win', '勝率順'], ['avg', '平均差枚順']]
     .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
   const items = rows.slice(0, 10).map((r, i) => {
     const store = bySlug.get(r.slug);
-    const cells = [r.avg_diff_positive != null ? `+${r.avg_diff_positive}枚` : '該当なし',
+    const cells = [r.avg_diff_positive != null ? signedMai(r.avg_diff_positive) : '該当なし',
       // 値が欠けた日がある店の平均は偏るので出さない
       r.sample_count === r.total_days ? colored(r.avg_diff) : '該当なし',
-      `勝率${r.win_rate}%<small>（${r.win_days}勝/${r.total_days}日）</small>`];
+      r.win_rate == null || !Number.isFinite(Number(r.win_rate)) ? '該当なし'
+        : r.win_days == null || r.total_days == null ? `勝率${Math.round(Number(r.win_rate))}%` // 勝数が無いとき「undefined勝」と出さない
+          : `勝率${Math.round(Number(r.win_rate))}%<small>(${r.win_days}勝/${r.total_days}日)</small>`];
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');
@@ -349,10 +353,12 @@ async function memberSamePatternHtml(store, stores, label, numbers) {
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
   const found = await fetchRanking('get_pattern_top3', {
     patterns: `{"${label}"}`, period_days: 365, top_n: MEMBER_ROWS + 1, target_pref: store.pref,
-  }, 'slug,avg_diff,win_rate,total_days');
+  }, 'slug,avg_diff,win_rate,total_days,win_days');
   const rows = found.filter((r) => r.slug !== store.slug && bySlug.has(r.slug)).slice(0, MEMBER_ROWS).map((r) => ({
     store: bySlug.get(r.slug),
-    cells: [maiHtml(r.avg_diff), `${r.win_rate}%<small>（${r.total_days}日）</small>`],
+    cells: [maiHtml(r.avg_diff), r.win_rate == null || !Number.isFinite(Number(r.win_rate)) ? '該当なし'
+      : r.win_days == null || r.total_days == null ? `${Math.round(Number(r.win_rate))}%`
+        : `${Math.round(Number(r.win_rate))}%<small>(${r.win_days}勝/${r.total_days}日)</small>`],
   }));
   return `${compareList(['平均差枚', '勝率'], rows, numbers)}<p class="data-note">過去365日・平均差枚が高い順</p>`;
 }

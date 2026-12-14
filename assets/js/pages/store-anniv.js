@@ -8,14 +8,16 @@ import { unitTails } from './store-tail-matrix.js';
 import { card, colored, locked, table } from './store-parts.js';
 
 const MIN_UNITS = 3;
+// 勝率は「n%(n勝/n台)」の形(台数ベースなので分母は台)
+const rateText = (r) => (r.n > 0 && Number.isFinite(r.rate) ? `${r.rate}%(${r.wins}勝/${r.n}台)` : '該当なし'); // 台数0で「NaN%」にしない
 const FIRST_MACHINES = 10;
 const TITLE = '🎯 周年日の機種・末尾';
-const MACHINE_HEAD = ['平均差枚', '勝率', '回数', '機種'];
+const MACHINE_HEAD = ['機種', '回数', '平均差枚', '勝率']; // 仕様書 B: 機種名は左
 const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
 
 // 台数で重みをつけた平均。平均差枚が高い順
 const ranked = (map) => [...map]
-  .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: Math.round((100 * s.wins) / s.n), times: s.dates.size }))
+  .map(([name, s]) => ({ name, avg: Math.round(s.sum / s.n) || 0, rate: Math.round((100 * s.wins) / s.n), wins: s.wins, n: s.n, times: s.dates.size }))
   .sort((a, b) => b.avg - a.avg || b.times - a.times);
 
 function add(map, key, date, sum, n, wins) {
@@ -48,14 +50,14 @@ export function annivStats(days) {
 export function annivCard(days) {
   const { machines, tails } = annivStats(days);
   const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
-  const machineRows = machines.map((r) => [colored(r.avg), `${r.rate}%`, `${r.times}回`, escapeHtml(r.name)]);
+  const machineRows = machines.map((r) => [escapeHtml(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
   const rest = machineRows.slice(FIRST_MACHINES);
   return card('anniv', 'anniv-machines', TITLE,
     part('機種(平均差枚が高い順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
     + (rest.length
       ? `<details><summary class="more-button">もっと見る(残り${rest.length}機種)</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
     + part('台番末尾(平均差枚が高い順)', TAIL_HEAD, tails.map((r) => [
-      r.name === 'z' ? 'ゾロ目' : r.name, colored(r.avg), `${r.rate}%`]))
+      r.name === 'z' ? 'ゾロ目' : r.name, colored(r.avg), rateText(r)]))
     || '<p class="state">周年日のデータがありません</p>');
 }
 
@@ -66,7 +68,7 @@ export function lockedAnnivCard(counts) {
   const part = (title, times, head, row) => (times
     ? `<h3 class="data-sub">${title}(周年日${times}回分)</h3>${table(head, [row, row, row])}` : '');
   return card('anniv', 'anniv-machines', TITLE,
-    part('機種', machine, MACHINE_HEAD, [locked('+███', '枚'), locked('██', '%', ''), locked('█', '回', ''), locked('██████', '', '')])
+    part('機種', machine, MACHINE_HEAD, [locked('██████', '', ''), locked('█', '回', ''), locked('+███', '枚'), locked('██', '%', '')])
     + part('台番末尾', unit, TAIL_HEAD, [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')])
     + paywallBox('周年日に強い機種・末尾を見る'));
 }

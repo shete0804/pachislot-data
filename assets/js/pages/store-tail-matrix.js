@@ -2,6 +2,7 @@
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // 11×11 の表はスマホに入らないので、日付の条件をボタンで選び、台番末尾の11行を出す。
 import { paywallBox } from '../paywall.js';
+import { matchingPatterns } from '../events.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, locked, table } from './store-parts.js';
 
@@ -22,15 +23,19 @@ export const unitTails = (unit) => {
 
 // cells[日付の条件][台番末尾] = {sum, n, wins}。最新の日を含む「データのある日」30日分。
 // 差枚の無い日は足さない
-export function tailMatrix(days) {
-  const cells = Object.fromEntries(CONDS.map((c) => [c,
+// eventDays(店の特定日の表記)を渡すと、cells['s'] に「特定日に当たる日」の集計も入る(仕様書 A-4)
+export function tailMatrix(days, eventDays = '') {
+  const cells = Object.fromEntries([...CONDS, 's'].map((c) => [c,
     Object.fromEntries(CONDS.map((t) => [t, { sum: 0, n: 0, wins: 0 }]))]));
   for (const date of Object.keys(days).sort().slice(-PERIOD)) {
     const { units } = days[date];
     if (hasNoDiff(units)) continue;
     for (const u of units) {
       if (u.diff == null) continue;
-      for (const c of dayConds(date)) {
+      const [y, m, d] = date.split('-').map(Number);
+      const conds = dayConds(date);
+      if (eventDays && matchingPatterns(eventDays, new Date(y, m - 1, d)).length) conds.push('s');
+      for (const c of conds) {
         for (const t of unitTails(u.unit)) {
           const cell = cells[c][t];
           cell.sum += u.diff;
@@ -43,10 +48,10 @@ export function tailMatrix(days) {
   return cells;
 }
 
-const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c);
+const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c === 's' ? '特定日' : c);
 
-export function tailMatrixCard(days, cond) {
-  const rows = Object.entries(tailMatrix(days)[cond])
+export function tailMatrixCard(days, cond, eventDays = '') {
+  const rows = Object.entries(tailMatrix(days, eventDays)[cond])
     .filter(([, c]) => c.n)
     .map(([tail, c]) => ({ tail, avg: Math.round(c.sum / c.n) || 0, ...c }))
     .sort((a, b) => b.avg - a.avg || b.n - a.n)
@@ -62,29 +67,33 @@ export function tailMatrixCard(days, cond) {
   };
   const graph = `<div class="tail-graph" style="display:flex;flex-direction:column;gap:8px">${rows.map((r) => `
     <div style="display:flex;align-items:center;gap:8px">
-      <div style="flex:0 0 3.5em;font-weight:bold">${condLabel(r.tail)}</div>
+      <div style="flex:0 0 3.5em;font-weight:bold">${r.tail === 'z' ? 'ゾロ目' : `末尾${r.tail}`}</div>
       <div style="flex:1;min-width:0">
         ${bar(r)}
-        <div style="font-size:12px;line-height:1.3">${colored(r.avg)} <small>勝率${Math.round((100 * r.wins) / r.n)}%(${r.wins}/${r.n}台)</small></div>
+        <div style="font-size:12px;line-height:1.3">${colored(r.avg)} <small>勝率${Math.round((100 * r.wins) / r.n)}%(${r.wins}勝/${r.n}台)</small></div>
       </div>
     </div>`).join('')}</div>`;
-  const chips = `<div class="chips chips--conds chips--tails">${CONDS
+  const chips = `<div class="chips chips--conds chips--tails">${(eventDays ? [...CONDS, 's'] : CONDS)
     .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
     .join('')}</div>`;
-  const when = cond === 'z' ? 'ゾロ目の日' : `${cond}のつく日`;
+  const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${eventDays})` : `${cond}のつく日`;
+  // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
+  const used = Object.keys(days).sort().slice(-PERIOD).filter((d) => !hasNoDiff(days[d].units)).length;
+  const span = used >= PERIOD ? `直近${PERIOD}日` : `直近${used}日分`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚が高い順)`,
-    `<p>日付の末尾</p>${chips}<p>${when}・直近${PERIOD}日</p>` + (rows.length
+    `<p>日付の末尾</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph
       : '<p class="state">この条件のデータがありません</p>'));
 }
 
 // host の中にカードを描き、日付の条件の切替をつなぐ(host には1回だけ呼ぶ)。最初は今日の末尾
-export function mountTailMatrix(host, days, cond = String(new Date().getDate() % 10)) {
+// eventDays = 店の event_days(「特定日」ボタン用。空なら出さない)
+export function mountTailMatrix(host, days, cond = String(new Date().getDate() % 10), eventDays = '') {
   host.addEventListener('click', (e) => {
     const button = e.target.closest('[data-tail-cond]');
-    if (button) host.innerHTML = tailMatrixCard(days, button.dataset.tailCond);
+    if (button) host.innerHTML = tailMatrixCard(days, button.dataset.tailCond, eventDays);
   });
-  host.innerHTML = tailMatrixCard(days, cond);
+  host.innerHTML = tailMatrixCard(days, cond, eventDays);
 }
 
 // 会員でない人の表示。台番も数字も実データを使わない

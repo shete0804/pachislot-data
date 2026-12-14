@@ -3,7 +3,7 @@
 import { escapeHtml } from '../format.js';
 import { average, card, colored, table } from './store-parts.js';
 
-export const MACHINE_HEAD = ['平均差枚', '平均G', '勝率', '機種'];
+export const MACHINE_HEAD = ['機種', '台数', '平均差枚', '勝率', '平均G'];
 
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
 export const hasNoDiff = (units) => units.every((u) => Math.abs(u.diff ?? 0) <= 1);
@@ -18,24 +18,32 @@ export function byMachine(units) {
   }
   const mean = (values) => (values.length ? Math.round(average(values)) || 0 : null);
   return [...groups].map(([machine, list]) => {
-    const diffs = noDiff ? [] : list.map((u) => u.diff).filter((v) => v != null);
+    const ok = (v) => v != null && Number.isFinite(Number(v)); // NaN・文字を平均に混ぜない
+    const diffs = noDiff ? [] : list.map((u) => u.diff).filter(ok);
     return {
       machine,
+      count: list.length,
       avgDiff: mean(diffs),
-      avgG: mean(list.map((u) => u.g).filter((v) => v != null)),
+      avgG: mean(list.map((u) => u.g).filter(ok)),
       wins: diffs.filter((v) => v > 0).length,
       units: diffs.length,
     };
   }).sort((a, b) => (b.avgDiff ?? -Infinity) - (a.avgDiff ?? -Infinity) || b.units - a.units);
 }
 
-export function machineCard(units) {
+// number があれば、機種名は店ページの「台番の詳細」(その機種に絞った状態)へのリンクにする(仕様書の手順2)
+export function machineCard(units, number = '') {
   const rows = byMachine(units).map((m) => [
+    number
+      ? `<a class="tap-link" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
+      : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
+    `${m.count}台`,
     m.avgDiff == null ? '該当なし' : colored(m.avgDiff),
+    m.units ? `${Math.round((100 * m.wins) / m.units)}%(${m.wins}勝/${m.units}台)` : '該当なし',
     m.avgG == null ? '該当なし' : `${m.avgG.toLocaleString('ja-JP')}G`,
-    m.units ? `${Math.round((100 * m.wins) / m.units)}%<br><small>${m.wins}/${m.units}台</small>` : '該当なし',
-    escapeHtml(m.machine),
   ]);
+  // 375px で横にはみ出さないよう、小さい文字・折り返しにする
+  const wrap = (html) => `<div style="font-size:12px;overflow-wrap:anywhere;word-break:break-all">${html}</div>`;
   return card('data', 'machines', '🎰 機種別の表(平均差枚が高い順)',
-    rows.length ? table(MACHINE_HEAD, rows) : '<p class="state">この日の機種別データはありません</p>');
+    rows.length ? wrap(table(MACHINE_HEAD, rows)) : '<p class="state">この日の機種別データはありません</p>');
 }

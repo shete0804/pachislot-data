@@ -5,7 +5,22 @@ export const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
 
-export const signedMai = (v) => `${v >= 0 ? '+' : ''}${Number(v).toLocaleString('ja-JP')}枚`;
+// 値が無い(null/undefined/非数)ときは「NaN枚」「+0枚」にせず「該当なし」を出す(仕様書 A-3)
+export const NO_DATA = '該当なし';
+export const signedMai = (v) => {
+  if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return NO_DATA;
+  const n = Math.round(Number(v)) + 0; // 枚は整数でそろえる(+147.2枚と+141枚が混ざらない)。+0 は -0 を 0 にする
+  return `${n >= 0 ? '+' : ''}${n.toLocaleString('ja-JP')}枚`;
+};
+
+// 割合(0〜1)を「n%」に。値が無い・非数なら「NaN%」「0%」にせず「該当なし」(仕様書 A-3)
+export const pctText = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))
+  ? NO_DATA : `${Math.round(Number(v) * 100)}%`);
+export const ptText = (v) => {
+  if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return NO_DATA;
+  const n = Math.round(Number(v) * 100) + 0;
+  return `${n >= 0 ? '+' : ''}${n}pt`;
+};
 
 // 強さランクの札(grade が空なら何も出さない)
 export const gradeBadge = (grade, label = 'ランク') => (grade

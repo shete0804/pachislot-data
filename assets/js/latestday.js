@@ -20,14 +20,16 @@ function once(key, load) {
 
 const card = (row, store, rank, numbers) => {
   const number = numbers[store.slug];
-  const g = row.avg_g == null ? '-' : `${row.avg_g.toLocaleString('ja-JP')}G`;
+  const g = row.avg_g == null || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: 'data',
-    title: rank ? `第${rank}位` : '差枚の記録なし',
+    title: rank ? `第${rank}位` : '該当なし',
     name: store.name,
     area: store.ward,
-    figure: `<div class="card__figure">${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span></div>`,
+    // 今日・明日のカードと同じ低いカード(左に店名・エリア、右に差枚)
+    compact: true,
+    figure: `${diffNumberHtml(row.avg_diff)}<span class="pill pill--data">平均G ${g}</span>`,
   });
 };
 
@@ -72,9 +74,10 @@ export function latestDayList(list) {
       return;
     }
     // 値がある店を平均差枚の多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
-    const value = (item) => item.row.avg_diff ?? -Number.MAX_VALUE;
+    const has = (item) => item.row.avg_diff != null && Number.isFinite(Number(item.row.avg_diff)); // NaN は「値なし」と同じ扱い(並びが崩れない)
+    const value = (item) => (has(item) ? Number(item.row.avg_diff) : -Number.MAX_VALUE);
     items.sort((a, b) => value(b) - value(a) || a.store.name.localeCompare(b.store.name, 'ja'));
-    items.forEach((item, i) => { item.rank = item.row.avg_diff == null ? 0 : i + 1; });
+    items.forEach((item, i) => { item.rank = has(item) ? i + 1 : 0; });
     list.innerHTML = `<h2 class="list-title">${label}の出た店</h2>
       <p class="list-sub">${escapeHtml(pref)}・${items.length}店・平均差枚が多い順</p>${more}`;
     moreList(list, items, (item) => card(item.row, item.store, item.rank, numbers));

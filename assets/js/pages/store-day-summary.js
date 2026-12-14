@@ -1,0 +1,59 @@
+// 店×日のまとめ(無料・手順4): 最高台・最低台・同じ機種の台の揃い方。
+// その日の事実だけ(他の日と混ぜる分析は有料)。units を受け取って描くだけ。
+import { escapeHtml } from '../format.js';
+import { byMachine, hasNoDiff } from './store-day-machines.js';
+import { card, colored } from './store-parts.js';
+
+const MIN_UNITS = 3; // 揃い方を言えるのは3台以上の機種だけ
+
+// 全台プラス / 全台マイナス / ばらつく
+export function evenness(diffs) {
+  if (diffs.every((v) => v > 0)) return '全台プラス';
+  if (diffs.every((v) => v <= 0)) return '全台マイナス';
+  return 'ばらつく';
+}
+
+const MIN_TAIL_UNITS = 2; // 末尾の強さを言えるのは2台以上ある末尾だけ
+
+// 末尾(台番の1の位)ごとの平均差枚。いちばん強い末尾といちばん弱い末尾を返す。比べられなければ null
+export function tailStrength(withDiff) {
+  const groups = new Map();
+  for (const u of withDiff) {
+    const tail = String(u.unit).slice(-1);
+    if (!groups.has(tail)) groups.set(tail, []);
+    groups.get(tail).push(u.diff);
+  }
+  const list = [...groups]
+    .filter(([, diffs]) => diffs.length >= MIN_TAIL_UNITS)
+    .map(([tail, diffs]) => ({ tail, n: diffs.length, avg: Math.round(diffs.reduce((s, v) => s + v, 0) / diffs.length) }))
+    .sort((a, b) => b.avg - a.avg || Number(a.tail) - Number(b.tail));
+  if (list.length < 2) return null;
+  return { best: list[0], worst: list[list.length - 1] };
+}
+
+export function summaryCard(units) {
+  if (!units?.length || hasNoDiff(units)) return '';
+  const withDiff = units.filter((u) => u.diff != null);
+  if (!withDiff.length) return '';
+  const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || Number(a.unit) - Number(b.unit));
+  const top = sorted[0];
+  const low = sorted[sorted.length - 1];
+  const unitLine = (name, u) => `<li><b>${name}</b> ${escapeHtml(String(u.unit))}番 ${escapeHtml(u.machine)} ${colored(u.diff)}</li>`;
+
+  const even = byMachine(units)
+    .filter((m) => m.units >= MIN_UNITS)
+    .map((m) => {
+      const diffs = withDiff.filter((u) => u.machine === m.machine).map((u) => u.diff);
+      return `<li>${escapeHtml(m.machine)}(${diffs.length}台): ${evenness(diffs)}</li>`;
+    });
+  const evenHtml = even.length
+    ? `<h3 class="data-sub">同じ機種の揃い方(${MIN_UNITS}台以上)</h3><ul class="day-chips day-chips--wrap">${even.join('')}</ul>` : '';
+
+  const tails = tailStrength(withDiff);
+  const tailLine = (name, t) => `<li><b>${name}</b> 末尾${t.tail}(${t.n}台) 平均${colored(t.avg)}</li>`;
+  const tailHtml = tails
+    ? `<h3 class="data-sub">末尾の強さ(${MIN_TAIL_UNITS}台以上の末尾)</h3><ul class="day-chips day-chips--wrap">${tailLine('最強', tails.best)}${tailLine('最弱', tails.worst)}</ul>` : '';
+
+  return card('data', 'summary', '📝 この日のまとめ',
+    `<ul class="day-chips day-chips--wrap">${unitLine('最高台', top)}${unitLine('最低台', low)}</ul>${tailHtml}${evenHtml}`);
+}

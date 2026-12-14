@@ -28,8 +28,8 @@ export function lockedNewMachineCard(counts) {
     + paywallBox('新台の成績を見る'));
 }
 
-const rate = (v) => (v == null ? '該当なし' : `${v}%`);
-const mai = (v) => (v == null ? '該当なし' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+const rate = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Math.round(Number(v))}%`);
+const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
 
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {

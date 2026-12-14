@@ -2,7 +2,7 @@
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
-import { dayLabel, escapeHtml } from './format.js';
+import { dayLabel, escapeHtml, signedMai } from './format.js';
 import { showShare } from './share-image.js';
 
 const V2_URL = new URL('../../', import.meta.url);
@@ -47,7 +47,8 @@ export async function rankByLast(targets) {
   const key = (t) => {
     const rec = latest.get(t.store.slug);
     if (!rec) return -Infinity;
-    return rec.avg_diff ?? -Number.MAX_SAFE_INTEGER;
+    // NaN・数でない値は「値なし」と同じ扱い(比較が NaN になって並びが崩れない)
+    return Number.isFinite(Number(rec.avg_diff)) && rec.avg_diff !== null && rec.avg_diff !== '' ? Number(rec.avg_diff) : -Number.MAX_SAFE_INTEGER;
   };
   targets.forEach((t) => { t.last = latest.get(t.store.slug); });
   targets.forEach((t) => {
@@ -79,13 +80,15 @@ async function loadWeek(pref, from) {
 // 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
 const SORTS = [['avg', '平均差枚順'], ['recent', '直近差枚順'], ['win', '勝率順']];
 const SORT_NOTE = { avg: '過去の平均差枚が多い順', recent: '前回の差枚が多い順', win: '過去の勝率が高い順' };
+// 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
+const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const sortValue = {
   avg: (t) => {
-    const v = (t.recent || []).map((r) => r.avg_diff).filter((x) => x != null);
-    return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
+    const v = (t.recent || []).map((r) => r.avg_diff).filter((x) => x != null && Number.isFinite(Number(x)));
+    return v.length ? v.reduce((p, c) => p + Number(c), 0) / v.length : null; // 文字列が混ざっても連結しない
   },
-  recent: (t) => t.last?.avg_diff,
-  win: (t) => t.winRate,
+  recent: (t) => finiteOrNull(t.last?.avg_diff),
+  win: (t) => finiteOrNull(t.winRate),
 };
 
 // 勝率はカードに出ている過去の記録(recent)のプラスの日数/日数。記録が1日も無い店だけ空
@@ -114,12 +117,12 @@ function sortTargets(targets, key) {
 function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
-    if (v == null) return '前回の差枚 <b class="recent-num">該当なし</b>';
-    return `前回の差枚 <b class="recent-num"><span class="${v >= 0 ? 'plus' : 'minus'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString()}枚</span></b>`;
+    if (v == null || !Number.isFinite(Number(v))) return '前回の差枚 <b class="recent-num">該当なし</b>';
+    return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
-  // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「データなし」
+  // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
   // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
-  return `勝率 <b class="recent-num">${t.winText || 'データなし'}</b>`;
+  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
@@ -204,8 +207,8 @@ export const groupGrade = (targets) => recentGrade(targets.flatMap((t) => t.rece
 function daySummary(targets) {
   const grade = groupGrade(targets);
   const items = [
-    ['周年', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
-    ['特定', `${targets.filter((t) => t.patterns.length).length}<small>店</small>`],
+    ['周年日', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
+    ['特定日', `${targets.filter((t) => t.patterns.length).length}<small>店</small>`],
     ...(grade ? [['強さランク', `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>`]] : []),
   ];
   return `<dl class="day-summary" style="--cols:${items.length}">${items.map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
@@ -235,7 +238,7 @@ export const weekList = (list) => storeList(list, {
       <div class="share"></div>`,
   empty: (pref) => `${pref}の今週に周年日の店はありません`,
   after: (box, targets, pref, from) => {
-    const rows = targets.filter((t) => t.last?.avg_diff != null)
+    const rows = targets.filter((t) => finiteOrNull(t.last?.avg_diff) != null) // NaN・空文字を共有画像に出さない
       .map((t) => ({ name: t.store.name, date: t.date, avg: t.last.avg_diff }));
     showShare(box.querySelector('.share'), rows, { pref, from, to: weekEnd(from) });
   },

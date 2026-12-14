@@ -3,7 +3,7 @@ import { calendarView, parseMonth } from '../calendar.js';
 import { dayList } from '../daylist.js';
 import { latestDayList } from '../latestday.js';
 import { pickThreeView } from '../pick3.js';
-import { dayLabel, toISODate } from '../format.js';
+import { dayLabel } from '../format.js';
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');

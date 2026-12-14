@@ -33,6 +33,17 @@ select.addEventListener('change', () => {
 });
 
 // 左上の☰。入口は固定メニューから写すので、どの階層のページでも行き先が合う。
+// 店ページなど作り置きの HTML には「機種から探す」の入口が無いので、他のページと同じ6項目になるよう補う
+const nav = document.querySelector('.global-nav');
+const storesLink = nav && [...nav.querySelectorAll('a')].find((a) => /stores\/$/.test(a.getAttribute('href')));
+if (storesLink && ![...nav.querySelectorAll('a')].some((a) => a.getAttribute('href').endsWith('stores/?by=machine'))) {
+  const kishuLink = storesLink.cloneNode(true);
+  kishuLink.removeAttribute('aria-current');
+  kishuLink.setAttribute('href', `${storesLink.getAttribute('href')}?by=machine`);
+  kishuLink.querySelector('.global-nav__icon').textContent = '🎰';
+  kishuLink.lastElementChild.textContent = '機種から探す';
+  storesLink.after(kishuLink);
+}
 const entries = [...document.querySelectorAll('.global-nav a')];
 // 店を探す画面で ?by=machine|series のときは「機種から探す」を選択中にする
 if (['machine', 'series'].includes(new URLSearchParams(location.search).get('by'))) {
@@ -52,7 +63,8 @@ login.innerHTML = '<span aria-hidden="true">🔑</span><span>ログイン</span>
 menu.append(login);
 // これまでの画面(サイト直下の classic.html)。どの階層のページでも合うよう、このファイルの場所から解決する
 const classic = document.createElement('a');
-classic.href = new URL('../../../classic.html', import.meta.url).href;
+// 作業場所(…/v2/assets/js)なら3つ上、公開の場所(…/assets/js)なら2つ上がサイト直下
+classic.href = new URL(import.meta.url.includes('/v2/') ? '../../../classic.html' : '../../classic.html', import.meta.url).href;
 classic.innerHTML = '<span aria-hidden="true">↩</span><span>これまでの画面</span>';
 menu.append(classic);
 

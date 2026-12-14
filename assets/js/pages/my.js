@@ -94,8 +94,8 @@ async function fillNextTargets(box, stores) {
         return;
       }
       cell.textContent = record.total
-        ? `${head} / 過去${record.total}回中プラス${record.plus}回(${record.rate}%)`
-        : `${head} / 過去データなし`;
+        ? `${head} / 過去の勝率 ${record.rate}%(${record.plus}勝/${record.total}日)`
+        : `${head} / 過去の記録は該当なし`;
     } catch (error) {
       console.error(error);
       cell.textContent = `${head} / 勝率を読み込めませんでした`;

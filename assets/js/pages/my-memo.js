@@ -6,7 +6,7 @@ import { paywallBox } from '../paywall.js';
 import { fold, loadIndex, tokensOf } from '../search.js';
 import { colored, locked } from './store-parts.js';
 
-const rateText = (t) => `${t.rate}%<small>${t.wins}/${t.n}回</small>`;
+const rateText = (t) => (t.n > 0 && Number.isFinite(t.rate) ? `${t.rate}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし');
 
 function table(head, rows) {
   return `<table class="data-table memo-table">
@@ -49,7 +49,7 @@ function render(box) {
       </details>`
     : '';
   box.querySelector('.memo-out').innerHTML = entries.length
-    ? `<p class="rate-total">通算 ${s.all.n}回 / 勝率 ${s.all.rate}%(${s.all.wins}勝) / 合計 ${colored(s.all.total)} / 平均 ${colored(s.all.avg)}</p>
+    ? `<p class="rate-total">通算 ${s.all.n}回 / 勝率 ${s.all.rate}%(${s.all.wins}勝/${s.all.n}日) / 合計 ${colored(s.all.total)} / 平均 ${colored(s.all.avg)}</p>
       <h3 class="data-sub">店別(合計の多い順)</h3>${table('店', s.stores.map((x) => [escapeHtml(x.name), x]))}
       <h3 class="data-sub">日付パターン別</h3>${table('日', s.patterns.map((x) => [escapeHtml(x.label), x]))}${list}`
     : '<p class="state">行った日の差枚を記録すると、店別・日付パターン別に集計します</p>';

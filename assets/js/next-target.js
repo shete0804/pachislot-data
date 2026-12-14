@@ -42,7 +42,7 @@ export function pastRecord(store, hit, days, today) {
       : matchingPatterns(hit.label, date).length > 0;
     if (!same) continue;
     total++;
-    if (row.avg_diff != null && row.avg_diff >= 0) plus++;
+    if (row.avg_diff != null && row.avg_diff > 0) plus++; // 店ページの勝ち(差枚が0より大きい日)と同じ数え方。0枚の日は勝ちにしない
   }
   return { total, plus, rate: total ? Math.round((100 * plus) / total) : null };
 }
@@ -58,4 +58,4 @@ export function pastRecordFor(member, store, hit, loadDays, today) {
 const blur = (dummy) => `<span class="locked plus">${dummy}</span>`;
 // 呼び先が <a> の中(店リンク)なので、入れ子にならないよう <a> は使わない
 export const lockedRecordHtml = () =>
-  `🔒 過去${blur('██')}回中プラス${blur('██')}回(${blur('██%')}) 有料会員で表示`;
+  `🔒 過去の勝率 ${blur('██%')}(${blur('██')}勝/${blur('██')}日) 有料会員で表示`; // 会員の表示(my.js)と同じ「勝率 n%(n勝/n日)」(仕様書 A-2)

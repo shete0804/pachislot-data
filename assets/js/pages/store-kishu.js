@@ -12,7 +12,8 @@ const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 const spanName = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
 const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n)]), ['z', 'ゾロ目']];
-const HEAD = ['平均差枚', '平均G', '延べ台数', '機種'];
+// 機種名は左端(仕様書 B: 機種名は左)
+const HEAD = ['機種', '平均差枚', '平均G', '延べ台数'];
 const FIRST_ROWS = 10;
 
 // 全機種の表は長いので、10件より後は開いて見る
@@ -42,8 +43,8 @@ const MONTH_HEAD = ['総差枚', '1台1日', '平均G', '勝率', '機種'];
 export function kishuMonthCard(free, full = null) {
   const data = full ? full.month : free;
   const rows = (data?.rows || []).map(([machine, total, per, g, rate, units, count, wins]) => [
-    colored(total), colored(per), g == null ? '該当なし' : `${g.toLocaleString('ja-JP')}G`,
-    rate == null || !count ? '該当なし' : `${rate}%(${wins}勝/${count}日)`,
+    colored(total), colored(per), gText(g),
+    rate == null || !Number.isFinite(Number(rate)) || !count ? '該当なし' : `${Math.round(Number(rate))}%(${wins}勝/${count}日)`,
     `${escapeHtml(machine)}（${units}台）`,
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
@@ -56,30 +57,67 @@ export function kishuMonthCard(free, full = null) {
 
 export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
 
+// 仕様書 B: 機種タブの左端「総合」。機種名は左、平均差枚(1台1日)、期間は初期180日。日数は実際にある日数を書く
+const TOTAL_HEAD = ['機種', '平均差枚', '平均G', '延べ台数', '日数'];
+export function kishuTotalCard(data, period = 180, full = null) {
+  const rows = (full && period !== 'all' ? full.rate : data) || [];
+  const since = period === 'all' ? '' : daysAgo(period);
+  const list = rows.map(([name, days]) => {
+    const hit = days.filter(([date]) => date >= since && (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
+    const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0); // 欠けた値(undefined)で NaN にしない
+    const units = sum(3);
+    return hit.length && units ? { name, units, days: hit.length, per: Math.round(sum(1) / units), g: Math.round(sum(2) / units) } : null;
+  }).filter(Boolean).sort((a, b) => b.per - a.per);
+  const body = list.length
+    ? `<h3 class="data-sub">平均差枚が高い順${full ? '' : '（台数の多い3機種は無料）'}</h3>${longTable(TOTAL_HEAD, list.map((m) => [
+      escapeHtml(m.name), colored(m.per), gText(m.g), `${m.units.toLocaleString('ja-JP')}台`, `${m.days}日`]))}`
+    : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
+  return card('data', 'kishu-total', '📊 機種の総合',
+    `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${
+      full ? '' : paywallBox('4機種目以降の総合を見る')}`);
+}
+
 const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
-const rateText = (rate) => `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
-const gText = (g) => `${g.toLocaleString('ja-JP')}G`;
+const rateText = (rate) => (rate == null || !Number.isFinite(rate)) ? '該当なし' : `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
+const gText = (g) => (g != null && Number.isFinite(g) ? `${g.toLocaleString('ja-JP')}G` : '該当なし');
 
 function rateBody(machine, rank) {
   const [rate, g] = machine.total;
   const rows = machine.days.map(([date, r, games, units]) => [
-    `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`, rateText(r), gText(games), `${units}台`,
+    `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`, rateText(r), gText(games), Number.isFinite(Number(units)) && units !== null && units !== '' ? `${units}台` : '該当なし',
   ]);
   return `<h3 class="data-sub">${rank}位 ${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
 }
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
+// 機種×曜日(仕様書 B): 絞る曜日('0'=日〜'6'=土、''=すべて)。出率の推移カードだけで使う
+let rateWeekday = '';
+export const setRateWeekday = (v) => { rateWeekday = String(v); };
+const WEEK_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
+const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).getDay();
+// 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、'z'=ゾロ目の11・22日)
+let rateDigit = '';
+export const setRateDigit = (v) => { rateDigit = String(v); };
+const digitOk = (iso) => rateDigit === '' || (rateDigit === 'z' ? ['11', '22'].includes(iso.slice(8, 10)) : Number(iso.slice(8, 10)) % 10 === Number(rateDigit));
+const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
+  WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
+  <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}<option value="z"${rateDigit === 'z' ? ' selected' : ''}>ゾロ目(11・22日)</option></select></label>`;
+
 function memberMachine([name, days], period) {
-  const hit = period === 'all' ? days : days.filter(([date]) => date >= daysAgo(period));
+  const byPeriod = period === 'all' ? days : days.filter(([date]) => date >= daysAgo(period));
+  const hit = byPeriod.filter(([date]) => (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
   if (!hit.length) return null;
-  const rate = (diff, g) => Math.round(((g * 3 + diff) / (g * 3)) * 1000) / 10;
-  const sum = (i) => hit.reduce((s, d) => s + d[i], 0);
+  // G数や台数が0・欠けのときは NaN/Infinity にせず null(画面では「該当なし」)
+  const rate = (diff, g) => (g > 0 && Number.isFinite(diff) ? Math.round(((g * 3 + diff) / (g * 3)) * 1000) / 10 : null);
+  const avgG = (g, units) => (units > 0 && Number.isFinite(g) ? Math.round(g / units) : null);
+  const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0);
   return {
     name,
     units: sum(3),
-    total: [rate(sum(1), sum(2)), Math.round(sum(2) / sum(3))],
-    days: hit.map(([date, diff, g, units]) => [date, rate(diff, g), Math.round(g / units), units]),
+    total: [rate(sum(1), sum(2)), avgG(sum(2), sum(3))],
+    days: hit.map(([date, diff, g, units]) => [date, rate(diff, g), avgG(g, units), units]),
   };
 }
 
@@ -87,11 +125,12 @@ function memberMachine([name, days], period) {
 function rateList(rows, index, period) {
   // 順位は、出している期間の延べ台数が多い順
   const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
-  if (!machines.length) return `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
+  if (!machines.length) return `${weekdayPick()}<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
   // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める
   const choices = machines.map((m, i) => [i, `${i + 1}位 ${m.name}`, m.name]).sort((a, b) => byKana(a[2], b[2]));
   return `<input type="search" class="filter rate-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
+  ${weekdayPick()}
   <label class="ward-pick"><span>機種</span><select class="rate-select" data-all="${escapeHtml(JSON.stringify(choices))}" data-now="${at}">${rateOptions(choices, at, '')}</select></label>${rateBody(machines[at], at + 1)}`;
 }
 
@@ -114,7 +153,7 @@ function body(top, cond, period, all) {
   const hit = top && top[cond];
   if (!hit) return `<p class="state">${spanName(period)}の${name}の台ごとのデータがありません</p>`;
   const rows = hit.rows.map(([machine, diff, g, units]) => [
-    colored(diff), g == null ? '該当なし' : `${g.toLocaleString('ja-JP')}G`, `${units}台`, escapeHtml(machine),
+    escapeHtml(machine), colored(diff), gText(g), `${units}台`,
   ]);
   return `<h3 class="data-sub">${name}の${all ? '機種（平均差枚が高い順・' : '上位3機種・無料（'}${hit.days}日分）</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">平均差枚がプラスの機種はありません</p>'}`;

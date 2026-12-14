@@ -106,6 +106,7 @@
   cursor: pointer;
 }
 .more-button::after { content: " ↓"; }
+.more-button[data-back]::after { content: none; } /* 「← 2週間の表示に戻る」には下矢印を付けない */
 summary.more-button { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
 .more-button[hidden] { display: none; }
 #retry::after { content: none; }
@@ -419,7 +420,8 @@ h2.chip-title { font-size: 12px; }
 .history-rows th:first-child { width: 36%; }
 .history-rows a { display: block; padding: 8px 0; color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
 .history-rows a small { display: inline; font-size: 11px; font-weight: 400; }
-.history-rows a::after { content: " ›"; color: var(--sub); }
+/* T300 仕様書 A-5: 日付の行リンクも「›」だけでなく「開く」ボタン風の札にする */
+.history-rows a::after { content: "開く ›"; display: inline-block; margin-left: 6px; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 #store-data .more-button { margin: 8px 0 0; }
 #store-data .more-button[hidden] { display: none; }
 #store-data [data-compare]::after { content: none; }
@@ -449,6 +451,22 @@ h2.chip-title { font-size: 12px; }
 .day-chips--wrap li { white-space: normal; }
 .day-chips--links li { padding: 0; }
 .day-chips--links a { display: block; padding: 10px; font-weight: bold; }
+/* 店×日のグラフ(台番の棒・末尾の横棒) */
+.day-chart { overflow-x: auto; margin-top: 8px; padding-bottom: 4px; }
+.day-chart svg { display: block; max-width: none; }
+.chart-bar--plus { fill: #d33; }
+.chart-bar--minus { fill: #2a6fd6; }
+.chart-axis { stroke: #999; stroke-width: 1; }
+.chart-note { margin: 4px 0 12px; font-size: 11px; color: #666; }
+.tail-chart { margin: 8px 0 0; padding: 0; list-style: none; }
+.tail-row { display: grid; grid-template-columns: 3.6em 1fr 5.5em; gap: 6px; align-items: center; margin: 3px 0; font-size: 12px; }
+.tail-row__track { display: block; height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; }
+.tail-row__bar { display: block; height: 100%; }
+.tail-row__bar--plus { background: #d33; }
+.tail-row__bar--minus { background: #2a6fd6; }
+.tail-row__num { text-align: right; white-space: nowrap; }
+.tail-chart--count .tail-row { grid-template-columns: minmax(4em, 9em) 1fr 3.2em; }
+.tail-chart--count .tail-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 768px) {
   .store-day { max-width: 720px; }
 }
@@ -489,7 +507,8 @@ h2.chip-title { font-size: 12px; }
 
 /* 台番ごとの累計 */
 .chips--units { grid-template-columns: repeat(auto-fit, minmax(5em, 1fr)); margin-bottom: 6px; }
-.unit-machine { width: 100%; min-height: 36px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.unit-number { margin-top: 6px; }
+.unit-machine, .unit-number { width: 100%; min-height: 36px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
 #unit-totals th:first-child { width: 16%; }
 #unit-totals th:nth-child(2) { width: 34%; }
 #unit-totals td { overflow-wrap: anywhere; }
@@ -580,7 +599,12 @@ h2.chip-title { font-size: 12px; }
 .store-tabs.cuts button { min-height: 44px; border-color: var(--data-ink); background: var(--data-bg); color: var(--data-ink); }
 .store-tabs.cuts button[aria-selected="true"] { background: var(--data-ink); color: #fff; }
 .chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
-.chips--two button[data-tab]::after { content: " ›"; }
+/* T303 仕様書 A-5: 青い遷移ボタンも「›」だけでなく「ページを開く ›」の札を付ける */
+.chips--two button[data-tab] { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; line-height: 1.35; }
+.chips--two button[data-tab]::after { content: "ページを開く ›"; flex: none; padding: 0 8px; border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* T288 仕様書 A-5: 別ページへ飛ぶタイルは、ラベル横の「›」をやめ、下に「ページを開く」ボタン風の札を出す */
+.summary-tiles .tile[data-tab] small:first-child::after { content: none; }
+.summary-tiles .tile[data-tab]::after { content: "ページを開く ›"; display: block; margin: 4px auto 0; padding: 2px 6px; max-width: 100%; border: 1px solid currentColor; border-radius: 999px; background: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .info-grid:empty { display: none; }
 
 /* T187: 店ページ上部の見た目(4つの四角・小タブ・押せるリンク) */
@@ -598,6 +622,8 @@ h2.chip-title { font-size: 12px; }
 .store-tabs[role="tablist"] button[aria-selected="true"] { background: var(--tab-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
 .tap-link { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 14px; border: 2px solid var(--link); border-radius: 6px; background: #eef4ff; color: var(--link); font-weight: bold; text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; box-shadow: 0 3px 0 #0b4fa8; cursor: pointer; }
 .tap-link::after { content: "›"; flex: none; font-size: 1.3em; line-height: 1; }
+/* T331 仕様書 A-5: 別ページへ飛ぶリンク(a.tap-link)は「›」だけでなく「ページを開く ›」の札にする(同じ画面で動くボタンは対象外) */
+a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-height: 1.6; padding: 0 8px; border-radius: 999px; background: #fff; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .tap-link:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b4fa8; }
 
 /* 店を探す: 地図と現在地から近い順 */
@@ -744,7 +770,12 @@ h2.chip-title { font-size: 12px; }
 
 /* T276: スマホだけ。固定ナビ(.global-nav)の高さ(--nav-h)+上の線1px+セーフエリア分を body の下余白にする。
    nav.css の body 規則は線の1pxを数えていないため、ナビの下に1px隠れていた。
-   main の下余白(24px)はそのまま残す。PC(768px 以上)はナビが上に付くので足さない。 */
+   さらにナビとの間に16pxの空きを足し、最下端のバッジ・地方見出しがナビに接しないようにする。
+   (規則は main ではなく body に付けている。フッターが main の外でも効く。)PC(768px 以上)はナビが上に付くので足さない。 */
 @media (max-width: 767px) {
-  body { padding-bottom: calc(var(--nav-h) + 1px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: calc(var(--nav-h) + 1px + 16px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* T300 仕様書 B: 優秀機種の日付プルダウンの結果(375pxで折り返す) */
+.best-day-list { list-style: none; margin: 8px 0; padding: 0; }
+.best-day-list li { padding: 6px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
