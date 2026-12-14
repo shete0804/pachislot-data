@@ -25,7 +25,7 @@ export function lockedDentCard(counts) {
   const dummy = [1, 2, 3].map(() => [locked('█', '番', ''), locked('█', '日', ''), locked('-████', '枚', 'minus'), locked('██████', '', '')]);
   return card('data', 'dent-units', TITLE,
     `<p class="state">負けが続いている台が${count}台あります</p>`
-    + table(['台番', '連続', '合計差枚', '機種'], dummy)
+    + table(['台番', '連続負け', '合計差枚', '機種'], dummy)
     + paywallBox('凹み台の台番を見る'));
 }
 
@@ -40,7 +40,7 @@ export function dentCard(full) {
     escapeHtml(String(u.unit)),
     `${countText(u.days, '日')}${u.from ? `<small>${md(u.from)}〜</small>` : ''}`,
     `<span class="minus">${signedMai(u.total)}</span>${bar(u.total)}<small>最新 ${signedMai(u.last)}</small>`,
-    escapeHtml(u.machine),
+    u.machine ? escapeHtml(u.machine) : '該当なし', // 機種名が欠けても空欄にしない
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}台</p>` : '';
   return card('data', 'dent-units', `${TITLE}(${md(full.asof)}まで)`,
