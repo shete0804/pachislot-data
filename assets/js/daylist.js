@@ -117,7 +117,9 @@ function extraLine(t, key) {
     if (v == null) return '前回の差枚 <b class="recent-num">該当なし</b>';
     return `前回の差枚 <b class="recent-num"><span class="${v >= 0 ? 'plus' : 'minus'}">${v >= 0 ? '+' : ''}${Math.round(v).toLocaleString()}枚</span></b>`;
   }
-  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
+  // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「データなし」
+  // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
+  return `勝率 <b class="recent-num">${t.winText || 'データなし'}</b>`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
@@ -134,7 +136,7 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
     lastLabel: lastLabelFor(t),
     last: t.last,
     recent: t.recent,
-    summary: sortKey === 'avg' ? '' : extraLine(t, sortKey),
+    summary: '', // どの並び順でも、カードの表示は同じ(前回の差枚と過去の平均・勝率はカードにすでに出ている)
     compact: true,
   };
 }

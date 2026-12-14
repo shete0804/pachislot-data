@@ -741,3 +741,10 @@ h2.chip-title { font-size: 12px; }
 .geo-panel .geo-map { height: 260px; border-radius: 8px; background: #dfe7f3; }
 .geo-panel .geo-box { margin: 10px 0 0; }
 @media (min-width: 800px) { .geo-panel .geo-map { height: 360px; } }
+
+/* T276: スマホだけ。固定ナビ(.global-nav)の高さ(--nav-h)+上の線1px+セーフエリア分を body の下余白にする。
+   nav.css の body 規則は線の1pxを数えていないため、ナビの下に1px隠れていた。
+   main の下余白(24px)はそのまま残す。PC(768px 以上)はナビが上に付くので足さない。 */
+@media (max-width: 767px) {
+  body { padding-bottom: calc(var(--nav-h) + 1px + env(safe-area-inset-bottom, 0px)); }
+}

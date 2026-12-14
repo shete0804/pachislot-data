@@ -40,9 +40,10 @@ function lastNumberHtml(label, rec) {
 }
 
 // 値が全部そろっているときだけの平均(欠けた日があると偏るので null)
+// null だけでなく undefined・NaN など数値でない値も「平均が出せない」扱いにする
 export function fullAverage(recs) {
   const values = recs.map((r) => r.avg_diff);
-  if (!values.length || values.includes(null)) return null;
+  if (!values.length || values.some((v) => !Number.isFinite(v))) return null;
   return Math.round(values.reduce((s, v) => s + v, 0) / values.length);
 }
 export const maiHtml = (v) => (v == null ? '-' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);

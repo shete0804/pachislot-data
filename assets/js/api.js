@@ -43,7 +43,8 @@ async function selectDays(params) {
     }
   }
   rows ??= await select('public_days_view', params);
-  return rows.map(({ real_avg_diff: real, ...row }) => ({ ...row, avg_diff: row.avg_diff ?? real }));
+  // real_avg_diff は行に残す(store-parts.js の value() も avg_diff ?? real_avg_diff で読む)
+  return rows.map((row) => ({ ...row, avg_diff: row.avg_diff ?? row.real_avg_diff }));
 }
 
 // in.(...) の値。店名にカンマやかっこがあっても壊れないように引用符で囲む

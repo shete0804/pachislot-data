@@ -12,7 +12,7 @@ export const gradeBadge = (grade, label = 'ランク') => (grade
   ? `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${label}${grade}</span>` : '');
 
 // マイナスの日の差枚は、みんレポが「-」としか出さない数字を復元した実差枚。その札
-export const realTag = (v) => (v != null && v < 0 ? '<span class="real-tag" title="マイナスの日の実差枚">実差枚</span>' : '');
+export const realTag = () => ''; // 「実差枚」の札は出さない(内部の呼び名で、見る人には意味が無い。2026-12-14)
 
 const pad =(n) => String(n).padStart(2, '0');
 
