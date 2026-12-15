@@ -136,8 +136,8 @@ export function scatterCard(days) {
       <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc"/>
       <text x="${PAD}" y="${H - 6}">0G</text>
       <text x="${W - PAD}" y="${H - 6}" text-anchor="end">${Math.round(gMax)}G</text>
-      <text x="4" y="${PAD / 2 + 4}">+${Math.round(diffMax)}</text>
-      <text x="4" y="${H - PAD / 2}">-${Math.round(diffMax)}</text>
+      <text x="4" y="${PAD / 2 + 4}">+${Math.round(diffMax)}枚</text>
+      <text x="4" y="${H - PAD / 2}">-${Math.round(diffMax)}枚</text>
       ${dots}
     </svg>
     <p class="data-note">緑=プラス・赤=マイナス（${shown.length}日分）</p>`);

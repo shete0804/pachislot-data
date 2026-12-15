@@ -6,22 +6,22 @@ import { paywallBox } from '../paywall.js';
 import { baseNote, card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '🔍 登録されていない強い日';
-const HEAD = ['勝率','他の日との差', '日数', '日'];
+const HEAD = ['日', '勝率','他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
 const pct = pctText;
 const pt = ptText;
 const cls = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v) >= 0 ? 'plus' : 'minus'); // 値が無いとき緑(plus)にしない
-const HIDDEN_HEAD = ['勝率','前半→後半', '他の日との差', '日数', '日'];
+const HIDDEN_HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数'];
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「NaN→NaN%」にせず「該当なし」(仕様書 A-3)
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
-const hiddenRow = (r) => [rateWithWins(r),halves(r.h1, r.h2), ...row(r).slice(1)];
+const hiddenRow = (r) => { const [name, rate, ...rest] = row(r); return [name, rate, halves(r.h1, r.h2), ...rest]; }; // 日・勝率・前半→後半・差・日数の順
 // 勝率は「n%(n勝/n日)」(仕様書 A-2。避けた方がいい日の表 store-avoid.js と同じ書き方)。日数が無いときは % だけ
 const rateWithWins = (r) => {
   const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
   if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
   return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`;
 };
-const row = (r) => [rateWithWins(r), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日'), nameText(r.label)];
+const row = (r) => [nameText(r.label), rateWithWins(r), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日')];
 
 export async function fetchHiddenCount(number) {
   try {
@@ -37,7 +37,7 @@ export async function fetchHiddenCount(number) {
 export function lockedHiddenCard(counts) {
   const [count, stronger] = counts || [0, 0];
   if (!count) return '';
-  const dummy = [locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', ''), locked('██████', '', '')];
+  const dummy = [locked('██████', '', ''), locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', '')];
   return card('event', 'hidden-days', TITLE,
     `<p class="state">登録された特定日のほかに、店の他の日より強い日が${count}件あります${
       stronger ? '(登録された特定日より強い日を含む)' : ''}</p>`

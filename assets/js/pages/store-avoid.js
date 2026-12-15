@@ -6,7 +6,7 @@ import { paywallBox } from '../paywall.js';
 import { baseNote, card, locked, table } from './store-parts.js';
 
 const TITLE = '⚠️ 避けた方がいい日';
-const HEAD = ['勝率','前半→後半', '他の日との差', '日数', '日'];
+const HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
 const pct = pctText;
 const pt = ptText;
 
@@ -24,7 +24,7 @@ export async function fetchAvoidCount(number) {
 export function lockedAvoidCard(counts) {
   const [count] = counts || [0];
   if (!count) return '';
-  const dummy = [locked('██%', '', ''), locked('██→██%', '', ''), locked('-██pt', '', 'minus'), locked('██', '日', ''), locked('██████', '', '')];
+  const dummy = [locked('██████', '', ''), locked('██%', '', ''), locked('██→██%', '', ''), locked('-██pt', '', 'minus'), locked('██', '日', '')];
   return card('event', 'avoid-days', TITLE,
     `<p class="state">過去の回収が強かった日が${count}件あります</p>`
     + table(HEAD, Array.from({ length: count }, () => dummy))
@@ -41,11 +41,11 @@ const rateWithWins = (r) => {
   return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」にそろえる(375pxで括弧が小さく折り返せる)
 };
 const row = (r) => [
+  `${nameText(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
   rateWithWins(r),
   halves(r.h1, r.h2),
   `<span class="${r.lift == null || r.lift === '' || !Number.isFinite(Number(r.lift)) ? '' : 'minus'}">${pt(r.lift)}</span>`,
   r.n == null || r.n === '' || !Number.isFinite(Number(r.n)) ? '該当なし' : `${Number(r.n)}日`, // 日数が欠けても「undefined日」にしない
-  `${nameText(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
 ];
 
 // 会員の表示。full = member_out/avoid/<店番号>.json(build_avoid_days.py)
