@@ -167,7 +167,9 @@ export function figureFor(t, key) {
     // 周年日は毎年同じ月日なので年が要る。年をまたぐ範囲も年つき。同じ年の中だけ月日で短く
     const withYear = ds.length > 1 && ds[0].slice(0, 4) !== ds[ds.length - 1].slice(0, 4);
     const fmt = (d) => (withYear ? slashDate(d) : md(d));
-    const span = ds.length ? `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}` : '';
+    // 周年日(毎年同じ月日)は月日を書かず、年だけ「2021〜2026年」
+    const yearly = ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5));
+    const span = !ds.length ? '' : yearly ? `${ds[0].slice(0, 4)}〜${ds[ds.length - 1].slice(0, 4)}年` : `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}`;
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
     return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${ds.length}回平均)` : '直近6回平均'}</span>`;
   }
