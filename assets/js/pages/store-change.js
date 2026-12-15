@@ -4,7 +4,7 @@
 //   癖の変化: 強い曜日が変わった・強くなった機種(habit_change.py。検証 docs/habit_change_result.txt)
 // 作り方は build_trend_change.py。無料は件数だけ(change_count/<店番号>.json = [件数])。数字と中身は会員だけ。
 import { paywallBox } from '../paywall.js';
-import { escapeHtml, pctText, ptText, signedMai } from '../format.js';
+import { escapeHtml, nameText, pctText, ptText, signedMai } from '../format.js';
 import { card, locked, table } from './store-parts.js';
 
 const TITLE = '🔄 傾向の傾向';
@@ -68,7 +68,7 @@ export function changeCard(full) {
   }
   if (full.machine?.length) {
     parts.push(`<h3 class="data-sub">強くなった機種</h3>${table(['機種(平均差枚)', '直近90日', 'その前9か月', '変化'], full.machine.map((m) => [
-      escapeHtml(m.name),
+      nameText(m.name), // 機種名が欠けても空欄にしない
       `${signedMai(m.recent)}${nDays(m.recent_n)}`,
       `${signedMai(m.before)}${nDays(m.before_n)}`,
       `<span class="${cls(m.diff)}">${signedMai(m.diff)}</span>`,

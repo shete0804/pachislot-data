@@ -2,7 +2,7 @@
 // 機種が変わった日(入替)で数えるのをやめ、前の機種の分は足さない。作り方は build_dent_units.py。
 // 無料は台数だけ(dent_count/<店番号>.json = [台数])。台番と数字は会員だけ。
 import { paywallBox } from '../paywall.js';
-import { escapeHtml, signedMai } from '../format.js';
+import { escapeHtml, nameText, signedMai } from '../format.js';
 import { card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '📉 凹み台';
@@ -37,7 +37,7 @@ export function dentCard(full) {
   const bar = (v) => (Number.isFinite(Number(v)) && v !== null && v !== ''
     ? `<i class="unit-bar${Number(v) < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(Number(v))) / maxAbs}%"></b></i>` : '');
   const rows = full.list.map((u) => [
-    escapeHtml(String(u.unit)),
+    nameText(u.unit), // 台番が欠けても「undefined」を出さない(他の表と同じ「該当なし」)
     `${countText(u.days, '日')}${u.from ? `<small>${md(u.from)}〜</small>` : ''}`,
     `<span class="minus">${signedMai(u.total)}</span>${bar(u.total)}<small>最新 ${signedMai(u.last)}</small>`,
     u.machine ? escapeHtml(u.machine) : '該当なし', // 機種名が欠けても空欄にしない

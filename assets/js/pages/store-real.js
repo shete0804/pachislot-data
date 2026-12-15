@@ -1,7 +1,7 @@
 // 店ページの特定日タブ: 特定日の本物度。登録された特定日が、その店の他の日より本当に強いかの判定。
 // 判定は無料(real_days/index.json の p)。根拠の数字(プラス率・他の日との差・日数)は会員だけ(build_real_days.py の member_out/real)。
 // 回数が少ない特定日・日数が少ない店は判定せず、枠を出さない。
-import { escapeHtml, pctText, ptText } from '../format.js';
+import { escapeHtml, nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { realBadge } from '../real.js';
 import { baseNote, card, locked, table } from './store-parts.js';
@@ -28,7 +28,7 @@ export function lockedRealCard(real) {
 // 会員の表示。full = member_out/real/<店番号>.json
 export function realCard(full) {
   if (!full?.items?.length) return '';
-  const rows = full.items.map((r) => [escapeHtml(r.label), realBadge(r.verdict), rateText(r.rate, r.n),
+  const rows = full.items.map((r) => [nameText(r.label), realBadge(r.verdict), rateText(r.rate, r.n),
     // 値が無いときは色を付けず「該当なし」だけ(null >= 0 が真で緑になるのを防ぐ)
     pt(r.lift) === '該当なし' ? '該当なし' : `<span class="${Number(r.lift) >= 0 ? 'plus' : 'minus'}">${pt(r.lift)}</span>`,
     Number.isFinite(Number(r.n)) && r.n !== null && r.n !== '' ? `${r.n}日` : '該当なし']);
