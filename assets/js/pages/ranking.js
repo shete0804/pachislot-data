@@ -307,7 +307,7 @@ async function renderDay(mine, chosen, bySlug, place) {
     const row = {
       ...r,
       total_diff: total.get(r.slug) ?? null,
-      win_rate: w ? w.win_count / w.unit_count : null,
+      win_rate: w && w.win_count != null && w.win_count !== '' && Number.isFinite(Number(w.win_count)) ? Number(w.win_count) / Number(w.unit_count) : null, // 勝ち台数が欠けたとき「0%」にせず「該当なし」(昨日タブ latestday.js と同じ)
       win_count: w?.win_count,
       unit_count: w?.unit_count,
     };

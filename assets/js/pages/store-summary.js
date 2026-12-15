@@ -157,7 +157,7 @@ function periodTable(head, report, key, rankOf) {
 // 仕様書 B(T300): 日付をプルダウンで選ぶと、その日の優秀機種を出す(実際にある日付だけ。新しい順)
 const bestOfDay = (report, date, kind = 'machine') => {
   const isTail = (s) => s.slice(1).startsWith('末尾');
-  const items = ((report || {})[date]?.[2] || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s)));
+  const items = String((report || {})[date]?.[2] ?? '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s))); // 文字でない値でも落ちない(bestCounts と同じ String 化)
   return items.length ? `<ul class="best-day-list">${items.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '<p class="state">該当なし</p>';
 };
 // 仕様書 B(T365): 優秀回数をグラフでも見る。日ごとの優秀機種(末尾)の数を、古い日→新しい日の順に棒で出す(最大30日分。実際の日数を書く)

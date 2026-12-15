@@ -137,7 +137,8 @@ const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select c
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}<option value="z"${rateDigit === 'z' ? ' selected' : ''}>ゾロ目(11・22日)</option></select></label>`;
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
-function memberMachine([name, days], period) {
+function memberMachine([name, daysIn], period) {
+  const days = Array.isArray(daysIn) ? daysIn : []; // 日ごとの配列が欠けた機種で落ちて、カード全体が消えないようにする(機種の総合と同じ)
   const byPeriod = period === 'all' ? days : days.filter(([date]) => date >= daysAgo(period));
   const hit = byPeriod.filter(([date]) => (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
   if (!hit.length) return null;
