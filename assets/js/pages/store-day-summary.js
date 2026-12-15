@@ -19,7 +19,8 @@ const MIN_TAIL_UNITS = 2; // 末尾の強さを言えるのは2台以上ある�
 export function tailStrength(withDiff) {
   const groups = new Map();
   for (const u of withDiff) {
-    const tail = String(u.unit).slice(-1);
+    const tail = String(u.unit ?? '').slice(-1);
+    if (!/^\d$/.test(tail)) continue; // 台番が欠けた台を「末尾d」「末尾」にしない
     if (!groups.has(tail)) groups.set(tail, []);
     groups.get(tail).push(u.diff);
   }
@@ -45,7 +46,7 @@ export function summaryCard(units) {
     .filter((m) => m.units >= MIN_UNITS)
     .map((m) => {
       const diffs = withDiff.filter((u) => u.machine === m.machine).map((u) => u.diff);
-      return `<li>${escapeHtml(m.machine)}(${diffs.length}台): ${evenness(diffs)}</li>`;
+      return `<li>${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}(${diffs.length}台): ${evenness(diffs)}</li>`;
     });
   const evenHtml = even.length
     ? `<h3 class="data-sub">同じ機種の揃い方(${MIN_UNITS}台以上)</h3><ul class="day-chips day-chips--wrap">${even.join('')}</ul>` : '';

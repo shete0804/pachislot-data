@@ -39,9 +39,11 @@ export function machineCard(units, number = '') {
   const maxAbs = Math.max(1, ...list.map((m) => finiteAbs(m.avgDiff)));
   const bar = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`);
   const rows = list.map((m) => [
-    number
-      ? `<a class="tap-link" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
-      : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
+    m.machine == null || m.machine === '' // 機種名が欠けた行は、空欄・「?m=undefined」のリンクにせず「該当なし」の文字だけ(他の表と同じ)
+      ? '該当なし'
+      : number
+        ? `<a class="tap-link" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
+        : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
     `${m.count}台`,
     m.avgDiff == null ? '該当なし' : `${colored(m.avgDiff)}${bar(m.avgDiff)}`,
     m.units ? `${Math.round((100 * m.wins) / m.units)}%(${m.wins}勝/${m.units}台)` : '該当なし',
