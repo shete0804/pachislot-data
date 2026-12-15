@@ -609,6 +609,7 @@ h2.chip-title { font-size: 12px; }
 .card--compact .card__side .pill--data { align-self: flex-end; margin-left: 12px; white-space: nowrap; }
 .recent-num { font-size: 1.4em; }
 .card--compact .card__recent { font-size: 13px; }
+.card--compact .recent-num { font-size: 1.6em; } /* 下の行の数字を少し大きく(約21px) */
 .card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
 .card--compact .card__go::after { content: none; }
 .card--compact .card__area { display: inline-block; white-space: nowrap; }
