@@ -60,7 +60,7 @@ export function changeCard(full) {
   }
   if (full.weekday) {
     const w = full.weekday;
-    const row = (day, recent, before, n1, n2) => [day == null || day === '' ? '該当なし' : `${escapeHtml(String(day))}曜`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
+    const row = (day, recent, before, n1, n2) => [day == null || day === '' ? '該当なし' : `${escapeHtml(String(day))}曜日`, `${pct(recent)}${n1 ? `<small>(${n1}日)</small>` : ''}`, `${pct(before)}${n2 ? `<small>(${n2}日)</small>` : ''}`];
     parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(勝率)','直近90日', 'その前9か月'], [
       row(w.now, w.now_recent, w.now_before, w.recent_n, w.before_n),
       row(w.was, w.was_recent, w.was_before, 0, 0),

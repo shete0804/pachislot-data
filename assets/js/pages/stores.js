@@ -256,7 +256,10 @@ function setupGeo(root, all, stores, pref) {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
     const points = [];
     for (const st of stores.filter(hasPos)) {
-      const marker = L.marker([st.lat, st.lng]).addTo(map);
+      const marker = L.marker([st.lat, st.lng], {
+        icon: L.divIcon({ className: 'geo-pin', html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -11] }),
+        keyboard: false,
+      }).addTo(map);
       const name = escapeHtml(st.name);
       marker.bindPopup(`${st.no ? `<a href="${storeUrl(st.no)}">${name}</a>` : name}<br>${escapeHtml(st.ward || '')}`);
       points.push([st.lat, st.lng]);

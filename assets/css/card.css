@@ -823,3 +823,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* 2026-12-15 周年日・特定日の欄: 左の見出しが1文字で折り返さない幅にし、見出しは濃く、値は大きめにする */
 .info-table th { width: 8.5em; white-space: nowrap; color: var(--ink); font-size: 13px; font-weight: bold; }
 .info-table td { font-size: 15px; }
+
+/* 2026-12-15 店を探す地図: ピンは画像に頼らずCSSの丸で描く(L.divIcon) */
+.geo-pin { background: none; border: 0; }
+.geo-pin span { display: block; width: 18px; height: 18px; margin: 2px; box-sizing: border-box; border-radius: 50%; background: #e0452b; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
