@@ -149,7 +149,6 @@ export function calendarView(box, onMonth, onWeek) {
     }
     box.innerHTML = `
       ${head}
-      <p class="list-sub">${escapeHtml(pref)}の周年日・特定日の店数・日をタップで一覧</p>
       <div class="cal${week ? ' cal--week' : ''}">${body}</div>
       ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
       ${state}`;

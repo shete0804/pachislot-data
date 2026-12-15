@@ -1,9 +1,9 @@
-// ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店を平均差枚が多い順に出す
-// (みんレポの新着・スロマップの昨日の差枚にあたる。無料で全店。並べ替え・ほかの日は ④ランキングの日別)
-import { fetchDayAll, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
+// ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
+// 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
+import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
 import { diffNumberHtml, moreList, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
-import { loadClosedSlugs } from './daylist.js';
+import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 
@@ -19,18 +19,38 @@ function once(key, load) {
   return memo.get(key);
 }
 
-const card = (row, store, rank, numbers) => {
+const SORT_LABEL = { avg: '平均差枚が多い順', recent: '差枚が多い順', win: '勝率が高い順' };
+const okNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+
+// タブに出す日付(最新日が昨日なら「昨日」、違えば「最新」と実際の日付)。取れなければ null
+export async function latestTabLabel() {
+  const date = await once('latest', fetchLatestDate);
+  if (!date) return null;
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(parseDate(date)) };
+}
+
+// 右上の大きい値: 平均差枚順・直近差枚順は「その日の差枚」、勝率順は「その日の勝率」
+const card = (item, numbers, sortKey) => {
+  const { row, store, rank } = item;
   const number = numbers[store.slug];
-  const g = row.avg_g == null || row.avg_g === '' || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
+  const g = !okNum(row.avg_g) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
+  let figure = `${diffNumberHtml(row.avg_diff)}<span class="pill pill--data">平均G ${g}</span>`;
+  if (sortKey === 'win') {
+    figure = item.win == null
+      ? '<span class="big-num" style="font-size:16px">該当なし</span>'
+      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">勝率 ${item.winCount}勝/${item.unitCount}台</span>`;
+  }
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: 'data',
     title: rank ? `第${rank}位` : '該当なし',
     name: store.name,
     area: store.ward,
-    // 今日・明日のカードと同じ低いカード(左に店名・エリア、右に差枚)
+    // 今日・明日のカードと同じ低いカード(左に店名・エリア、右に大きい値)
     compact: true,
-    figure: `${diffNumberHtml(row.avg_diff)}<span class="pill pill--data">平均G ${g}</span>`,
+    figure,
   });
 };
 
@@ -44,14 +64,16 @@ export function latestDayList(list) {
     let date;
     let rows;
     let stores;
+    let wins;
     try {
       date = await once('latest', fetchLatestDate);
-      [rows, stores] = await Promise.all([
+      [rows, stores, wins] = await Promise.all([
         once(`day:${date}`, () => fetchDayAll(date)),
         once(`stores:${pref}`, async () => {
           const [all, closed] = await Promise.all([fetchStores(pref), loadClosedSlugs()]);
           return all.filter((s) => !closed.has(s.slug)); // 閉店の店は出さない
         }),
+        once(`wins:${date}`, () => fetchDayWins(date)), // 失敗しても空配列(勝率は「該当なし」)
       ]);
     } catch (error) {
       console.error(error);
@@ -74,20 +96,46 @@ export function latestDayList(list) {
     const label = toISODate(yesterday) === date ? `昨日 ${dayLabel(when)}` : `最新 ${dayLabel(when)}`;
     const bySlug = new Map(stores.map((s) => [s.slug, s]));
     const items = rows.filter((r) => bySlug.has(r.slug)).map((r) => ({ row: r, store: bySlug.get(r.slug) }));
-    const rankUrl = new URL('ranking/', V2_URL);
-    rankUrl.hash = `day/diff/${date}`;
-    const more = `<a class="day-link" href="${escapeHtml(rankUrl.href)}">市区での絞り込み・勝率順・ほかの日は日別ランキング</a>`;
     if (!items.length) {
-      list.innerHTML = `<h2 class="list-title">${label}の出た店</h2><p class="state">${escapeHtml(pref)}の${label}のデータがありません</p>${more}`;
+      list.innerHTML = `<h2 class="list-title">${label}の結果</h2><p class="state">${escapeHtml(pref)}の${label}のデータがありません</p>`;
       return;
     }
-    // 値がある店を平均差枚の多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
-    const has = (item) => item.row.avg_diff != null && item.row.avg_diff !== '' && Number.isFinite(Number(item.row.avg_diff)); // NaN は「値なし」と同じ扱い(並びが崩れない)
-    const value = (item) => (has(item) ? Number(item.row.avg_diff) : -Number.MAX_VALUE);
-    items.sort((a, b) => value(b) - value(a) || String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja'));
-    items.forEach((item, i) => { item.rank = has(item) ? i + 1 : 0; });
-    list.innerHTML = `<h2 class="list-title">${label}の出た店</h2>
-      <p class="list-sub">${escapeHtml(pref)}・${items.length}店・平均差枚が多い順</p>${more}`;
-    moreList(list, items, (item) => card(item.row, item.store, item.rank, numbers));
+    // その日の勝率(台数ベース: 勝った台÷台数)。取れない店は「該当なし」
+    const winBySlug = new Map(wins.map((w) => [w.slug, w]));
+    items.forEach((item) => {
+      const w = winBySlug.get(item.row.slug);
+      const unit = Number(w?.unit_count);
+      item.unitCount = unit;
+      item.winCount = Number(w?.win_count);
+      item.win = unit > 0 && Number.isFinite(item.winCount) && w?.win_count != null ? item.winCount / unit : null;
+    });
+    // 値がある店を多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
+    const diff = (i) => (okNum(i.row.avg_diff) ? Number(i.row.avg_diff) : null); // NaN は「値なし」(並びが崩れない)
+    const value = { avg: diff, recent: diff, win: (i) => i.win }; // 昨日は「前回」がその日なので、平均と直近は同じ値
+    const byName = (a, b) => String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja');
+    list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml()}`;
+    const cardsBox = document.createElement('div');
+    list.append(cardsBox);
+    const show = (key) => {
+      const get = value[key];
+      const sorted = [...items].sort((a, b) => {
+        const va = get(a), vb = get(b);
+        if (va == null && vb == null) return byName(a, b);
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return vb - va || byName(a, b);
+      });
+      sorted.forEach((item, i) => { item.rank = get(item) != null ? i + 1 : 0; });
+      list.querySelector('.sort-note').textContent = `${pref}・${items.length}店・${SORT_LABEL[key]}`;
+      cardsBox.innerHTML = '';
+      moreList(cardsBox, sorted, (item) => card(item, numbers, key));
+    };
+    list.querySelector('.chips').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-sort]');
+      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      list.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      show(button.dataset.sort);
+    });
+    show('avg');
   };
 }

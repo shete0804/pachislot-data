@@ -1,7 +1,7 @@
 // ① 今日・明日: 昨日(最新日に出た店)・今日・明日・カレンダーを小タブで切り替える。ほかの日は日ページ(day/?d=)。開いたときは今日
 import { calendarView, parseMonth } from '../calendar.js';
 import { dayList } from '../daylist.js';
-import { latestDayList } from '../latestday.js';
+import { latestDayList, latestTabLabel } from '../latestday.js';
 import { pickThreeView } from '../pick3.js';
 import { dayLabel } from '../format.js';
 
@@ -44,12 +44,18 @@ function dateOf(tab) {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + tab.offset);
 }
 
+// 昨日タブの実際の表示(最新日が昨日でないときは「最新 M/D」)
+let latestTab = null;
+latestTabLabel().then((v) => { if (v) { latestTab = v; render(); } }).catch(() => {});
+
 function render() {
   const active = currentTab();
   for (const tab of TABS) {
     const button = app.querySelector(`.sub-tabs [data-key="${tab.key}"]`);
     button.innerHTML = tab.key !== 'calendar'
-      ? `<span>${tab.label}</span> <span>${dayLabel(dateOf(tab))}</span>`
+      ? (tab.key === 'latest' && latestTab
+        ? `<span>${latestTab.label}</span> <span>${latestTab.day}</span>`
+        : `<span>${tab.label}</span> <span>${dayLabel(dateOf(tab))}</span>`)
       : tab.label;
     button.setAttribute('aria-selected', String(tab === active));
   }

@@ -10,10 +10,16 @@ const RECENT = 6; // 会員のカードに出す回数(周年は年数)
 
 // 記録のうち、店ごとにいちばん新しい1件(wanted はその店が見たい日付の集まり)
 function latestBySlug(rows, wanted) {
+  // 差枚の値がある行を優先(計算上の前回の日が値なし・未反映なら、値のあるいちばん新しい同条件の日で出す)。
+  // 値のある行が1つも無い店だけ、値なしの最新行を残す。カードの日付は t.last.date(実際に出す日)
+  const hasVal = (r) => r.avg_diff !== null && r.avg_diff !== undefined && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff));
   const out = new Map();
   for (const row of rows) {
     if (!wanted.get(row.slug)?.has(row.date)) continue;
-    if (!out.has(row.slug) || out.get(row.slug).date < row.date) out.set(row.slug, row);
+    const cur = out.get(row.slug);
+    if (!cur) { out.set(row.slug, row); continue; }
+    const better = hasVal(row) !== hasVal(cur) ? hasVal(row) : cur.date < row.date;
+    if (better) out.set(row.slug, row);
   }
   return out;
 }

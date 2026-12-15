@@ -179,7 +179,7 @@ const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 app.insertAdjacentHTML('beforeend', `
   <section class="cal-fold" aria-label="カレンダー">
-    <h2 class="cal-fold__title">📅 日をタップするとその日のページへ</h2>
+    <h2 class="cal-fold__title">📅 カレンダー</h2>
     <div id="calendar"></div>
   </section>
   <hr class="cal-divider" style="border:0;border-top:2px solid #ddd;margin:20px 0 12px">

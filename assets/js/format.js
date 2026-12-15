@@ -10,6 +10,7 @@ export const NO_DATA = '該当なし';
 export const signedMai = (v) => {
   if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return NO_DATA;
   const n = Math.round(Number(v)) + 0; // 枚は整数でそろえる(+147.2枚と+141枚が混ざらない)。+0 は -0 を 0 にする
+  if (n === 0) return '±0枚'; // 丸めて0になった値(0.4枚など)を「+0枚」と見せない(T483)
   return `${n >= 0 ? '+' : ''}${n.toLocaleString('ja-JP')}枚`;
 };
 
