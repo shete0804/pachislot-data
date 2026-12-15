@@ -85,16 +85,20 @@ export function tailByDay(days, cond, eventDays = '') {
     : isWeek
     ? new Date(`${d}T00:00:00Z`).getUTCDay() === Number(cond.slice(1))
     : Number(d.slice(8, 10)) % 10 === Number(cond)));
-  const tails = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0 }));
+  const tails = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0, dayN: 0, dayWins: 0 }));
   for (const date of dates) {
     if (hasNoDiff(days[date].units)) continue;
+    const daySum = Array.from({ length: 10 }, () => null); // その日の末尾ごとの差枚合計(仕様書 A-2: 勝率は日数ベースの「n%(n勝/n日)」)
     for (const u of days[date].units) {
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
       const t = tails[Number(String(u.unit).slice(-1))];
       if (!t) continue; // 台番の末尾が数字でない台は数えない(落ちない)
       const diff = Number(u.diff); // 文字の数でも足し算が文字つなぎにならない
       t.sum += diff; t.n += 1; if (diff > 0) t.wins += 1;
+      const k = Number(String(u.unit).slice(-1));
+      daySum[k] = (daySum[k] ?? 0) + diff;
     }
+    daySum.forEach((v, k) => { if (v != null) { tails[k].dayN += 1; if (v > 0) tails[k].dayWins += 1; } });
   }
   return { dates: dates.length, tails };
 }
@@ -112,7 +116,7 @@ function tailDayBlock(days, cond, eventDays = '') {
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const rows = tails.map((t, i) => [`末尾${i}`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}台)` : '該当なし']);
+    t.dayN ? `${Math.round(100 * t.dayWins / t.dayN)}%(${t.dayWins}勝/${t.dayN}日)` : '該当なし']); // 日ごとの末尾合計がプラスの日を勝ち日にする
   return `<h3 class="data-sub">特定日 × 台番末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
     dates ? table(['台番末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }

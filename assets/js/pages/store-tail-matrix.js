@@ -88,7 +88,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   return card('data', 'tail-matrix', `${TITLE}(平均差枚が高い順)`,
     `${periodChips}<p>日付の末尾</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph
-      : '<p class="state">この条件のデータがありません</p>'));
+      : '<p class="state">この条件は該当なし</p>'));
 }
 
 // host の中にカードを描き、日付の条件の切替をつなぐ(host には1回だけ呼ぶ)。最初は今日の末尾

@@ -250,7 +250,7 @@ function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent') 
     last: t.last,
     recent: t.recent,
     compact: true,
-    showLast: true, // 下に 前回・平均・勝率 の3つを出す
+    sortKey, // 右上に出す値の種類。下には、それ以外の2つを出す
   };
 }
 

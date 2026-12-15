@@ -100,7 +100,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
     || b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
     ranked(groups).map((g) => [`<b>${g.label}</b>`,
-      g.st.total_days > 0 ? `勝率${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))}` : `<h3 class="data-sub">${title}</h3><p class="state">該当なし</p>`);
+      g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))}` : `<h3 class="data-sub">${title}</h3><p class="state">該当なし</p>`);
   return card('data', 'year', title, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${statTiles(all)}
     <div class="aim">${aim('曜日別(勝率が高い順)', weekdays)}${aim('Nのつく日別(勝率が高い順)', digits)}</div>`);
 }
@@ -112,7 +112,7 @@ export function scatterCard(days) {
   const title = `📈 G数×平均差枚（${inWindow < 90 ? `${inWindow}日分` : '直近90日'}）`;
   const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null && r.avg_g !== '' && Number.isFinite(Number(r.avg_g)))
     .map((r) => { const v = value(r); return { g: Number(r.avg_g), diff: v != null && Number.isFinite(Number(v)) ? Number(v) : null }; }); // 文字・NaN の G数は点に出さない
-  if (points.length < 3) return card('data', 'scatter', title, '<p class="state">この期間のデータがありません</p>');
+  if (points.length < 3) return card('data', 'scatter', title, '<p class="state">この期間は該当なし</p>');
 
   const W = 320;
   const H = 220;

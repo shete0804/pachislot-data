@@ -87,6 +87,20 @@ export function miniBars(recs) {
 }
 
 // 直近の実績
+// 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
+// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+function restHtml(recs, unit, last, key) {
+  if (!recs.length && !last) return recentHtml(recs, unit);
+  const valued = recs.filter((r) => !isBlank(r.avg_diff));
+  const parts = [];
+  if (key !== 'recent') parts.push(`前回 <b class="recent-num">${last ? (isBlank(last.avg_diff) ? '未取得' : maiHtml(last.avg_diff)) : '該当なし'}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}`);
+  if (key !== 'avg') { const avg = fullAverage(recs); parts.push(`直近${valued.length || recs.length}${unit} 平均 <b class="recent-num">${avg == null ? '該当なし' : maiHtml(avg)}</b>`); }
+  if (key !== 'win') {
+    const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
+    parts.push(valued.length ? `勝率 <b class="recent-num">${Math.round((wins / valued.length) * 100)}%</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>` : '勝率 <b class="recent-num">該当なし</b>');
+  }
+  return `<div class="card__recent">${parts.join(' ／ ')}</div>`;
+}
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
   const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '未取得' : '該当なし')}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}</div>`;
@@ -101,7 +115,7 @@ function recentBody(recs, unit) {
   if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 未取得<small class="recent-sample">(${recs.length}日分の記録はあるが差枚の値が空)</small></div>`;
   // 一部の日だけ空のときは、取れた日数との差を小さく添える
   const gap = recs.length - valued;
-  return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}日は差枚未取得)</small>` : ''}${miniBars(recs)}</div>`;
+  return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}日は差枚未取得)</small>` : ''}</div>`; // 6回ぶんの棒グラフは出さない(前回・平均・勝率の3つの数字で足りる)
 }
 
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, recent, summary, href }
@@ -127,7 +141,7 @@ export function storeCard(card) {
       </div>
       <div class="card__side">${right}</div>
     </div>
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit, card.showLast ? (card.last ?? null) : undefined)}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
@@ -143,7 +157,7 @@ export function storeCard(card) {
     ${band}
     ${body}
     ${card.extra || ''}
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit, card.showLast ? (card.last ?? null) : undefined)}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }

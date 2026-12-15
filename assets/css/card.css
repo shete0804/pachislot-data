@@ -403,7 +403,7 @@ h2.chip-title { font-size: 12px; }
 .data-table th,
 .data-table td { padding: 5px 1px; border-top: 1px solid var(--line); font-size: 13px; }
 .data-table th { border-top: 0; color: var(--sub); font-size: 11px; font-weight: normal; }
-.data-table small { display: block; color: var(--sub); font-size: 10px; white-space: nowrap; }
+.data-table small { display: inline-block; margin-left: 1px; color: var(--sub); font-size: 10px; white-space: nowrap; } /* 「77%(20勝/26日)」は入るなら1行。入らないときだけ(…)が下に落ちる */
 #store-data .paywall { margin: 8px 0 0; }
 .locked { display: inline-block; filter: blur(5px); user-select: none; }
 .day-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
