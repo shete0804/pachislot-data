@@ -194,6 +194,7 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
     recent: t.recent,
     summary: '', // どの並び順でも、カードの表示は同じ(前回の差枚と過去の平均・勝率はカードにすでに出ている)
     compact: true,
+    showLast: true, // 下に 前回・平均・勝率 の3つを出す
   };
 }
 

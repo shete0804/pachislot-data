@@ -87,7 +87,12 @@ export function miniBars(recs) {
 }
 
 // 直近の実績
-function recentHtml(recs, unit) {
+function recentHtml(recs, unit, last) {
+  // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
+  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '未取得' : '該当なし')}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}</div>`;
+  return lastLine + recentBody(recs, unit);
+}
+function recentBody(recs, unit) {
   // 記録が1件も無い店は、空にせず理由を出す(この日と同じ条件の過去の日に、営業の記録が無い)
   if (!recs.length) return `<div class="card__recent card__recent--none">${unit === '年' ? '過去の周年日の記録なし' : '過去の同じ条件の日の記録なし'}</div>`;
   // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
@@ -122,7 +127,7 @@ export function storeCard(card) {
       </div>
       <div class="card__side">${right}</div>
     </div>
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit, card.showLast ? (card.last ?? null) : undefined)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
@@ -138,7 +143,7 @@ export function storeCard(card) {
     ${band}
     ${body}
     ${card.extra || ''}
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit)}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : recentHtml(card.recent || [], unit, card.showLast ? (card.last ?? null) : undefined)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }
