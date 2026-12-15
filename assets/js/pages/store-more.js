@@ -157,7 +157,7 @@ export function calendarCard(days, offset) {
   const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
   const level = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
   // マスの数字は整数の枚数(小数のまま出すと 375px の1マスに入らない。signedMai と同じ丸め)
-  const cellNum = (v) => { if (!Number.isFinite(Number(v))) return '該当なし'; const n = Math.round(v) + 0; return `${n >= 0 ? '+' : ''}${n}`; };
+  const cellNum = (v) => { if (!Number.isFinite(Number(v))) return '該当なし'; const n = Math.round(v) + 0; if (n === 0) return '±0'; return `${n >= 0 ? '+' : ''}${n}`; };
   const cells = [];
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
