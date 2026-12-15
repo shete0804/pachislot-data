@@ -99,8 +99,8 @@ async function loadWeek(pref, from) {
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-export const SORTS = [['avg', '平均差枚順'], ['recent', '前回の差枚順'], ['win', '勝率順']];
-export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の平均差枚が多い順', win: '勝率が高い順' };
+export const SORTS = [['avg', '直近6回平均差枚順'], ['recent', '前回平均差枚順'], ['win', '勝率順']];
+export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回平均差枚が多い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const sortValue = {
@@ -146,8 +146,8 @@ function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
     // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の平均差枚 <b class="recent-num">${t.last ? '未取得' : '該当なし'}</b>`;
-    return `前回の平均差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回平均差枚 <b class="recent-num">${t.last ?'未取得' : '該当なし'}</b>`;
+    return `前回平均差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
   // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
@@ -171,10 +171,10 @@ export function figureFor(t, key) {
     const yearly = ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5));
     const span = !ds.length ? '' : yearly ? `${ds[0].slice(0, 4)}〜${ds[ds.length - 1].slice(0, 4)}年` : `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}`;
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
-    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}回平均)` : '直近6回平均'}</span>${barHtml('diff', v)}`;
+    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}回平均)` : ''}</span>${barHtml('diff', v)}`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
-  if (!t.last) return '<span class="pill">前回の平均差枚 該当なし</span>';
+  if (!t.last) return '<span class="pill">前回平均差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(lv);
   return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>${barHtml('diff', finiteOrNull(lv))}`;
