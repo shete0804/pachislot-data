@@ -105,7 +105,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
       const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
       const fill = v >= 0 ? '217,83,79' : '47,111,219';
       const label = `${condLabel(k)}の日×末尾${t === 'z' ? 'ゾロ目' : t}: 平均${signedMai(v)} 勝率${Math.round((100 * c.wins) / c.n)}%(${c.wins}勝/${c.n}台)`; // 他の表と同じ「n%(n勝/n台)」にそろえる
-      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="9" fill="${alpha > 0.55 ? '#fff' : '#222'}">${v > 0 ? '+' : ''}${v}</text></g>`;
+      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="${String(v).length + (v > 0 ? 1 : 0) >= 5 ? 7 : 9}" fill="${alpha > 0.55 ? '#fff' : '#222'}">${v > 0 ? '+' : ''}${v}</text></g>`; // 26px の枠に「+1234」「-1234」(5字)は9pxだと隣へはみ出す。5字以上は7pxに縮める
     });
   });
   const sel = cols.indexOf(cond);
