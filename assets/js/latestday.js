@@ -108,7 +108,7 @@ export function latestDayList(list) {
       const unit = Number(w?.unit_count);
       item.unitCount = unit;
       item.winCount = Number(w?.win_count);
-      item.win = unit > 0 && Number.isFinite(item.winCount) && w?.win_count != null ? item.winCount / unit : null;
+      item.win = unit > 0 && Number.isFinite(item.winCount) && w?.win_count != null && w.win_count !== '' ?item.winCount / unit : null;
     });
     // 値がある店を多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
     const diff = (i) => (okNum(i.row.avg_diff) ? Number(i.row.avg_diff) : null); // NaN は「値なし」(並びが崩れない)

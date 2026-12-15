@@ -99,7 +99,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     cols.forEach((k, i) => {
       const x = LW + i * CW, c = all[k][t], v = avgOf(c);
       if (v === null) {
-        g += `<rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="#eee" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="8" fill="#777">なし</text>`;
+        g += `<g><title>該当なし</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="#eee" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="8" fill="#777">－</text></g>`; // 26px の枠に「該当なし」(4字)は入らず隣へはみ出す。枠内は「－」、語は title で「該当なし」
         return;
       }
       const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
