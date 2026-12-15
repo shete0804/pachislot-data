@@ -84,9 +84,9 @@ export function kishuMonthCard(free, full = null, series = {}) {
 
 export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
 
-// 仕様書 B: 機種タブの左端「総合」。機種名は左、平均差枚(1台1日)、期間は初期180日。日数は実際にある日数を書く
+// 仕様書 B: 機種タブの左端「総合」。機種名は左、平均差枚(1台1日)。初期は「総合」(全期間・仕様書 2026-12-15 で180日から変更。store.js の totalPeriod と同じ)。日数は実際にある日数を書く
 const TOTAL_HEAD = ['機種', '平均差枚', '平均G', '台数', '推移'];
-export function kishuTotalCard(data, period = 180, full = null) {
+export function kishuTotalCard(data, period = 'all', full = null) {
   const rows = (full && period !== 'all' ? full.rate : data) || [];
   const since = period === 'all' ? '' : daysAgo(period);
   const list = rows.map(([name, days]) => {
