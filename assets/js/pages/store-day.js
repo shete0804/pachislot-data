@@ -57,7 +57,7 @@ function bestCard(best) {
   const group = (name, list) => (list.length
     ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '');
   const body = group('機種', items.filter((i) => !isTail(i))) + group('末尾', items.filter(isTail));
-  return card('data', 'best', title, body || '<p class="state">この日の強かった機種・末尾はありません</p>');
+  return card('data', 'best', title, body || '<p class="state">この日の強かった機種・末尾のデータがありません</p>');
 }
 
 function sameDayCard(number, days, date) {
