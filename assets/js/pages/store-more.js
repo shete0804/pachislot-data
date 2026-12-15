@@ -352,6 +352,7 @@ const NEAR_DAYS = 7;
 async function nearAnniversaryRecords(store, stores) {
   if (!store.anniversary_date) return []; // 周年日が無い店は比較しない(落ちない)
   const [m, d] = store.anniversary_date.split('-').map(Number);
+  if (!Number.isFinite(m) || !Number.isFinite(d)) return []; // 形が崩れた日付で Invalid Date・「NaN-NaN」を作らない
   const near = new Set(Array.from({ length: NEAR_DAYS * 2 + 1 }, (_, i) => toMMDD(new Date(2024, m - 1, d + i - NEAR_DAYS))));
   const groups = new Map();
   for (const s of stores) {

@@ -2,7 +2,7 @@
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // 11×11 の表はスマホに入らないので、日付の条件をボタンで選び、台番末尾の11行を出す。
 import { paywallBox } from '../paywall.js';
-import { escapeHtml } from '../format.js';
+import { escapeHtml, signedMai } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, locked, table } from './store-parts.js';
@@ -65,7 +65,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     const plus = r.avg >= 0;
     const x = plus ? 100 : 100 - w;
     const color = plus ? '#d9534f' : '#2f6fdb';
-    return `<svg viewBox="0 0 200 14" width="100%" height="14" preserveAspectRatio="none" role="img" aria-label="平均差枚 ${r.avg}枚" style="display:block"><rect x="${x}" y="1" width="${w}" height="12" rx="2" fill="${color}"/><line x1="100" y1="0" x2="100" y2="14" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+    return `<svg viewBox="0 0 200 14" width="100%" height="14" preserveAspectRatio="none" role="img" aria-label="平均差枚 ${signedMai(r.avg)}" style="display:block"><rect x="${x}" y="1" width="${w}" height="12" rx="2" fill="${color}"/><line x1="100" y1="0" x2="100" y2="14" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
   };
   const graph = `<div class="tail-graph" style="display:flex;flex-direction:column;gap:8px">${rows.map((r) => `
     <div style="display:flex;align-items:center;gap:8px">
