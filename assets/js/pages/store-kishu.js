@@ -160,7 +160,9 @@ function rateList(rows, index, period) {
   if (!machines.length) return `${weekdayPick()}<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
   // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める
-  const choices = machines.map((m, i) => { const nm = m.name == null || m.name === '' ? '該当なし' : String(m.name); return [i, `${i + 1}位 ${nm}`, nm]; }) // 機種名が欠けても「undefined」・fold の落ちを出さない.sort((a, b) => byKana(a[2], b[2]));
+  // 機種名が欠けても「undefined」・fold の落ちを出さない
+  const choices = machines.map((m, i) => { const nm = m.name == null || m.name === '' ? '該当なし' : String(m.name); return [i, `${i + 1}位 ${nm}`, nm]; })
+    .sort((a, b) => byKana(a[2], b[2]));
   return `<input type="search" class="filter rate-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
   ${weekdayPick()}
   <label class="ward-pick"><span>機種</span><select class="rate-select" data-all="${escapeHtml(JSON.stringify(choices))}" data-now="${at}">${rateOptions(choices, at, '')}</select></label>${rateBody(machines[at], at + 1)}`;
