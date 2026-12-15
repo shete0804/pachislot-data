@@ -1,7 +1,7 @@
 // 店ページの台番・末尾タブ: 台番別の累計(無料の見本。ログイン不要)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認なしで呼んでよい
 // (台番末尾×日付末尾の分析は別ファイルで有料のまま)。
-import { escapeHtml, signedMai } from '../format.js';
+import { escapeHtml, nameText, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { matchingPatterns } from '../events.js';
 import { byKana, fold, tokensOf } from '../search.js';
@@ -216,10 +216,10 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   const rows = list.map(({ unit, current, past }) => {
     const v = valueOf(current, metric);
     // 入れ替えがあった台は、前の機種の分を下に区切って出す
-    const old = past.map((s) => `<small class="unit-past">前: ${escapeHtml(s.machine)}(${md(s.from)}〜${md(s.to)}) ${
+    const old = past.map((s) => `<small class="unit-past">前: ${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${
       text(valueOf(s, metric), metric)}</small>`).join('');
     const since = past.length ? `<small>${md(current.from)}〜</small>` : '';
-    return [escapeHtml(String(unit)), `${text(v, metric)}${bar(v)}`, `${escapeHtml(current.machine)}${since}${old}`];
+    return [escapeHtml(String(unit)), `${text(v, metric)}${bar(v)}`, `${nameText(current.machine)}${since}${old}`];
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
     <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>

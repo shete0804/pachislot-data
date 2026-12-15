@@ -2,7 +2,7 @@
 // 勝ち = その日の平均差枚が0以上(next-target.js と同じ)。会員の日別は負の日も実数で入っている。
 // ここは計算と描画だけで、データは読まない(呼ぶ側が会員確認のあとで読んだ日別を渡す)。
 import { matchingPatterns } from './events.js';
-import { escapeHtml, toISODate, toMMDD } from './format.js';
+import { escapeHtml, nameText, toISODate, toMMDD } from './format.js';
 import { paywallBox } from './paywall.js';
 import { colored, locked, round1, toDate } from './pages/store-parts.js';
 
@@ -75,7 +75,7 @@ const annivText = (store) => { // 形が崩れた日付で「NaN/NaN」を出さ
 
 // a, b = { store, stats }
 export function compareHtml(a, b) {
-  const head = [escapeHtml(a.store.name), escapeHtml(b.store.name)];
+  const head = [nameText(a.store?.name), nameText(b.store?.name)]; // 店名が欠けても表の見出しを空欄にしない(仕様書 A-3)
   const sa = a.stats;
   const sb = b.stats;
   const rate = (key) => ['勝率', ...pair(key, (s) => s.rate, rateCell, sa, sb)];

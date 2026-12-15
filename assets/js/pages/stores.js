@@ -3,7 +3,7 @@
 // 店と県は今のサイト(index.html)と同じ DB の stores。市区は店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。
 import { fetchAllStores, fetchStoreNumbers } from '../api.js';
 import { moreList } from '../components.js';
-import { escapeHtml } from '../format.js';
+import { escapeHtml, nameText } from '../format.js';
 import { tier } from '../tier.js';
 import { currentPosition, distanceKm, kmText } from '../geo.js';
 import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
@@ -127,8 +127,8 @@ function daysHtml({ anniversary_date: anniv, event_days: events }) {
 function storeRow(store, withPref = false) {
   const tag = store.no ? 'a' : 'div';
   return `<${tag} class="result${store.no ? '' : ' result--off'}"${store.no ? ` href="${storeUrl(store.no)}"` : ''}>
-    <span class="result__name">${escapeHtml(store.name)}</span>
-    ${store.ward ? `<span class="result__area">${escapeHtml(withPref ? `${store.pref} ${store.ward}` : store.ward)}</span>` : ''}${daysHtml(store)}
+    <span class="result__name">${nameText(store.name)}</span>
+    ${store.ward ? `<span class="result__area">${escapeHtml(withPref ? [store.pref, store.ward].filter(Boolean).join(' ') : store.ward)}</span>` : ''}${daysHtml(store)}
   </${tag}>`;
 }
 
