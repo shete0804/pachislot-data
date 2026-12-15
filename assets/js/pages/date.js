@@ -99,7 +99,10 @@ function readDate() {
   };
 }
 
-// 指定の月日の前後 span 日に周年がある店(年またぎも入る)
+// 「前回」を数える基準は今日まで(未来の日から数えると記録が無く「該当なし」になる)
+const upto = (d) => (d > today() ? today() : d);
+
+// 指定の月日の前後 span 日に周年がある店(年またぎも入る)。周年でなければ、その期間に当たる特定日の店も出す
 function dateCondition({ month, day, span }) {
   const wanted = new Set(range(-span, span).map((i) => {
     const d = new Date(2024, month - 1, day + i);
@@ -115,7 +118,7 @@ function dateCondition({ month, day, span }) {
       if (wanted.has(store.anniversary_date)) return pickAnniversary(store);
       for (const d of days) {
         const patterns = matchingPatterns(store.event_days, d);
-        if (patterns.length) return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, d) };
+        if (patterns.length) return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, upto(d)) };
       }
       return null;
     },

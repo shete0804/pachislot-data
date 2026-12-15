@@ -92,7 +92,11 @@ function recentHtml(recs, unit) {
   if (!recs.length) return `<div class="card__recent card__recent--none">${unit === '年' ? '過去の周年日の記録なし' : '過去の同じ条件の日の記録なし'}</div>`;
   // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).length;
-  return `<div class="card__recent">直近${valued || recs.length}${unit} ${periodText(recs)}${miniBars(recs)}</div>`;
+  // 記録の行はあるが差枚が1日も取れていない店(マイナスの日は非公開で空): 「該当なし」でなく、日数と理由を出す
+  if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 未取得<small class="recent-sample">(${recs.length}日分の記録はあるが差枚の値が空)</small></div>`;
+  // 一部の日だけ空のときは、取れた日数との差を小さく添える
+  const gap = recs.length - valued;
+  return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}日は差枚未取得)</small>` : ''}${miniBars(recs)}</div>`;
 }
 
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, recent, summary, href }
