@@ -60,8 +60,8 @@ let current = { units: [], sort: 'diff', machine: '' };
 function unitRows(list) {
   const max = Math.max(1, ...list.map((u) => (Number.isFinite(Number(u.diff)) ? Math.abs(Number(u.diff)) : 0))); // 非数が1台あっても棒の長さを NaN にしない
   return list.map((u) => [
-    escapeHtml(String(u.unit)),
-    escapeHtml(u.machine),
+    u.unit == null || u.unit === '' ? '該当なし' : escapeHtml(String(u.unit)), // 台番・機種名が欠けても空欄・「undefined」にしない
+    u.machine == null || u.machine === '' ? '該当なし' : escapeHtml(String(u.machine)),
     u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff)) ? '該当なし' : `${colored(u.diff)}${barHtml(u.diff, max)}`,
     u.g === null || u.g === undefined || u.g === '' || !Number.isFinite(Number(u.g)) ? '該当なし' : `${Number(u.g).toLocaleString('ja-JP')}G`,
     payout(u),

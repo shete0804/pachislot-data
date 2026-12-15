@@ -2,7 +2,7 @@
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
-import { moreList, storeCard } from '../components.js';
+import { moreList, noDataBox, storeCard } from '../components.js';
 import { SORT_NOTE, figureFor, groupGrade, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
@@ -75,6 +75,23 @@ const patternCondition = (key, label, title, test) => ({
 });
 
 const exact = (text) => (p) => p === text;
+
+// 曜日: その曜日が特定日に設定されていない店も含めて、県の全店を出す(その曜日の過去の結果で並べる)。
+// 特定日に設定がある店(第3土曜日など)はその日の記録、設定が無い店は「その曜日」全部の記録
+const weekCondition = (i) => {
+  const text = `${DOW[i]}曜日`;
+  return {
+    key: `w${i}`,
+    label: DOW[i],
+    title: text,
+    pick(store) {
+      const own = patternsOf(store).filter((p) => p.endsWith(text));
+      const patterns = own.length ? own : [text];
+      const next = nextPatternDate(patterns, today());
+      return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, next) };
+    },
+  };
+};
 
 // 月日指定(classic.html の周年日検索と同じ選択肢)。URLは #date/月日4桁/前後の日数/下限
 const SPANS = [0, 3, 7, 14];
@@ -171,7 +188,7 @@ const TABS = [
     groups: [{
       className: 'chips--week',
       // 「土曜日」には第N・最終の土曜日も入る
-      conditions: [1, 2, 3, 4, 5, 6, 0].map((i) => patternCondition(`w${i}`, DOW[i], `${DOW[i]}曜日`, (p) => p.endsWith(`${DOW[i]}曜日`))),
+      conditions: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
     }],
     preferred: () => range(0, 6).map((i) => `w${(today().getDay() + i) % 7}`),
   },
@@ -185,7 +202,6 @@ app.insertAdjacentHTML('beforeend', `
     <h2 class="cal-fold__title">📅 カレンダー</h2>
     <div id="calendar"></div>
   </section>
-  <hr class="cal-divider" style="border:0;border-top:2px solid #ddd;margin:20px 0 12px">
   <h2 class="cond-heading">条件で探す</h2>
   <div class="tiers">
     ${tier('kind', '種類', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
@@ -330,7 +346,10 @@ async function render() {
       // 「n位/m店」の m は、順位の札が付く店(並び順の値がある店)だけ数える
       const ranked = sorted.filter((t) => sortValue[sortKey](t) != null).length;
       cardsBox.innerHTML = '';
-      moreList(cardsBox, sorted.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey)), storeCard);
+      // 並び順の値がある店だけカードにする。値が無い店(差枚が未取得・記録なし)は下に店名だけまとめる
+      const withValue = sorted.filter((t) => sortValue[sortKey](t) != null);
+      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey)), storeCard);
+      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[sortKey](t) == null).map((t) => t.store.name)));
       list.querySelector('.sort-note').textContent = `${pref} ${targets.length}店・${SORT_NOTE[sortKey]}`;
     };
     list.querySelector('.chips').addEventListener('click', (event) => {

@@ -894,3 +894,8 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .nodata-box { margin: 10px 2px; font-size: 13px; }
 .nodata-box summary { cursor: pointer; color: var(--muted, #666); padding: 6px 0; }
 .nodata-names { margin: 4px 0 0; line-height: 1.7; color: var(--muted, #666); }
+
+/* 日付条件モード: 区切り線を減らす(見出しの余白だけで区切る) */
+.cond-heading { border-top: 0; padding-top: 0; margin-top: 22px; }
+.cal-fold__title { border-bottom: 0; padding-bottom: 4px; }
+.cond-heading ~ .tiers .tier { border-bottom: 0; }

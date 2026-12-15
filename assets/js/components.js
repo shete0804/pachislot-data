@@ -175,6 +175,15 @@ export function storeCard(card) {
   </article>`;
 }
 
+// 値が無い店(差枚を公開しない・未取得・記録なし)は、カードを並べず店名だけ折りたたんで下にまとめる。要素の配列(0店なら空)
+export function noDataBox(names) {
+  if (!names.length) return [];
+  const box = document.createElement('details');
+  box.className = 'nodata-box';
+  box.innerHTML = `<summary>データなしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => escapeHtml(n ?? '')).join('、')}</p>`;
+  return [box];
+}
+
 // 最初の step 件を出し、「もっと見る」で step 件ずつ足す
 export function moreList(root, items, render, step = 10) {
   const list = document.createElement('div');

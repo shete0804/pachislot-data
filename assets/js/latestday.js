@@ -1,7 +1,7 @@
 // ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
 // 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
 import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
-import { diffNumberHtml, moreList, storeCard } from './components.js';
+import { diffNumberHtml, moreList, noDataBox, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
 import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
@@ -132,12 +132,7 @@ export function latestDayList(list) {
       const withValue = sorted.filter((item) => get(item) != null);
       const noValue = sorted.filter((item) => get(item) == null);
       moreList(cardsBox, withValue, (item) => card(item, numbers, key));
-      if (noValue.length) {
-        const box = document.createElement('details');
-        box.className = 'nodata-box';
-        box.innerHTML = `<summary>データなしの店(${noValue.length}店)</summary><p class="nodata-names">${noValue.map((i) => escapeHtml(i.store.name ?? '')).join('、')}</p>`;
-        cardsBox.append(box);
-      }
+      cardsBox.append(...noDataBox(noValue.map((i) => i.store.name)));
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-sort]');

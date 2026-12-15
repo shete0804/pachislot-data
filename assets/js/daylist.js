@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { diffNumberHtml, moreList, recentGrade, storeCard } from './components.js';
+import { diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
@@ -234,7 +234,10 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       const sorted = sortTargets(targets, key);
       const ranked = sorted.filter((t) => sortValue[key](t) != null).length;
       cardsBox.innerHTML = '';
-      moreList(cardsBox, sorted.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key)), storeCard);
+      // 並び順の値がある店だけカードにする。値が無い店(差枚が未取得・記録なし)は下に店名だけまとめる
+      const withValue = sorted.filter((t) => sortValue[key](t) != null);
+      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key)), storeCard);
+      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => t.store.name)));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
       const hint = list.querySelector('.sort-hint');

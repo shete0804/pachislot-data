@@ -25,8 +25,9 @@ export function unitChart(list) {
     const cls = u.diff >= 0 ? 'chart-bar--plus' : 'chart-bar--minus';
     return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit}番 ${signedMai(u.diff)}</title></rect>`;
   }).join('');
-  const first = list[0].unit;
-  const last = list[list.length - 1].unit;
+  const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : u.unit); // 台番が欠けても「undefined」を出さない
+  const first = unitName(list[0]);
+  const last = unitName(list[list.length - 1]);
   return `<div class="day-chart" role="img" aria-label="台番ごとの差枚の棒グラフ(台番順)">
     <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
       <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}

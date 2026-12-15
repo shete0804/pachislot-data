@@ -39,7 +39,7 @@ export function summaryCard(units) {
   const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || Number(a.unit) - Number(b.unit));
   const top = sorted[0];
   const low = sorted[sorted.length - 1];
-  const unitLine = (name, u) => `<li><b>${name}</b> ${escapeHtml(String(u.unit))}番 ${escapeHtml(u.machine)} ${colored(u.diff)}</li>`;
+  const unitLine = (name, u) => `<li><b>${name}</b> ${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${u.machine == null || u.machine === '' ? '該当なし' : escapeHtml(String(u.machine))} ${colored(u.diff)}</li>`; // 台番・機種名が欠けても「undefined番」・空欄にしない
 
   const even = byMachine(units)
     .filter((m) => m.units >= MIN_UNITS)

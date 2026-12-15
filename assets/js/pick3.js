@@ -33,14 +33,15 @@ const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: wi
 const gradable = (t) => valuedDays(t).length >= GRADE_MIN_DAYS;
 
 // here の近くから半径を広げて、候補を最大3店返す。{ picks, radius }
-export async function choosePicks(stores, here, today) {
+export async function choosePicks(stores, here, today, fixedRadius) {
   const near = todayTargets(stores, today)
     .map((t) => ({ ...t, km: distanceKm(here.lat, here.lng, t.store.lat, t.store.lng) }))
     .sort((a, b) => a.km - b.km);
   const done = new Map();
   let picks = [];
-  let radius = RADII.at(-1);
-  for (radius of RADII) {
+  const radii = fixedRadius ? [fixedRadius] : RADII; // 距離を選んだときは、その範囲だけ
+  let radius = radii.at(-1);
+  for (radius of radii) {
     const fresh = near.filter((t) => t.km <= radius && !done.has(t.store.slug));
     if (fresh.length) await rankByLast(fresh);
     fresh.forEach((t) => done.set(t.store.slug, t));
@@ -79,12 +80,15 @@ const lockBox = (count) => paywallBox(
 );
 
 export function pickHtml(picks, radius, today, numbers, isMember) {
-  if (!picks.length) return `<p class="state">${radius}km以内に、今日が周年日・特定日で直近の記録がある店はありません</p>`;
+  if (!picks.length) return `<p class="state">${radius}km以内は該当なし</p>`;
   const shown = isMember ? picks : picks.slice(0, 1);
   const cards = shown.map((t, i) => storeCard(cardOf(t, i, today, numbers))).join('');
   const lock = !isMember && picks.length > 1 ? lockBox(picks.length - 1) : '';
-  return `<p class="list-sub">現在地から${radius}km以内・今日が周年日か特定日・直近の勝率が高い順</p><div class="card-grid">${cards}</div>${lock}`;
+  return `<div class="card-grid">${cards}</div>${lock}`;
 }
+
+const KM_CHOICES = [5, 10, 15, 30, 50, 100];
+const kmSelectHtml = (km) => `<label class="pick3__km">現在地から <select class="pick3__select" aria-label="距離">${KM_CHOICES.map((k) => `<option value="${k}"${k === km ? ' selected' : ''}>${k}km</option>`).join('')}</select></label>`;
 
 // 入れ物 box に「現在地から探す」ボタンと結果を出す
 export function pickThreeView(box) {
@@ -105,16 +109,24 @@ export function pickThreeView(box) {
       if (mine === seq) out.innerHTML = '<p class="state">現在地を取得できませんでした(端末の位置情報の許可を確認してください)</p>';
       return;
     }
-    out.innerHTML = '<p class="state">探しています…</p>';
-    try {
-      const today = new Date();
-      const [stores, numbers] = await Promise.all([once('pick3-stores', fetchAllStores), fetchStoreNumbers()]);
-      const { picks, radius } = await choosePicks(stores, here, new Date(today.getFullYear(), today.getMonth(), today.getDate()));
-      if (mine !== seq) return;
-      out.innerHTML = pickHtml(picks, radius, today, numbers, member);
-    } catch (error) {
-      console.error(error);
-      if (mine === seq) out.innerHTML = '<p class="state">読み込めませんでした</p>';
-    }
+    // 距離のプルダウン(初期15km)を出し、変えるたびにその範囲で探し直す
+    out.innerHTML = `${kmSelectHtml(15)}<div class="pick3__list"></div>`;
+    const list = out.querySelector('.pick3__list');
+    const run = async (km) => {
+      const my = ++seq;
+      list.innerHTML = '<p class="state">探しています…</p>';
+      try {
+        const today = new Date();
+        const [stores, numbers] = await Promise.all([once('pick3-stores', fetchAllStores), fetchStoreNumbers()]);
+        const { picks, radius } = await choosePicks(stores, here, new Date(today.getFullYear(), today.getMonth(), today.getDate()), km);
+        if (my !== seq) return;
+        list.innerHTML = pickHtml(picks, radius, today, numbers, member);
+      } catch (error) {
+        console.error(error);
+        if (my === seq) list.innerHTML = '<p class="state">読み込めませんでした</p>';
+      }
+    };
+    out.querySelector('.pick3__select').addEventListener('change', (e) => run(Number(e.target.value)));
+    run(15);
   });
 }
