@@ -92,7 +92,7 @@ async function load(app, number) {
     dayNav(number, prev, next),
   ];
   if (!day) {
-    parts.push('<p class="state">該当なし</p>');
+    parts.push('<p class="state">この日のデータがありません</p>'); // 他の「〜のデータがありません」と言い方をそろえる
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
     const [wins, units, best, total] = report?.[date] || [];
