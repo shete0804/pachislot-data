@@ -43,6 +43,6 @@ export function distCard(dist, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-dist="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
   const shown = dist?.[period];
   const content = shown ? body(shown, period)
-    : `<p class="state">${period === 'all' ? '' : `直近${period}日の`}台ごとのデータがありません</p>`;
+    : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}の台ごとのデータがありません</p>`; // 「全期間の」を落とさない(他の画面と文をそろえる)
   return card('data', 'diff-dist', '📈 差枚の分布', `${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${content}`);
 }
