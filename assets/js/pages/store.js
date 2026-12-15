@@ -156,7 +156,7 @@ function patternEntries(store, days, annivValues) {
     .sort((a, b) => (score(a) === score(b) ? 0 : score(b) - score(a))); // 値なし同士(-Infinity - -Infinity)が NaN にならない
   if (store.anniversary_date) {
     const [m, d] = store.anniversary_date.split('-').map(Number);
-    const recs = all.filter((r) => r.date.slice(5) === store.anniversary_date);
+    const recs = all.filter((r) => String(r.date ?? '').slice(5) === store.anniversary_date); // 日付の欠けた行で落ちない
     if (recs.length) entries.unshift({ label: Number.isFinite(m) && Number.isFinite(d) ? `周年日(${m}/${d})の履歴` : '周年日の履歴', recs, anniv: true }); // 形が崩れた日付で「NaN/NaN」を出さない
   }
   return entries.map((e, id) => ({ ...e, id }));
@@ -203,7 +203,7 @@ async function togglePanel(button, build) {
   } catch (error) {
     console.error(error);
     panel.dataset.open = '0';
-    panel.innerHTML = '<p class="state">読み込みに失敗しました。もう一度押してください</p>';
+    panel.innerHTML = '<p class="state">読み込めませんでした。もう一度押してください</p>';
   }
 }
 

@@ -57,7 +57,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   const next = nextTarget(store);
   // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少なければ「N日分」と書く(例: 180日 → 4日分)
   const spanText = (actual) => (Number.isFinite(span) && actual !== null && actual !== '' && Number.isFinite(Number(actual)) && Number(actual) >= 0 && Number(actual) < span // 日が0日でも「180日」と書かず「0日分」(日数は実際の日数)
-    ? `直近${actual}日` : (Number.isFinite(span) ? `直近${span}日` : spanName(span)));
+    ? `${Number(actual)}日分` : (Number.isFinite(span) ? `直近${span}日` : spanName(span)));
   // 強い末尾は、偶然では起きにくい日数(偶然の確率1%未満)に入った時だけ出す。末尾が偶然に入る割合は約1.1%(全店の実測)。
   // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
