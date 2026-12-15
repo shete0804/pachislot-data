@@ -2,7 +2,7 @@
 // 台番グラフ: 台番順に並べた差枚の棒(横にスクロール)。末尾グラフ: 末尾ごとの平均差枚の横棒。
 import { hasNoDiff } from './store-day-machines.js';
 import { card } from './store-parts.js';
-import { signedMai } from '../format.js';
+import { escapeHtml, signedMai } from '../format.js';
 
 const BAR_W = 7;
 const CHART_H = 140;
@@ -23,9 +23,9 @@ export function unitChart(list) {
     const h = Math.max(1, Math.round((Math.abs(u.diff) / max) * (mid - 2)));
     const y = u.diff >= 0 ? mid - h : mid;
     const cls = u.diff >= 0 ? 'chart-bar--plus' : 'chart-bar--minus';
-    return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit}番 ${signedMai(u.diff)}</title></rect>`;
+    return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit == null || u.unit === '' ? '台番なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
   }).join('');
-  const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : u.unit); // 台番が欠けても「undefined」を出さない
+  const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : escapeHtml(String(u.unit))); // 台番が欠けても「undefined」を出さない
   const first = unitName(list[0]);
   const last = unitName(list[list.length - 1]);
   return `<div class="day-chart" role="img" aria-label="台番ごとの差枚の棒グラフ(台番順)">
@@ -38,7 +38,8 @@ export function unitChart(list) {
 export function tailChart(list) {
   const groups = new Map();
   for (const u of list) {
-    const tail = String(u.unit).slice(-1);
+    const tail = String(u.unit ?? '').slice(-1);
+    if (!/^\d$/.test(tail)) continue; // 台番が欠けた台を「末尾d」「末尾」にしない(まとめカードと同じ)
     if (!groups.has(tail)) groups.set(tail, []);
     groups.get(tail).push(u.diff);
   }
