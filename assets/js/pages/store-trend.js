@@ -31,7 +31,7 @@ function bars(recs) {
       if (!hit.length) return row(label, 0, '該当なし');
       const wins = hit.filter((r) => r.win).length;
       const rate = Math.round((100 * wins) / hit.length);
-      return row(label, rate, `勝率${rate}%<small>(${wins}勝/${hit.length}日)</small>`);
+      return row(label, rate, `${rate}%<small>(${wins}勝/${hit.length}日)</small>`);
     }).join('')}</ul>`).join('');
 }
 

@@ -163,7 +163,7 @@ const bestOfDay = (report, date, kind = 'machine') => {
 // 仕様書 B(T365): 優秀回数をグラフでも見る。日ごとの優秀機種(末尾)の数を、古い日→新しい日の順に棒で出す(最大30日分。実際の日数を書く)
 const countOfDay = (report, date, kind) => {
   const isTail = (s) => s.slice(1).startsWith('末尾');
-  return ((report || {})[date]?.[2] || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s))).length;
+  return String((report || {})[date]?.[2] ?? '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s))).length;
 };
 const dayBars = (report, dates, kind) => {
   const shown = dates.slice(0, 30).reverse();

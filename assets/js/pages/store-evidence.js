@@ -86,7 +86,7 @@ export function lockedEvidenceCard(counts, store) {
   const dummy = [locked('██████', '', ''), locked('+███', '枚'), locked('-███', '枚', 'minus'), locked('██', '%', ''), locked('█', '回', '')];
   const rows = ordered(counts, store).map(({ item: [label, md, ud], next }) => {
     const times = [md ? `機種${md}回` : '', ud ? `台番${ud}回` : ''].filter(Boolean).join('・');
-    return `${heading(label, next, ` 過去${times}`)}${table(MACHINE_HEAD, [dummy, dummy])}`;
+    return `${heading(label, next, times ? ` 過去${times}` : '')}${table(MACHINE_HEAD, [dummy, dummy])}`;
   });
   return card('anniv', 'evidence', TITLE, rows.join('') + paywallBox('強かった機種・末尾・台番を見る'));
 }
