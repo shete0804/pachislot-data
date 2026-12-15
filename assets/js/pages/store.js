@@ -130,10 +130,10 @@ function patternCard(entry, count) {
   const freeRecs = recs.slice(0, free);
   // 勝率の日数は、差枚が取れた日だけ(店の成績・今日明日のカードと同じ数え方。取れていない日を負けに数えない)
   const rateOf = (recs) => plusOf(recs.filter((r) => value(r) > 0).length, recs.filter((r) => value(r) !== null).length);
-  const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], [
-    [`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)],
-    [`直近${shown.length}${unit}`, plusAvg(shown), avgHtml(shown), rateOf(shown)],
-  ]);
+  const summaryRows = [[`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)]];
+  // 記録が少なく2行が同じ範囲(例: 直近2回と直近2回)になるときは、同じ行を2つ並べない
+  if (shown.length !== freeRecs.length) summaryRows.push([`直近${shown.length}${unit}`, plusAvg(shown), avgHtml(shown), rateOf(shown)]);
+  const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], summaryRows);
   const thisYear = new Date().getFullYear();
   const list = shown.map((r) => {
     const date = toDate(r.date);

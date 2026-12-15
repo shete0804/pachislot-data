@@ -189,7 +189,7 @@ export function noDataBox(names) {
   if (!names.length) return [];
   const box = document.createElement('details');
   box.className = 'nodata-box';
-  box.innerHTML = `<summary>データなしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => (n == null || n === '' ? '該当なし' : escapeHtml(n))).join('、')}</p>`;
+  box.innerHTML = `<summary>該当なしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => (n == null || n === '' ? '該当なし' : escapeHtml(n))).join('、')}</p>`;
   return [box];
 }
 

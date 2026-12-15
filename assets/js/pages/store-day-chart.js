@@ -7,11 +7,16 @@ import { escapeHtml, signedMai } from '../format.js';
 const BAR_W = 7;
 const CHART_H = 140;
 
+// 台番の数。欠けている・数でない台は Infinity(末尾へ回す)
+const unitNo = (u) => (u.unit == null || u.unit === '' || !Number.isFinite(Number(u.unit)) ? Infinity : Number(u.unit));
+
 // 台番順(数字として小さい順)で、差枚がある台だけ
 export function chartUnits(units) {
   if (hasNoDiff(units)) return [];
   return units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))) // NaN・文字の差枚は棒にも平均にも混ぜない
-    .map((u) => ({ ...u, diff: Number(u.diff) })).sort((a, b) => (Number(a.unit) || 0) - (Number(b.unit) || 0)); // 台番が欠けた台で比較が NaN にならない
+    .map((u) => ({ ...u, diff: Number(u.diff) }))
+    // 台番が欠けた・数でない台は末尾へ(先頭に来て「該当なし 〜 N」にならない。Infinity 同士の引き算 NaN も避ける)
+    .sort((a, b) => { const na = unitNo(a); const nb = unitNo(b); return na === nb ? 0 : na < nb ? -1 : 1; });
 }
 
 export function unitChart(list) {
