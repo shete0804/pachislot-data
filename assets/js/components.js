@@ -90,6 +90,13 @@ export function miniBars(recs) {
 // 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
 // key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
+// 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(±400枚で端)、rate: 左から伸びる棒(50%が真ん中)
+export function barHtml(kind, v) {
+  if (v == null || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>';
+  const n = Number(v);
+  if (kind === 'rate') return `<span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${n >= 50 ? 'up' : 'down'}" style="width:${Math.min(Math.max(n, 0), 100)}%"></i></span>`;
+  return `<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${(Math.min(Math.abs(n) / 400, 1) * 50).toFixed(1)}%"></i></span>`;
+}
 const gaugeNum = (v) => `<b class="gauge__num ${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(Math.round(Number(v)))}</b>`;
 function gaugeDiff(label, v, sub) {
   if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge"><span class="gauge__label">${label}</span><b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span>${sub ? `<small class="gauge__sub">${sub}</small>` : ''}</div>`;

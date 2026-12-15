@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
+import { barHtml, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
@@ -158,7 +158,7 @@ function extraLine(t, key) {
 export function figureFor(t, key) {
   if (key === 'win') {
     if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
-    return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">勝率 ${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>`;
+    return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">勝率 ${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
   }
   if (key === 'avg') {
     const v = sortValue.avg(t);
@@ -171,13 +171,13 @@ export function figureFor(t, key) {
     const yearly = ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5));
     const span = !ds.length ? '' : yearly ? `${ds[0].slice(0, 4)}〜${ds[ds.length - 1].slice(0, 4)}年` : `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}`;
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
-    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}回平均)` : '直近6回平均'}</span>`;
+    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}回平均)` : '直近6回平均'}</span>${barHtml('diff', v)}`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
   if (!t.last) return '<span class="pill">前回の平均差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(lv);
-  return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>`;
+  return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>${barHtml('diff', finiteOrNull(lv))}`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {

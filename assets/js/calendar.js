@@ -89,9 +89,10 @@ function cell(date, today, stores, best, withMonth) {
   const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${withMonth ? `${date.getMonth() + 1}/` : ''}${date.getDate()}</b>
-      ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : ''}
-      ${special ? `<span class="cal__all">特定${special}店</span>` : ''}
-      ${top == null ? '' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
+      ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
+      ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : '<span class="cal__anniv cal__blank" aria-hidden="true">&nbsp;</span>'}
+      ${special ? `<span class="cal__all">特定${special}店</span>` : '<span class="cal__all cal__blank" aria-hidden="true">&nbsp;</span>'}
+      ${top == null ? '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
     </a>`;
 }
 

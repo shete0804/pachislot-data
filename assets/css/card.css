@@ -881,8 +881,8 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .gauge__label { font-size: 11px; color: var(--muted, #666); }
 .gauge__num { font-size: 18px; line-height: 1.2; white-space: nowrap; }
 .gauge__num--none { font-size: 14px; color: #6b7280; font-weight: 400; }
-.gauge__bar { position: relative; display: block; height: 6px; border-radius: 3px; background: #e5e7eb; overflow: hidden; }
-.gauge__bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #9ca3af; } /* 真ん中(0枚 / 勝率50%) */
+.gauge__bar { position: relative; display: block; height: 8px; margin: 3px 0; border-radius: 4px; background: #e5e7eb; }
+.gauge__bar::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #111827; z-index: 1; } /* 真ん中(0枚 / 勝率50%)をはっきり */
 .gauge__fill { position: absolute; top: 0; bottom: 0; }
 .gauge__bar:not(.gauge__bar--rate) .gauge__fill--up { left: 50%; background: #16a34a; }
 .gauge__bar:not(.gauge__bar--rate) .gauge__fill--down { right: 50%; background: #dc2626; }
@@ -899,3 +899,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .cond-heading { border-top: 0; padding-top: 0; margin-top: 22px; }
 .cal-fold__title { border-bottom: 0; padding-bottom: 4px; }
 .cond-heading ~ .tiers .tier { border-bottom: 0; }
+
+.gauge__fill { border-radius: 4px; }
+.card__figure .gauge__bar { min-width: 84px; }
+
+/* カレンダー: 無い段は見えない空欄(周年・特定・前回最高の行を、どの日もそろえる) */
+.cal__blank { visibility: hidden; }
