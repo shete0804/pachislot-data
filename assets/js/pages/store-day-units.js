@@ -39,7 +39,7 @@ export function tailCard(units) {
     r.n ? `${Math.round((100 * r.wins) / r.n)}%(${r.wins}勝/${r.n}台)` : '該当なし',
   ]);
   return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
-    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番データがありません</p>');
+    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番ごとのデータがありません</p>');
 }
 
 // 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし
@@ -73,7 +73,7 @@ function unitBody(units, sort, machine = '') {
   // 機種別の表で機種名をタップすると、その機種の台だけに絞る(「全機種に戻す」で解除)
   const list = machine ? all.filter((u) => u.machine === machine) : all;
   const rows = unitRows(list);
-  if (!rows.length) return '<p class="state">この日の台番データがありません</p>';
+  if (!rows.length) return '<p class="state">この日の台番ごとのデータがありません</p>';
   const hasDiff = list.some((u) => u.diff != null);
   const buttons = hasDiff
     ? `<div class="chips" role="group" aria-label="並び替え">${Object.entries(SORTS)

@@ -874,3 +874,23 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .data-table--report th:nth-child(3) { width: 17%; }
 .data-table--report th:nth-child(4) { width: 35%; }
 .data-table--report td:nth-child(1) { text-align: left; padding-left: 6px; }
+
+/* 下のメーター(前回・平均・勝率)。名前・数字・棒の順に縦に並べ、横に等分 */
+.card__gauges { display: flex; gap: 10px; padding: 6px 12px 10px; }
+.gauge { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gauge__label { font-size: 11px; color: var(--muted, #666); }
+.gauge__num { font-size: 18px; line-height: 1.2; white-space: nowrap; }
+.gauge__num--none { font-size: 14px; color: #6b7280; font-weight: 400; }
+.gauge__bar { position: relative; display: block; height: 6px; border-radius: 3px; background: #e5e7eb; overflow: hidden; }
+.gauge__bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #9ca3af; } /* 真ん中(0枚 / 勝率50%) */
+.gauge__fill { position: absolute; top: 0; bottom: 0; }
+.gauge__bar:not(.gauge__bar--rate) .gauge__fill--up { left: 50%; background: #16a34a; }
+.gauge__bar:not(.gauge__bar--rate) .gauge__fill--down { right: 50%; background: #dc2626; }
+.gauge__bar--rate .gauge__fill { left: 0; }
+.gauge__bar--rate .gauge__fill--up { background: #16a34a; }
+.gauge__bar--rate .gauge__fill--down { background: #dc2626; }
+.gauge__sub { font-size: 10px; color: var(--muted, #666); white-space: nowrap; }
+
+.nodata-box { margin: 10px 2px; font-size: 13px; }
+.nodata-box summary { cursor: pointer; color: var(--muted, #666); padding: 6px 0; }
+.nodata-names { margin: 4px 0 0; line-height: 1.7; color: var(--muted, #666); }

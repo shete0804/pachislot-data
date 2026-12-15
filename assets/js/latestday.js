@@ -128,7 +128,16 @@ export function latestDayList(list) {
       sorted.forEach((item, i) => { item.rank = get(item) != null ? i + 1 : 0; });
       list.querySelector('.sort-note').textContent = `${pref}・${items.length}店・${SORT_LABEL[key]}`;
       cardsBox.innerHTML = '';
-      moreList(cardsBox, sorted, (item) => card(item, numbers, key));
+      // 値のある店だけカードにする。値が無い店(差枚を公開しない店・まだ取れていない店)は、カードを並べず下に店名だけまとめる
+      const withValue = sorted.filter((item) => get(item) != null);
+      const noValue = sorted.filter((item) => get(item) == null);
+      moreList(cardsBox, withValue, (item) => card(item, numbers, key));
+      if (noValue.length) {
+        const box = document.createElement('details');
+        box.className = 'nodata-box';
+        box.innerHTML = `<summary>データなしの店(${noValue.length}店)</summary><p class="nodata-names">${noValue.map((i) => escapeHtml(i.store.name ?? '')).join('、')}</p>`;
+        cardsBox.append(box);
+      }
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-sort]');

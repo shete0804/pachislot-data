@@ -89,17 +89,30 @@ export function miniBars(recs) {
 // 直近の実績
 // 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
 // key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
+const gaugeNum = (v) => `<b class="gauge__num ${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(Math.round(Number(v)))}</b>`;
+function gaugeDiff(label, v, sub) {
+  if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge"><span class="gauge__label">${label}</span><b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span>${sub ? `<small class="gauge__sub">${sub}</small>` : ''}</div>`;
+  const n = Number(v);
+  const w = Math.min(Math.abs(n) / 400, 1) * 50; // ±400枚で端まで
+  return `<div class="gauge"><span class="gauge__label">${label}</span>${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w.toFixed(1)}%"></i></span>${sub ? `<small class="gauge__sub">${sub}</small>` : ''}</div>`;
+}
+function gaugeRate(valued, wins) {
+  if (!valued) return '<div class="gauge"><span class="gauge__label">勝率</span><b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span></div>';
+  const rate = Math.round((wins / valued) * 100);
+  return `<div class="gauge"><span class="gauge__label">勝率</span><b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span><small class="gauge__sub">${wins}勝/${valued}日</small></div>`;
+}
+
+// 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)
+// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 function restHtml(recs, unit, last, key) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(`前回 <b class="recent-num">${last ? (isBlank(last.avg_diff) ? '未取得' : maiHtml(last.avg_diff)) : '該当なし'}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}`);
-  if (key !== 'avg') { const avg = fullAverage(recs); parts.push(`直近${valued.length || recs.length}${unit} 平均 <b class="recent-num">${avg == null ? (recs.length ? '未取得' : '該当なし') : maiHtml(avg)}</b>`); }
-  if (key !== 'win') {
-    const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
-    parts.push(valued.length ? `勝率 <b class="recent-num">${Math.round((wins / valued.length) * 100)}%</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>` : `勝率 <b class="recent-num">${recs.length ? '未取得' : '該当なし'}</b>`); // 記録はあるが差枚が空なら「未取得」(daylist.js と同じ)
-  }
-  return `<div class="card__recent">${parts.join(' ／ ')}</div>`;
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : ''));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), `${valued.length || recs.length}${unit}`));
+  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length));
+  return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
