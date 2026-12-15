@@ -8,7 +8,7 @@ import { SORT_NOTE, loadClosedSlugs, sortTabsHtml } from './daylist.js';
 const V2_URL = new URL('../../', import.meta.url);
 
 const parseDate = (iso) => {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y, m, d] = String(iso ?? '').split('-').map(Number); // 日付が文字でなくても落ちない(Invalid Date になり、下で「データがありません」)
   return new Date(y, m - 1, d);
 };
 
@@ -40,7 +40,7 @@ const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
   if (sortKey === 'win') {
     figure = item.win == null
       ? '<span class="big-num" style="font-size:16px">該当なし</span>'
-      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">勝率 (${item.winCount}勝/${item.unitCount}台)</span>`;
+      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">(${item.winCount}勝/${item.unitCount}台)</span>`; // 「n%(n勝/n台)」の書き方にそろえる(ranking.js と同じ。「勝率 (」の空白と重複をやめる)
   }
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',

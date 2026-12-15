@@ -130,7 +130,7 @@ const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).getDay();
 // 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、'z'=ゾロ目の11・22日)
 let rateDigit = '';
 export const setRateDigit = (v) => { rateDigit = String(v); };
-const digitOk = (iso) => rateDigit === '' || (rateDigit === 'z' ? ['11', '22'].includes(iso.slice(8, 10)) : Number(iso.slice(8, 10)) % 10 === Number(rateDigit));
+const digitOk = (iso) => rateDigit === '' || (rateDigit === 'z' ? ['11', '22'].includes(String(iso ?? '').slice(8, 10)) : Number(String(iso ?? '').slice(8, 10)) % 10 === Number(rateDigit)); // 日付が欠けても落ちない(null >= '' は真なので絞り込みまで届く)
 const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
   WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
   <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
