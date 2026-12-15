@@ -16,7 +16,7 @@ const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
 const TITLE = '🔢 台番の詳細';
 
-const md = (iso) => (iso ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
+const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
 // 台の入れ替え(site_structure_plan.md 17章): 機種が変わった所で区切り、またいで足さない。
 // 今の台 = 最新の日にある台番。最新の機種が続いている区間が current、それより前は past(新しい順)。
