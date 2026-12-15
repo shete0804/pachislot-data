@@ -70,7 +70,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   // 仕様書 2026-12-15: 総差枚ではなく平均差枚。平均差枚の高い順に並べ、数でない値は最後にする
   const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
   const rows = [...(data?.rows || [])].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline(series[machine] || []),
+    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline(series[machine] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする

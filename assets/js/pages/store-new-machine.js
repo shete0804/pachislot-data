@@ -35,13 +35,14 @@ const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該�
 export function newMachineCard(full) {
   if (!full?.list?.length) return '';
   const rows = full.list.map((m) => [
-    `${escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
+    `${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
     `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${Number.isFinite(Number(m.days)) && m.days !== null && m.days !== '' ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
     `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '該当なし' : signedMai(m.storeAvg)}</small>`,
     `${rate(m.win)}<small>店平均 ${rate(m.storeWin)}</small>`,
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';
-  return card('data', 'new-machines', `${TITLE}(${md(full.asof)}まで・導入が新しい順)`,
+  const asof = md(full.asof); // 日付が読めないとき「(該当なしまで…」にしない(日付の部分だけ省く)
+  return card('data', 'new-machines', `${TITLE}(${asof === '該当なし' ? '' : `${asof}まで・`}導入が新しい順)`,
     table(['機種', '導入日', '導入後の平均差枚', '勝率'], rows) + more);
 }
