@@ -63,7 +63,7 @@ export const sinceOf =(n) => (n === 'all' ? '' : daysAgo(n));
 export const spanTabs = (current) => tier('period', '期間', `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`);
 // 回数のある行は「勝率が先・サンプルは下」: 「勝率n%」の下に小さく「n%(n勝/n日)」の形の分母
-export const plusOf = (wins, total) => (total && wins !== null && wins !== undefined && wins !== '' && Number.isFinite(Number(wins)) && Number.isFinite(Number(total)) // 勝ち日数が欠けても「NaN%」「undefined勝」にしない
+export const plusOf = (wins, total) => (Number(total) > 0 && wins !== null && wins !== undefined && wins !== '' && Number.isFinite(Number(wins)) && Number.isFinite(Number(total)) // 勝ち日数が欠けても「NaN%」「undefined勝」にしない
   ? `勝率${Math.round((100 * wins) / total)}%<small>(${wins}勝/${total}日)</small>` : '該当なし');
 
 export const eventPatterns =(store) => (store.event_days || '')

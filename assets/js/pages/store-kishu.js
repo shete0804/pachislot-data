@@ -44,7 +44,7 @@ export const fetchAnnivCount = (number) => fetchJson('anniv_count', number);
 // 推移: 日ごとの平均差枚(1台1日)を折れ線に。点は最大12個にまとめる。0の線を引く
 const SPARK_POINTS = 12;
 export function sparkline(values) {
-  const v = values.filter((x) => Number.isFinite(x));
+  const v = values.map((x) => (x === null || x === undefined || x === '' ? NaN : Number(x))).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
   if (v.length < 2) return '該当なし';
   const size = Math.ceil(v.length / SPARK_POINTS);
   const pts = [];
