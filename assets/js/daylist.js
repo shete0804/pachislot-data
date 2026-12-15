@@ -99,8 +99,8 @@ async function loadWeek(pref, from) {
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-export const SORTS = [['avg', '直近6回<wbr>平均差枚順'], ['recent', '前回<wbr>平均差枚順'], ['win', '勝率順']];
-export const SORT_NOTE = { avg: '直近6回の平均差枚が多い順', recent: '前回の平均差枚が多い順', win: '過去の勝率が高い順' };
+export const SORTS = [['avg', '平均差枚順'], ['recent', '前回の差枚順'], ['win', '勝率順']];
+export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の差枚が多い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const sortValue = {
@@ -162,13 +162,15 @@ export function figureFor(t, key) {
   }
   if (key === 'avg') {
     const v = sortValue.avg(t);
-    return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">直近6回の平均差枚</span>`;
+    const ds = (t.recent || []).map((r) => r.date).filter(Boolean).sort();
+    const span = ds.length ? ` ${slashDate(ds[0])}〜${slashDate(ds[ds.length - 1])}` : '';
+    return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">直近${ds.length || 6}回${span}</span>`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
   if (!t.last) return '<span class="pill">前回の平均差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(lv);
-  return `${big}<span class="pill pill--data">前回の平均差枚 ${slashDate(t.last.date)}</span>`;
+  return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>`;
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
@@ -273,7 +275,7 @@ export const dayList = (list) => storeList(list, {
   heading: (pref, date, targets) => {
     const grade = groupGrade(targets);
     return `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!${
-      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・直近6回の平均差枚が多い順</p></div>`;
+      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が多い順</p></div>`;
   },
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
