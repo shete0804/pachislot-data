@@ -25,10 +25,10 @@ const SECTIONS = [
 const row = (label, width, text) => `<li><span>${label}</span><i><b style="width:${width}%"></b></i><em>${text}</em></li>`;
 
 function bars(recs) {
-  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率</h3><ul class="trend-bars">${
+  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率<small>（プラスの日 ÷ 日数）</small></h3><ul class="trend-bars">${
     groups.map(([label, test]) => {
       const hit = recs.filter((r) => test(r.day));
-      if (!hit.length) return row(label, 0, '該当なし');
+      if (!hit.length) return row(label, 0, 'データなし');
       const wins = hit.filter((r) => r.win).length;
       const rate = Math.round((100 * wins) / hit.length);
       return row(label, rate, `勝率${rate}%<small>(${wins}勝/${hit.length}日)</small>`);
@@ -40,8 +40,8 @@ export function trendCard(days, period = FREE_DAYS) {
   const since = period === 'all' ? '' : daysAgo(period);
   // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
   const recs = days.filter((r) => r.date >= since && value(r) !== null).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
-  const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}は該当なし</p>`;
+  const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}はデータなし</p>`;
   // 仕様書 A-7: 見出しの日数は実際に集計した日数。選んだ期間より少ないときは「N日分」と書く(例: 180日 → 4日分)
   const span = period === 'all' ? `全期間・${recs.length}日分` : recs.length >= period ? `直近${period}日` : `${recs.length}日分`;
-  return card('data', 'trend-dates', `📆 日付・曜日の傾向（${span}）`,`${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
+  return card('data', 'trend-dates', `📆 日付・曜日ごとの勝率（${span}）`,`${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
 }

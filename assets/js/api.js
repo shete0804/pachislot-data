@@ -321,3 +321,6 @@ export const fetchMemberAnniv = (number) => memberFile(`anniv/${number}.json`);
 
 // 周年の前日・当日・翌日の成績(build_anniv_around.py)
 export const fetchMemberAnnivAround = (number) => memberFile(`anniv_around/${number}.json`);
+
+// 台番末尾×日付末尾の会員向けの中身(build_tail_matrix_member.py。日付ごとの末尾別の集計)
+export const fetchMemberTailMatrix = (number) => memberFile(`tail_matrix/${number}.json`);

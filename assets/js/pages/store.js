@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberAnniv, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberAnniv, fetchMemberTailMatrix, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -28,7 +28,7 @@ import {
 import { mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
-import { mountTailMatrix, lockedTailMatrixCard } from './store-tail-matrix.js';
+import { mountTailMatrix, lockedTailMatrixCard, tailDays } from './store-tail-matrix.js';
 import { annivCard, annivDays, lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
 import { avoidCard, fetchAvoidCount, lockedAvoidCard } from './store-avoid.js';
@@ -316,7 +316,7 @@ async function load(box) {
     fetchHiddenCount(number), fetchMemberHidden(number), fetchChangeCount(number), fetchMemberChange(number),
     fetchMemberReal(number), fetchEvidenceCount(number), fetchMemberEvidence(number), fetchDentCount(number), fetchMemberDent(number),
     fetchNewMachineCount(number), fetchMemberNewMachine(number), fetchAvoidCount(number), fetchMemberAvoid(number),
-    fetchAnnivAroundCount(number), fetchMemberAnnivAround(number), fetchMemberAnniv(number),
+    fetchAnnivAroundCount(number), fetchMemberAnnivAround(number), fetchMemberAnniv(number), fetchMemberTailMatrix(number),
   ]);
   lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
   const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
@@ -327,7 +327,7 @@ async function load(box) {
     fetchDist(number),
     fetchRealIndex(),
   ]);
-  let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull;
+  let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull;
   const real = realIndex[number];
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -353,7 +353,7 @@ async function load(box) {
   // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   // まとめの期間(基本180日)。タブで切り替えると、要約・まとめ・数字・成績の4か所を作り直す
-  let span = DEFAULT_SPAN;
+  let span = member ? DEFAULT_SPAN : 30; // 2026-12-15 決定: 未課金の既定は30日、会員は180日
   const spanBest = () => bestCounts(report, span);
   const tiles = () => {
     const inSpan = days.filter((r) => r.date >= sinceOf(span) && value(r) !== null);
@@ -366,7 +366,7 @@ async function load(box) {
     });
   };
   box.innerHTML = tiles() + '<div class="info-grid"></div>' + tabBar() + panels({
-    daily: historyCard(store, days[0].date),
+    daily: historyCard(store, days[0].date, span),
     // 周年×機種・末尾の枠は、周年日の履歴のすぐ下(履歴が無い店は先頭の次)
     aim: '<p class="state">読み込み中…</p>',
     kishu: '<p class="state">読み込み中…</p>',
@@ -395,7 +395,7 @@ async function load(box) {
   infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
   lateLoading.then((late) => {
-    [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull] = late;
+    [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull] = late;
     const fill = (key, html) => { const el = box.querySelector(`[data-panel="${key}"]`); if (el) el.innerHTML = html; };
     fill('aim', cutTabs([
       ['year', '曜日・<span>Nのつく日</span>', yearCard(days, span)],
@@ -422,7 +422,7 @@ async function load(box) {
       ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
-    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days, eventPatterns(store).join('、'));
+    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days, eventPatterns(store).join('、'), tailDays(tailFull));
   }).catch((error) => {
     console.error(error);
     for (const key of ['aim', 'kishu', 'daiban']) {
@@ -434,7 +434,7 @@ async function load(box) {
     const host = box.querySelector('#pref-compare-host');
     if (host) host.innerHTML = prefCard(store.pref || '', slug, stores, ranking, storeRate, recent);
   });
-  bindHistory(box.querySelector('#history'), days, number, report);
+  bindHistory(box.querySelector('#history'), days, number, report, span);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
   box.onclick = async (event) => {
@@ -516,7 +516,7 @@ async function load(box) {
 }
 
 // 台番別の累計(無料・ログイン不要)。直近30日分の台番ファイルを読んで mountUnitTotals で描く
-async function loadUnitTotals(host, slug, days, eventDays = '') {
+async function loadUnitTotals(host, slug, days, eventDays = '', tailFull = null) {
   if (!host) return;
   const dates = days.slice(0, 30).map((r) => r.date);
   const units = await Promise.all(dates.map((d) => fetchDayUnits(slug, d)));
@@ -525,13 +525,17 @@ async function loadUnitTotals(host, slug, days, eventDays = '') {
   if (!Object.keys(byDate).length) {
     host.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
     const mh = document.getElementById('tail-matrix-host');
-    if (mh) mh.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+    if (mh) {
+      if (member && tailFull) mountTailMatrix(mh, tailFull, undefined, eventDays); // 会員の集計済みファイルがあれば、台番号ファイルが無くても出す
+      else mh.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+    }
     return;
   }
   // 決定: 台番末尾×日付末尾は有料(未課金には鍵カード)。無料の見本は台番別の累計だけ
   const matrixHost = document.getElementById('tail-matrix-host');
   if (matrixHost) {
-    if (member) mountTailMatrix(matrixHost, byDate, undefined, eventDays);
+    // 会員は全日数の集計済みファイル(あれば)。無ければ直近30日の台番号ファイルから数える
+    if (member) mountTailMatrix(matrixHost, tailFull || byDate, undefined, eventDays);
     else matrixHost.innerHTML = lockedTailMatrixCard();
   }
   // 日別ページの機種名から来たとき(?m=機種名)は、台番の詳細をその機種に絞って開く

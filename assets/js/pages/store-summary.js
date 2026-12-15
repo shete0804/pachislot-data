@@ -46,8 +46,8 @@ export function bestCounts(report, period = 180) {
 // 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
 const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n))) return ''; const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
 
-// 回数の行の書き方: 『n回中n回プラス(勝率n%)』(分母・分子・勝率)
-const timesText = (n, w, rate) => `${n}回中${w}回プラス(勝率${rate}%)`;
+// 回数の行の書き方: 『n%(n勝/n日)』(2026-12-13 決定。「n回中n回プラス」は廃止)。引数は(日数, 勝ち日数, 勝率)
+const timesText = (n, w, rate) => `${rate}%(${w}勝/${n}日)`;
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員の鍵のダミーは同じ形の『あと██日』
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
@@ -76,7 +76,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   };
   return `<div class="summary-tiles">
     ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', aims.length ? '' : (total < 30 ? '日数が30日に満たないため' : '全体より勝率が高い曜日・日が無い'))}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
@@ -219,7 +219,7 @@ export function annivSummary({ entries }) {
     });
     if (!list.length) list.push(['勝率', '該当なし']);
   } else {
-    list.push(['勝率', paywallBox(`${mask('██')}回中${mask('██')}回プラス(勝率${mask('██')}%)`)]);
+    list.push(['勝率', paywallBox(`${mask('██')}%(${mask('██')}勝/${mask('██')}日)`)]);
   }
   return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

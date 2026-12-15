@@ -6,9 +6,10 @@ import { member } from '../auth.js';
 import { escapeHtml, signedMai, slashDate, toISODate, toMMDD } from '../format.js';
 import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
+import { tier } from '../tier.js';
 import { enoughDays, winScore } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -98,11 +99,16 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   // 仕様書 2026-12-15(狙い目タブ): 絞り込まず全部を、勝率の高い順に出す。日数が少ないものも「(n勝/n日)」で日数を併記。差枚のある日が0日の区分は末尾に「該当なし」
   const ranked = (groups) => [...groups].sort((a, b) => (b.st.total_days > 0) - (a.st.total_days > 0)
     || b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
-  const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
+  // T576 仕様 D: まとめ=店全体の成績(勝率・平均・合計)、狙い目=どの曜日・どの日を狙うか。店全体の成績タイルは出さない(まとめと重複)。
+  // 曜日とNのつく日の間は区切り線(.aim__sec + .aim__sec)。表の左上の見出し(空欄だった所)は「曜日」「日」
+  const aim = (title, head, groups) => `<section class="aim__sec"><h3 class="data-sub">${title}</h3>${groups.length ? table([head, '勝率', '平均差枚'],
     ranked(groups).map((g) => [`<b>${g.label}</b>`,
-      g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))}` : `<h3 class="data-sub">${title}</h3><p class="state">該当なし</p>`);
-  return card('data', 'year', title, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${statTiles(all)}
-    <div class="aim">${aim('曜日別(勝率が高い順)', weekdays)}${aim('Nのつく日別(勝率が高い順)', digits)}</div>`);
+      g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))
+    : '<p class="state">該当なし(この期間に差枚のある日がありません)</p>'}</section>`;
+  const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
+  const note = bestDow ? '' : '<p class="data-note">全体の勝率より高い曜日は、3日以上のデータでは見つかりませんでした(該当なし)</p>';
+  return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績はまとめタブ</p>${note}
+    <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
 }
 
 // ---- G数×平均差枚の分布(直近90日) ----
@@ -177,18 +183,33 @@ const ZORO = '月と日がゾロ目の日';
 const ownDow = (own) => own.map((p) => p.match(/^(日|月|火|水|木|金|土)曜日$/)).filter(Boolean).map((m) => DOW.indexOf(m[1]));
 const ownDigit = (own) => own.map((p) => (p === ZORO ? 'z' : (p.match(/^(\d)のつく日$/) || [])[1])).filter((v) => v !== undefined);
 
-export function historyCard(store, latest) {
+// 第N曜日(例: 第1土曜日)。店が登録した特定日から読む
+const ownNth = (own) => own.map((p) => p.match(/^第([1-5])(日|月|火|水|木|金|土)曜日?$/)).filter(Boolean).map((m) => [Number(m[1]), DOW.indexOf(m[2])]);
+const HISTORY_SPANS = [30, 90, 180, 365, 'all'];
+const spanChips = (current) => tier('period', '期間', `<div class="chips chips--period chips--hspan" role="group" aria-label="日別の期間">${HISTORY_SPANS
+  .map((n) => `<button type="button" data-hspan="${n}" aria-pressed="${n === current}">${n === 'all' ? '全期間' : `${n}日`}</button>`).join('')}</div>`);
+
+// 日付の探し方の並び(2026-12-09 指摘10): この店の特定日 → 曜日別 → 第N曜日 → 1〜9・0のつく日 → ゾロ目
+export function historyCard(store, latest, span = DEFAULT_SPAN) {
   const own = eventPatterns(store);
   const od = ownDow(own);
   const og = ownDigit(own);
-  const mark = (on, text) => (on ? `${text}<small>★</small>` : text);
-  const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${mark(od.includes(d), DOW[d])}</button>`).join('');
-  const digits = [...DIGITS.map(String), 'z'];
-  const ordered = [...digits.filter((d) => og.includes(d)), ...digits.filter((d) => !og.includes(d))];
-  const dgTabs = ordered.map((d) => `<button type="button" data-dg="${d}">${mark(og.includes(d), d === 'z' ? 'ゾロ目' : `${d}のつく日`)}</button>`).join('');
-  return card('data', 'history', `📋 日別レポート<small>${slashDate(latest)}まで</small>`, `
-    <div class="chips chips--wd">${wdTabs}</div>
-    <div class="chips chips--dg">${dgTabs}</div>
+  const on = ownNth(own);
+  const ownChips = [
+    ...od.map((d) => `<button type="button" data-wd="${d}">${DOW[d]}曜日<small>★</small></button>`),
+    ...on.map(([n, d]) => `<button type="button" data-own-nth="${n}:${d}">第${n}${DOW[d]}曜日<small>★</small></button>`),
+    ...og.map((d) => `<button type="button" data-dg="${d}">${d === 'z' ? 'ゾロ目' : `${d}のつく日`}<small>★</small></button>`),
+  ].join('');
+  const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('');
+  const nthTabs = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-nth="${n}">第${n}</button>`).join('');
+  const dgTabs = [...DIGITS.map(String), 'z'].map((d) => `<button type="button" data-dg="${d}">${d === 'z' ? 'ゾロ目' : `${d}のつく日`}</button>`).join('');
+  return card('data', 'history', `📋 日別データ<small>${slashDate(latest)}まで</small>`, `
+    ${spanChips(span)}
+    ${ownChips ? tier('kind', 'この店の特定日', `<div class="chips chips--own">${ownChips}</div>`) : ''}
+    ${tier('cond', '曜日別', `<div class="chips chips--wd">${wdTabs}</div>`)}
+    ${tier('cond', '第N曜日(曜日と組み合わせ)', `<div class="chips chips--nth">${nthTabs}</div>`)}
+    ${tier('cond', '1〜9・0のつく日 / ゾロ目', `<div class="chips chips--dg">${dgTabs}</div>`)}
+    <p class="data-note history-span-note"></p>
     <div class="history-rows"></div>
     <button type="button" class="more-button history-more">もっと見る</button>
     <div class="history-stats"></div>`);
@@ -228,13 +249,13 @@ function reportTable(rows, number, report) {
     }
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
-      dayValue(r),
-      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
+      value(r) == null ? 'データなし' : dayValue(r),
+      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? 'データなし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
     if (report) {
       const [wins, units] = report[r.date] || [];
       // 勝数・台数が欠けた(数でない)日は「NaN%」「undefined勝」にせず「該当なし」(仕様書 A-3)
-      cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
+      cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : 'データなし');
     }
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     const best = report?.[r.date]?.[2];
@@ -247,45 +268,58 @@ function reportTable(rows, number, report) {
   </table>`;
 }
 
-export function bindHistory(root, days, number, report) {
+export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_SPAN) {
   const more = root.querySelector('.history-more');
   let shown = PAGE;
+  let span = startSpan;
   let wd = null; // 0〜6
   let dg = null; // '0'〜'9' か 'z'(ゾロ目)
+  let nth = null; // 第N週(1〜5)。曜日と組み合わせると第N曜日
   const fits = (r) => {
     const date = toDate(r.date);
     if (wd !== null && date.getDay() !== wd) return false;
+    if (nth !== null && Math.ceil(date.getDate() / 7) !== nth) return false;
     if (dg === 'z') return date.getMonth() + 1 === date.getDate();
     return dg === null || date.getDate() % 10 === Number(dg);
   };
   const draw = () => {
+    const days = allDays.filter((r) => r.date >= sinceOf(span));
+    const spanText = span === 'all' ? '全期間' : `直近${span}日`;
+    for (const button of root.querySelectorAll('[data-hspan]')) button.setAttribute('aria-pressed', String(String(span) === button.dataset.hspan));
     for (const button of root.querySelectorAll('[data-wd]')) button.setAttribute('aria-pressed', String(String(wd) === button.dataset.wd));
     for (const button of root.querySelectorAll('[data-dg]')) button.setAttribute('aria-pressed', String(dg === button.dataset.dg));
-    const filtered = wd !== null || dg !== null;
+    for (const button of root.querySelectorAll('[data-nth]')) button.setAttribute('aria-pressed', String(String(nth) === button.dataset.nth));
+    for (const button of root.querySelectorAll('[data-own-nth]')) button.setAttribute('aria-pressed', String(`${nth}:${wd}` === button.dataset.ownNth));
+    const filtered = wd !== null || dg !== null || nth !== null;
     const rows = filtered ? days.filter(fits) : days;
+    root.querySelector('.history-span-note').textContent = `${spanText}の${days.length}日分の数字です`;
     let summary = '';
     if (filtered && rows.length) {
-      const label = [wd !== null ? `${DOW[wd]}曜日` : '', dg === 'z' ? 'ゾロ目' : dg !== null ? `${dg}のつく日` : ''].filter(Boolean).join(' × ');
-      summary = `<p class="data-note">全期間の${label}: ${period(rows)}</p>${statTiles(stats(rows))}`; // 日数が少なくても勝率は「n%(n勝/n日)」で日数つきで出す(「該当なし」にしない)
+      const label = [nth !== null ? (wd !== null ? `第${nth}${DOW[wd]}曜日` : `第${nth}週`) : (wd !== null ? `${DOW[wd]}曜日` : ''), dg === 'z' ? 'ゾロ目' : dg !== null ? `${dg}のつく日` : ''].filter(Boolean).join(' × ');
+      summary = `<p class="data-note">${spanText}の${label}: ${period(rows)}</p>${statTiles(stats(rows))}`; // 日数が少なくても勝率は「n%(n勝/n日)」で日数つきで出す(「該当なし」にしない)
     }
     root.querySelector('.history-stats').innerHTML = summary;
     const list = filtered ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
       ? reportTable(list, number, report)
-      : '<p class="state">該当なし</p>';
+      : `<p class="state">${spanText}に、この条件の日はありません</p>`;
     more.hidden = filtered || shown >= days.length;
   };
-  const toggle = (event, key) => {
+  root.addEventListener('click', (event) => {
     const button = event.target.closest('button');
-    if (!button) return;
-    const v = button.dataset[key];
-    if (key === 'wd') wd = String(wd) === v ? null : Number(v);
-    else dg = dg === v ? null : v;
+    if (!button || !root.contains(button)) return;
+    const { wd: w, dg: d, nth: n, ownNth, hspan } = button.dataset;
+    if (hspan) span = toSpan(hspan);
+    else if (w !== undefined) wd = String(wd) === w ? null : Number(w);
+    else if (d !== undefined) dg = dg === d ? null : d;
+    else if (n !== undefined) nth = String(nth) === n ? null : Number(n);
+    else if (ownNth) {
+      const [on, ow] = ownNth.split(':').map(Number);
+      if (nth === on && wd === ow) { nth = null; wd = null; } else { nth = on; wd = ow; }
+    } else return;
     shown = PAGE;
     draw();
-  };
-  root.querySelector('.chips--wd').addEventListener('click', (event) => toggle(event, 'wd'));
-  root.querySelector('.chips--dg').addEventListener('click', (event) => toggle(event, 'dg'));
+  });
   // 日付の文字だけでなく、行のどこを押しても移る
   root.querySelector('.history-rows').addEventListener('click', (event) => {
     if (event.target.closest('a')) return;

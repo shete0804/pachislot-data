@@ -855,6 +855,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .summary-tiles .aim-row__name { font-size: 18px; font-weight: bold; }
 .summary-tiles .aim-row__rate { font-size: 15px; font-weight: bold; }
 .summary-tiles .aim-row__rate small { margin-left: 3px; font-size: 11px; font-weight: normal; display: inline; }
+/* T576 狙い目タブ: 曜日別とNのつく日別の間に区切り線 */
+.aim .aim__sec + .aim__sec { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--line); }
+.aim .aim__sec > h3.data-sub { margin-top: 0; font-size: 15px; }
 .card__recent--none { color: #6b7280; font-weight: 400; font-size: 13px; }
 
 /* 直近6回の差枚の小さな棒グラフ(プラス緑・マイナス赤) */
@@ -909,3 +912,5 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* 右上の数字の下の棒: 札と同じ幅(幅0にならないように) */
 .gauge__bar { width: 100%; box-sizing: border-box; }
 .pill + .gauge__bar { min-width: 150px; margin-top: 5px; }
+
+.gauge__head { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }

@@ -98,16 +98,18 @@ export function barHtml(kind, v) {
   return `<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${(Math.min(Math.abs(n) / 400, 1) * 50).toFixed(1)}%"></i></span>`;
 }
 const gaugeNum = (v) => `<b class="gauge__num ${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(Math.round(Number(v)))}</b>`;
+// 名前の横に、日付・回数などの補足を置く(縦を伸ばさない)
+const gaugeHead = (label, sub) => `<span class="gauge__head"><span class="gauge__label">${label}</span>${sub ? `<small class="gauge__sub">(${sub})</small>` : ''}</span>`;
 function gaugeDiff(label, v, sub) {
-  if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge"><span class="gauge__label">${label}</span><b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span>${sub ? `<small class="gauge__sub">${sub}</small>` : ''}</div>`;
+  if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge">${gaugeHead(label, sub)}<b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span></div>`;
   const n = Number(v);
   const w = Math.min(Math.abs(n) / 400, 1) * 50; // ±400枚で端まで
-  return `<div class="gauge"><span class="gauge__label">${label}</span>${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w.toFixed(1)}%"></i></span>${sub ? `<small class="gauge__sub">${sub}</small>` : ''}</div>`;
+  return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w.toFixed(1)}%"></i></span></div>`;
 }
 function gaugeRate(valued, wins) {
-  if (!valued) return '<div class="gauge"><span class="gauge__label">勝率</span><b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span></div>';
+  if (!valued) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">未取得</b><span class="gauge__bar"></span></div>`;
   const rate = Math.round((wins / valued) * 100);
-  return `<div class="gauge"><span class="gauge__label">勝率</span><b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span><small class="gauge__sub">${wins}勝/${valued}日</small></div>`;
+  return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}日`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
 }
 
 // 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)

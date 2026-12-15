@@ -8,6 +8,17 @@ import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, locked, table } from './store-parts.js';
 
 export const PERIOD = 30;
+
+// 会員向けのファイル(build_tail_matrix_member.py)を tailMatrix に渡す形 {日付: {tails}} に直す。形が崩れていれば null
+export function tailDays(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const [date, tails] of Object.entries(raw)) {
+    if (/^\d{4}-\d\d-\d\d$/.test(date) && Array.isArray(tails) && tails.length === 11
+      && tails.every((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite))) out[date] = { tails };
+  }
+  return Object.keys(out).length ? out : null;
+}
 // 'z' はゾロ目(日付は11日と22日、台番は下2桁が同じ数字)。末尾の数字の行・日にも重ねて入れる
 export const CONDS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
 const TITLE = '🔢 台番末尾×日付末尾';
@@ -29,6 +40,22 @@ export function tailMatrix(days, eventDays = '', period = PERIOD) {
   const cells = Object.fromEntries([...CONDS, 's'].map((c) => [c,
     Object.fromEntries(CONDS.map((t) => [t, { sum: 0, n: 0, wins: 0 }]))]));
   for (const date of Object.keys(days).sort().slice(period === 'all' ? 0 : -period)) {
+    const tails = days[date]?.tails; // 会員向けの日別の集計済み(build_tail_matrix_member.py)。あれば台は見ない
+    if (Array.isArray(tails)) {
+      const [y, m, d] = date.split('-').map(Number);
+      const conds = dayConds(date);
+      if (eventDays && matchingPatterns(eventDays, new Date(y, m - 1, d)).length) conds.push('s');
+      for (const c of conds) {
+        CONDS.forEach((t, i) => {
+          const [sum, n, wins] = tails[i] ?? [];
+          if (!cells[c]?.[t] || !Number.isFinite(sum) || !Number.isFinite(n) || !n) return;
+          cells[c][t].sum += sum;
+          cells[c][t].n += n;
+          cells[c][t].wins += Number.isFinite(wins) ? wins : 0;
+        });
+      }
+      continue;
+    }
     const units = Array.isArray(days[date]?.units) ? days[date].units : []; // units が欠けた日で落ちない
     if (!units.length || hasNoDiff(units)) continue;
     for (const u of units) {
@@ -72,7 +99,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     cols.forEach((k, i) => {
       const x = LW + i * CW, c = all[k][t], v = avgOf(c);
       if (v === null) {
-        g += `<rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="#eee" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="9" fill="#999">-</text>`;
+        g += `<rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="#eee" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="8" fill="#777">なし</text>`;
         return;
       }
       const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
@@ -89,15 +116,15 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     .join('')}</div>`;
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
   // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
-  const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units)).length; // 集計側と同じ数え方(units が欠けた日は数えない)
+  const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.tails) || (Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units))).length; // 集計側と同じ数え方(units が欠けた日は数えない)
   const span = period === 'all' ? `総合・${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
-    `${periodChips}<p>日付の末尾</p>${chips}<p>${when}・${span}</p>` + (rows.length
+    `${periodChips}<p>日付の末尾を選ぶ(縦=台番末尾・色=平均差枚。赤=プラス、青=マイナス、灰=データなし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph
-      : '<p class="state">この条件は該当なし</p>'));
+      : '<p class="state">この条件はデータなし</p>'));
 }
 
 // host の中にカードを描き、日付の条件の切替をつなぐ(host には1回だけ呼ぶ)。最初は今日の末尾
