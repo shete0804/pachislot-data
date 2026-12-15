@@ -52,6 +52,7 @@ export function tailChart(list) {
   }
   const rows = [...groups].map(([tail, v]) => ({ tail, avg: Math.round(v.reduce((s, x) => s + x, 0) / v.length) }))
     .sort((a, b) => Number(a.tail) - Number(b.tail));
+  if (!rows.length) return '<h3 class="data-sub">末尾別の平均差枚</h3><p class="state">該当なし</p>'; // 台番が全部欠けたとき、見出しだけで中身が空欄にならない
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.avg)));
   const lines = rows.map((r) => {
     const pct = Math.max(1, Math.round((Math.abs(r.avg) / max) * 100));

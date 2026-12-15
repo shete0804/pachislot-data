@@ -1,6 +1,6 @@
 // マイページの「自分の収支メモ」(有料)。記録はこの端末だけ(memo.js)。会員でない人にはダミー値と黄色枠だけを出す。
 import { member } from '../auth.js';
-import { escapeHtml, slashDate, toISODate } from '../format.js';
+import { escapeHtml, nameText, slashDate, toISODate } from '../format.js';
 import { addEntry, clearMemo, parseDiff, readMemo, removeEntry, summarize } from '../memo.js';
 import { paywallBox } from '../paywall.js';
 import { fold, loadIndex, tokensOf } from '../search.js';
@@ -43,14 +43,14 @@ function render(box) {
   const s = summarize(entries);
   const list = entries.length
     ? `<details class="memo-list"><summary class="more-button">記録の一覧(${entries.length}件)</summary>
-        <ul class="fav-list">${entries.map((e) => `<li><div><span class="fav-list__name">${escapeHtml(e.name)}<small>${slashDate(e.date)}</small></span>
+        <ul class="fav-list">${entries.map((e) => `<li><div><span class="fav-list__name">${nameText(e.name)}<small>${slashDate(e.date)}</small></span>
           <span class="fav-list__when">${colored(e.diff)}</span><button type="button" class="memo-del" data-id="${escapeHtml(e.id)}" aria-label="${escapeHtml(e.name)} ${slashDate(e.date)} の記録を消す">消す</button></div></li>`).join('')}</ul>
         <button type="button" class="more-button memo-clear">すべて消す</button>
       </details>`
     : '';
   box.querySelector('.memo-out').innerHTML = entries.length
     ? `<p class="rate-total">通算 ${s.all.n}回 / 勝率 ${rateText(s.all)} / 合計 ${colored(s.all.total)} / 平均 ${colored(s.all.avg)}</p>
-      <h3 class="data-sub">店別(合計の多い順)</h3>${table('店', s.stores.map((x) => [escapeHtml(x.name), x]))}
+      <h3 class="data-sub">店別(合計の多い順)</h3>${table('店', s.stores.map((x) => [nameText(x.name), x]))}
       <h3 class="data-sub">日付パターン別</h3>${table('日', s.patterns.map((x) => [escapeHtml(x.label), x]))}${list}`
     : '<p class="state">行った日の差枚を記録すると、店別・日付パターン別に集計します</p>';
   box.querySelectorAll('.memo-del').forEach((b) => b.addEventListener('click', () => {
