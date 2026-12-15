@@ -25,7 +25,7 @@ import { distCard, fetchDist } from './store-dist.js';
 import {
   fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, kishuTotalCard, rateOptions, setRateDigit, setRateWeekday,
 } from './store-kishu.js';
-import { mountUnitTotals } from './store-units-total.js';
+import { fetchUnitsTotal, mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
 import { mountTailMatrix, lockedTailMatrixCard, tailDays } from './store-tail-matrix.js';
@@ -518,10 +518,14 @@ async function load(box) {
 // 台番別の累計(無料・ログイン不要)。直近30日分の台番ファイルを読んで mountUnitTotals で描く
 async function loadUnitTotals(host, slug, days, eventDays = '', tailFull = null) {
   if (!host) return;
-  const dates = days.slice(0, 30).map((r) => r.date);
-  const units = await Promise.all(dates.map((d) => fetchDayUnits(slug, d)));
-  const byDate = {};
-  dates.forEach((d, i) => { if (units[i]?.length) byDate[d] = { units: units[i] }; });
+  // 静的ファイル(1回の読み込み)を先に使い、無い店だけ従来どおり日ごとの台番号ファイルを読む
+  let byDate = await fetchUnitsTotal(Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]));
+  if (!byDate) {
+    const dates = days.slice(0, 30).map((r) => r.date);
+    const units = await Promise.all(dates.map((d) => fetchDayUnits(slug, d)));
+    byDate = {};
+    dates.forEach((d, i) => { if (units[i]?.length) byDate[d] = { units: units[i] }; });
+  }
   if (!Object.keys(byDate).length) {
     host.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
     const mh = document.getElementById('tail-matrix-host');

@@ -9,6 +9,24 @@ import { hasNoDiff } from './store-day-machines.js';
 import { tailChart, unitChart } from './store-day-chart.js';
 import { card, colored, locked, table } from './store-parts.js';
 
+// 静的ファイル v2/assets/units_total/<店番号>.json(build_report.py)を、画面が使う {日付: {units}} に戻す。
+// 形式: {m: [機種名], d: {日付: [[台番, 機種の番号, 差枚, G]]}}。最新の30日分だけ(無料の範囲)。無い・読めない時は null
+export async function fetchUnitsTotal(number) {
+  try {
+    const response = await fetch(new URL(`../../units_total/${number}.json`, import.meta.url));
+    if (!response.ok) return null;
+    const { m, d } = await response.json();
+    const byDate = {};
+    for (const [date, rows] of Object.entries(d || {})) {
+      byDate[date] = { units: rows.map(([unit, mi, diff, g]) => ({ unit, machine: m[mi], diff, g })) };
+    }
+    return Object.keys(byDate).length ? byDate : null;
+  } catch (error) {
+    console.warn(error);
+    return null;
+  }
+}
+
 export const FREE_PERIODS = [3, 7, 30];
 export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
