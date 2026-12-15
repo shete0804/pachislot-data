@@ -35,7 +35,7 @@ function body(dist, period) {
   const bins = Array.isArray(dist.bins) ? dist.bins.map((n) => (Number.isFinite(Number(n)) ? Number(n) : 0)) : BINS.map(() => 0); // bins が欠けても落ちない・NaN にしない
   const max = Math.max(1, ...bins); // 全部0台でも幅が NaN% にならない
   return `${tiles(RATES.map(([, key]) => percent(dist[key], dist.units)))}
-    ${list(bins.slice(0, BINS.length).map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n}台</small>`)).join(''))}
+    ${list(bins.slice(0, BINS.length).map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n.toLocaleString('ja-JP')}台</small>`)).join(''))}
     <p class="data-note">${period === 'all' ? '全期間' : `直近${period}日`}の${Number.isFinite(Number(dist.days)) ? Number(dist.days) : 0}日分・延べ${(Number(dist.units) || 0).toLocaleString('ja-JP')}台</p>`;
 }
 

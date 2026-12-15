@@ -118,7 +118,7 @@ function rateBody(machine, rank) {
   const rows = machine.days.map(([date, r, games, units]) => [
     /^\d{4}-\d{2}-\d{2}/.test(String(date ?? '')) ? `${Number(String(date).slice(5, 7))}/${Number(String(date).slice(8, 10))}` : '該当なし', rateText(r), gText(games), Number.isFinite(Number(units)) && units !== null && units !== '' ? `${Number(units).toLocaleString('ja-JP')}台` : '該当なし',
   ]);
-  return `<h3 class="data-sub">${rank}位 ${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
+  return `<h3 class="data-sub">${rank}位 ${nameText(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
 }
 
@@ -191,7 +191,8 @@ function body(top, cond, period, all) {
   const bar = (v) => (Number.isFinite(Number(v)) && v !== null && v !== ''
     ? `<i class="unit-bar${Number(v) < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(Number(v))) / maxAbs}%"></b></i>` : '');
   const rows = hit.rows.map(([machine, diff, g, units]) => [
-    escapeHtml(machine), `${colored(diff)}${bar(diff)}`, gText(g), countText(units, '台'),
+    // 機種名が欠けても空欄にしない(仕様書 A-3)
+    nameText(machine), `${colored(diff)}${bar(diff)}`, gText(g), countText(units, '台'),
   ]);
   return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚が高い順・') || '（平均差枚が高い順）'}` : `上位3機種・無料${daysPart(hit.days)}`}</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;

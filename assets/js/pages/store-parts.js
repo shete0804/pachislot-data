@@ -23,7 +23,7 @@ export const baseNote = (days, base, wins) => {
   return [d, b].filter(Boolean).join('・');
 };
 // 日数・台数・回数が欠けたとき「undefined日」「NaN台」と出さず「該当なし」(仕様書 A-3)
-export const countText = (v, unit) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Number(v)}${unit}`);
+export const countText = (v, unit) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Number(v).toLocaleString('ja-JP')}${unit}`); // 千以上は桁区切り(機種の総合・出率の表の「1,200台」と同じ書き方)
 export const value = (r) => {
   const v = r.avg_diff ?? r.real_avg_diff;
   return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);

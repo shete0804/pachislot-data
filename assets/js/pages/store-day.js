@@ -45,7 +45,7 @@ function totalCard(day, wins, units, total, prevDay) {
       ${tile('総差枚', totalText)}
       ${tile('平均差枚', dayValue(day), diffFromPrev(day, prevDay))}
       ${tile('平均G', day.avg_g == null || day.avg_g === '' || !Number.isFinite(Number(day.avg_g)) ? '該当なし' : `${Number(day.avg_g).toLocaleString('ja-JP')}G`)}
-      ${tile('勝率', hasRate ? `${Math.round((100 * wins) / units)}%` : '該当なし', hasRate ? `(${wins}勝/${units}台)` : '')}
+      ${tile('勝率', hasRate ? `${Math.round((100 * wins) / units)}%` : '該当なし', hasRate ? `(${Number(wins).toLocaleString('ja-JP')}勝/${Number(units).toLocaleString('ja-JP')}台)` : '')}
     </div>`);
 }
 

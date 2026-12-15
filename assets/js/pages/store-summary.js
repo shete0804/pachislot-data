@@ -76,7 +76,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   };
   return `<div class="summary-tiles">
     ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', aims.length ? '' : (total == null || total === '' || !Number.isFinite(Number(total)) ? '' : total < 30 ? '日数が30日に満たないため' : '全体より勝率が高い曜日・日が無い'))}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
