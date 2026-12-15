@@ -3,7 +3,7 @@
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
 import { moreList, storeCard } from '../components.js';
-import { groupGrade, rankByLast } from '../daylist.js';
+import { SORT_NOTE, figureFor, groupGrade, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
 import { tier } from '../tier.js';
@@ -114,8 +114,7 @@ function dateCondition({ month, day, span }) {
 function dateFormHtml(value) {
   const select = (name, values, aria, text) => `<select id="date-${name}" name="${name}" aria-label="${aria}">${
     values.map((v) => `<option value="${v}"${v === value[name] ? ' selected' : ''}>${text(v)}</option>`).join('')}</select>`;
-  return tier('cond', '日付', `<div class="ward-pick">月日${select('month', range(1, 12), '月', (v) => `${v}月`)}${
-    select('day', range(1, monthDays(value.month)), '日', (v) => `${v}日`)}</div>
+  return tier('cond', '日付', `<label class="ward-pick">月日<input type="date" id="date-md" name="md" aria-label="月日" min="2024-01-01" max="2024-12-31" value="2024-${pad(value.month)}-${pad(value.day)}"></label>
     <label class="ward-pick">期間の幅${select('span', SPANS, '期間の幅', (v) => (v ? `前後${v}日` : 'その日のみ'))}</label>
     <label class="ward-pick">前回周年の平均差枚${select('min', MINS, '前回周年の平均差枚の下限', (v) => (v ? `${v}枚以上` : '下限なし'))}</label>`);
 }
@@ -131,17 +130,19 @@ const TABS = [
   },
   {
     key: 'nday',
-    label: '<span>Nのつく日・</span><span>ゾロ目</span>', // 折り返すときは語の切れ目で
+    label: 'Nのつく日',
     groups: [
       {
-        title: 'Nのつく日・ゾロ目',
+        title: 'Nのつく日',
+        select: true, // ボタンの並びでなくプルダウン(ゾロ目も選択肢)
         conditions: [
           ...range(0, 9).map((n) => patternCondition(`d${n}`, `${n}の日`, `${n}のつく日`, exact(`${n}のつく日`))),
           patternCondition('zoro', 'ゾロ目', 'ゾロ目の日', exact('月と日がゾロ目の日')),
         ],
       },
       {
-        title: '毎月この日',
+        title: '毎月何日',
+        select: true,
         hideEmpty: true, // 店がある日だけ並べる
         conditions: range(1, 31).map((n) => patternCondition(`m${n}`, `${n}日`, `毎月${n}日`, exact(`${n}日`))),
       },
@@ -171,7 +172,7 @@ app.insertAdjacentHTML('beforeend', `
     <div id="calendar"></div>
   </section>
   <hr class="cal-divider" style="border:0;border-top:2px solid #ddd;margin:20px 0 12px">
-  <h2 class="cond-heading">条件で探す(周年・Nのつく日・曜日・月日指定)</h2>
+  <h2 class="cond-heading">条件で探す</h2>
   <div class="tiers">
     ${tier('kind', '種類', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
     <div id="conditions"></div>
@@ -219,7 +220,7 @@ function readHash() {
   return { tab: TABS.find((t) => t.key === tabKey) || TABS[0], key };
 }
 
-function toCard(t, index, ranked, pref, condition, numbers) {
+function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent') {
   const number = numbers[t.store.slug];
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
@@ -229,8 +230,9 @@ function toCard(t, index, ranked, pref, condition, numbers) {
     name: t.store.name,
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
-    rank: t.last?.avg_diff != null && Number.isFinite(Number(t.last.avg_diff)) ?`${pref}${index + 1}位/${ranked}店` : '',
+    rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
     lastLabel: lastLabelFor(t),
+    figure: figureFor(t, sortKey) ?? undefined,
     last: t.last,
     recent: t.recent,
     compact: true,
@@ -241,6 +243,11 @@ function chipsHtml(tab, counts, selected) {
   return tab.groups.map((group) => {
     const shown = group.conditions.filter((c) => !group.hideEmpty || counts.get(c.key));
     if (!shown.length) return '';
+    if (group.select) {
+      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}${counts.get(c.key) ? '' : ' disabled'}>${c.title}(${counts.get(c.key)}店)</option>`).join('');
+      const blank = shown.includes(selected) ? '' : '<option value="" selected>選ぶ</option>';
+      return tier('cond', group.title, `<div class="ward-pick"><select class="cond-select" aria-label="${group.title}">${blank}${options}</select></div>`);
+    }
     const buttons = shown.map((c) => {
       const count = counts.get(c.key);
       return `<button type="button" data-key="${c.key}" aria-pressed="${c === selected}"${count ? '' : ' disabled'}>${c.label}<small>${count}店</small></button>`;
@@ -298,12 +305,26 @@ async function render() {
       return;
     }
 
-    // 「n位/m店」の m は、順位の札が付く店(前回の値が数の店)だけ数える(日ページ daylist.js と同じ)
-    const ranked = targets.filter((t) => t.last?.avg_diff != null && Number.isFinite(Number(t.last.avg_diff))).length;
     const grade = groupGrade(targets);
     list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!${gradeBadge(grade)}</h2>
-      <p class="list-sub">${escapeHtml(pref)} ${targets.length}店・前回の差枚が多い順</p>`;
-    moreList(list, targets.map((t, i) => toCard(t, i, ranked, pref, selected, numbers)), storeCard);
+      <p class="list-sub sort-note"></p>${sortTabsHtml()}`;
+    const cardsBox = document.createElement('div');
+    list.append(cardsBox);
+    const show = (sortKey) => {
+      const sorted = sortTargets(targets, sortKey);
+      // 「n位/m店」の m は、順位の札が付く店(並び順の値がある店)だけ数える
+      const ranked = sorted.filter((t) => sortValue[sortKey](t) != null).length;
+      cardsBox.innerHTML = '';
+      moreList(cardsBox, sorted.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey)), storeCard);
+      list.querySelector('.sort-note').textContent = `${pref} ${targets.length}店・${SORT_NOTE[sortKey]}`;
+    };
+    list.querySelector('.chips').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-sort]');
+      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      list.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      show(button.dataset.sort);
+    });
+    show('avg');
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
@@ -331,8 +352,19 @@ conditionsBox.addEventListener('change', (event) => {
     render();
     return;
   }
-  const next = { ...readDate(), [event.target.name]: Number(event.target.value) };
-  next.day = Math.min(next.day, monthDays(next.month));
+  if (event.target.classList.contains('cond-select')) {
+    if (event.target.value) go(`${readHash().tab.key}/${event.target.value}`);
+    return;
+  }
+  const next = { ...readDate() };
+  if (event.target.name === 'md') {
+    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(event.target.value);
+    if (!m) return;
+    next.month = Number(m[1]);
+    next.day = Number(m[2]);
+  } else {
+    next[event.target.name] = Number(event.target.value);
+  }
   go(`date/${pad(next.month)}${pad(next.day)}/${next.span}/${next.min}`);
 });
 window.addEventListener('hashchange', render);

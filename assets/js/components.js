@@ -70,12 +70,29 @@ export function periodText(recs) {
   return `平均 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`;
 }
 
+// 直近6回の差枚の小さな棒グラフ(古い→新しい。プラス緑・マイナス赤。差枚が取れていない日は描かない)
+export function miniBars(recs) {
+  const v = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-6).map((r) => Number(r.avg_diff));
+  if (!v.length) return '';
+  const max = Math.max(...v.map(Math.abs), 1);
+  const w = 8; const gap = 3; const half = 11;
+  const bars = v.map((n, i) => {
+    const h = Math.max(1, Math.round((Math.abs(n) / max) * half));
+    const y = n >= 0 ? half - h : half;
+    return `<rect x="${i * (w + gap)}" y="${y}" width="${w}" height="${h}" rx="1" class="minibars__${n >= 0 ? 'up' : 'down'}"/>`;
+  }).join('');
+  const width = v.length * (w + gap) - gap;
+  return `<svg class="minibars" viewBox="0 0 ${width} ${half * 2}" width="${width}" height="${half * 2}" role="img" aria-label="直近${v.length}回の差枚">${bars}</svg>`;
+}
+
 // 直近の実績
 function recentHtml(recs, unit) {
-  if (!recs.length) return '';
+  // 記録が1件も無い店は、空にせず理由を出す(この日と同じ条件の過去の日に、営業の記録が無い)
+  if (!recs.length) return `<div class="card__recent card__recent--none">${unit === '年' ? '過去の周年日の記録なし' : '過去の同じ条件の日の記録なし'}</div>`;
   // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).length;
-  return `<div class="card__recent">直近${valued || recs.length}${unit} ${periodText(recs)}</div>`;
+  return `<div class="card__recent">直近${valued || recs.length}${unit} ${periodText(recs)}${miniBars(recs)}</div>`;
 }
 
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, recent, summary, href }

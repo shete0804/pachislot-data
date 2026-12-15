@@ -93,11 +93,11 @@ async function loadWeek(pref, from) {
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-const SORTS = [['avg', '平均差枚順'], ['recent', '直近差枚順'], ['win', '勝率順']];
-const SORT_NOTE = { avg: '過去の平均差枚が多い順', recent: '前回の差枚が多い順', win: '過去の勝率が高い順' };
+export const SORTS = [['avg', '平均差枚順'], ['recent', '直近差枚順'], ['win', '勝率順']];
+export const SORT_NOTE = { avg: '過去の平均差枚が多い順', recent: '前回の差枚が多い順', win: '過去の勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-const sortValue = {
+export const sortValue = {
   avg: (t) => {
     // 空文字は Number('')=0 で「0枚の日」になってしまうので、finiteOrNull と同じく値なし扱い
     const v = (t.recent || []).map((r) => finiteOrNull(r.avg_diff)).filter((x) => x !== null);
@@ -119,8 +119,12 @@ function attachWins(targets) {
   });
 }
 
+// 並び替えのタブ(今日・明日と日付条件で共通)
+export const sortTabsHtml = () => `<div class="chips chips--three" role="group" aria-label="並び替え">${
+  SORTS.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`;
+
 // 値のある店を値の大きい順、値の無い店は後ろ(元の順を保つ)
-function sortTargets(targets, key) {
+export function sortTargets(targets, key) {
   const get = sortValue[key];
   return targets.map((t, i) => [t, i]).sort(([a, i], [b, j]) => {
     const va = get(a), vb = get(b);
@@ -145,7 +149,7 @@ function extraLine(t, key) {
 }
 
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
-function figureFor(t, key) {
+export function figureFor(t, key) {
   if (key === 'win') {
     if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">勝率 ${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>`;
@@ -215,8 +219,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
     };
     if (sortable) {
-      list.insertAdjacentHTML('beforeend', `<div class="chips chips--three" role="group" aria-label="並び替え">${
-        SORTS.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`);
+      list.insertAdjacentHTML('beforeend', sortTabsHtml());
       let current = 'avg';
       list.querySelector('.chips').addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-sort]');

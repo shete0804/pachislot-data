@@ -329,7 +329,7 @@ h2.chip-title { font-size: 12px; }
 
 /* ④の市区の選択と、日別の日付送り */
 .ward-pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
-.ward-pick select {
+.ward-pick select, .ward-pick input[type="date"] {
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -848,3 +848,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .summary-tiles .aim-row__name { font-size: 18px; font-weight: bold; }
 .summary-tiles .aim-row__rate { font-size: 15px; font-weight: bold; }
 .summary-tiles .aim-row__rate small { margin-left: 3px; font-size: 11px; font-weight: normal; display: inline; }
+.card__recent--none { color: #6b7280; font-weight: 400; font-size: 13px; }
+
+/* 直近6回の差枚の小さな棒グラフ(プラス緑・マイナス赤) */
+.minibars { display: inline-block; vertical-align: middle; margin-left: 8px; max-width: 100%; }
+.minibars__up { fill: #1a9a4a; }
+.minibars__down { fill: #d9363e; }
