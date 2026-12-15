@@ -51,11 +51,11 @@ const base = (v) => (v == null ? '該当なし' : colored(v));
 const pastTimes = (n) => (n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? '該当なし' : `過去${Number(n)}回`);
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
 const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFinite(Number(rate)) ? '該当なし'
-  : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `(${Math.round(Number(rate) * times / 100)}勝/${times}日)` : ''}`);
+  : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `<small>(${Math.round(Number(rate) * times / 100)}勝/${times}日)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 // 末尾の勝率は台数が分母。「n%(n勝/n台)」(仕様書 A-2)。値が無ければ「該当なし」
 const tailRate = (t) => (t.rate == null || t.rate === '' || !Number.isFinite(Number(t.rate)) ? '該当なし'
-  : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `(${Math.round(Number(t.rate) * t.n / 100)}勝/${t.n}台)` : ''}`);
+  : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `<small>(${Math.round(Number(t.rate) * t.n / 100)}勝/${t.n}台)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 function section(item, next) {
   const parts = [];

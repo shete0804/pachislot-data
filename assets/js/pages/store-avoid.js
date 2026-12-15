@@ -38,7 +38,7 @@ const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Numbe
 const rateWithWins = (r) => {
   const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
   if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
-  return `${pct(r.rate)}(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)`;
+  return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」にそろえる(375pxで括弧が小さく折り返せる)
 };
 const row = (r) => [
   rateWithWins(r),
