@@ -184,11 +184,10 @@ export function historyCard(store, latest) {
   const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${mark(od.includes(d), DOW[d])}</button>`).join('');
   const digits = [...DIGITS.map(String), 'z'];
   const ordered = [...digits.filter((d) => og.includes(d)), ...digits.filter((d) => !og.includes(d))];
-  const dgOptions = ordered.map((d) => `<option value="${d}">${d === 'z' ? 'ゾロ目' : `${d}のつく日`}${og.includes(d) ? ' ★特定日' : ''}</option>`).join('');
-  const dgSelect = `<label class="ward-pick"><span>日付</span><select class="history-dg" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${dgOptions}</select></label>`;
+  const dgTabs = ordered.map((d) => `<button type="button" data-dg="${d}">${mark(og.includes(d), d === 'z' ? 'ゾロ目' : `${d}のつく日`)}</button>`).join('');
   return card('data', 'history', `📋 日別レポート<small>${slashDate(latest)}まで</small>`, `
     <div class="chips chips--wd">${wdTabs}</div>
-    ${dgSelect}
+    <div class="chips chips--dg">${dgTabs}</div>
     <div class="history-rows"></div>
     <button type="button" class="more-button history-more">もっと見る</button>
     <div class="history-stats"></div>`);
@@ -227,7 +226,7 @@ function reportTable(rows, number, report) {
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
       dayValue(r),
-      r.avg_g == null || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
+      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
     if (report) {
       const [wins, units] = report[r.date] || [];
@@ -258,6 +257,7 @@ export function bindHistory(root, days, number, report) {
   };
   const draw = () => {
     for (const button of root.querySelectorAll('[data-wd]')) button.setAttribute('aria-pressed', String(String(wd) === button.dataset.wd));
+    for (const button of root.querySelectorAll('[data-dg]')) button.setAttribute('aria-pressed', String(dg === button.dataset.dg));
     const filtered = wd !== null || dg !== null;
     const rows = filtered ? days.filter(fits) : days;
     let summary = '';
@@ -282,7 +282,7 @@ export function bindHistory(root, days, number, report) {
     draw();
   };
   root.querySelector('.chips--wd').addEventListener('click', (event) => toggle(event, 'wd'));
-  root.querySelector('.history-dg').addEventListener('change', (event) => { dg = event.target.value || null; shown = PAGE; draw(); });
+  root.querySelector('.chips--dg').addEventListener('click', (event) => toggle(event, 'dg'));
   // 日付の文字だけでなく、行のどこを押しても移る
   root.querySelector('.history-rows').addEventListener('click', (event) => {
     if (event.target.closest('a')) return;

@@ -39,4 +39,4 @@ export const dayLabel = (date) => (date instanceof Date && !Number.isNaN(date.ge
   ? `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})` : NO_DATA);
 
 // '2025-12-07' → 2025/12/7
-export const slashDate = (iso) => (iso ? String(iso).split('-').map(Number).join('/') : NO_DATA); // 日付が無いとき落ちない・NaNを出さない
+export const slashDate = (iso) => (/^(\d{4}-)?\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(0, /^\d{4}-/.test(String(iso)) ? 10 : 5).split('-').map(Number).join('/') : NO_DATA); // 日付が無いとき落ちない・NaNを出さない

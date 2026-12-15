@@ -65,15 +65,15 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
   const lockedNext = `<div class="tile" data-tile="next"><small>次の狙い目</small><b>${paywallBox(LOCKED_AHEAD)}</b><small>&nbsp;</small></div>`;
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
-    aims.length ? aims.map((a) => `<span style="display:block;font-size:13px;font-weight:normal">${escapeHtml(a.label)}<small style="display:block">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && a.st.win_days !== '' && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null && a.st.total_days !== '' ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       // 表示はまとめの表と同じ「周年日」(grades を引くキーは「周年」のまま)
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)` : '')}
+    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
+    aims.length ? aims.map((a) => `<span style="display:block;font-size:13px;font-weight:normal">${escapeHtml(a.label)}<small style="display:block;font-size:11px;font-weight:normal">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && a.st.win_days !== '' && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null && a.st.total_days !== '' ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
+    ${tile('tail', 'daiban', `強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)` : '')}
   </div>`;
 }
 
