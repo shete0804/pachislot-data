@@ -78,7 +78,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(tail[0].replace('末尾', ''))}` : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</span>` : '')}
+    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</span>` : '')}
   </div>`;
 }
 
