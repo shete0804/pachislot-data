@@ -337,7 +337,7 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
     const store = bySlug.get(r.slug);
     const cells = [r.avg_diff_positive != null ? signedMai(r.avg_diff_positive) : '該当なし',
       // 値が欠けた日がある店の平均は偏るので出さない
-      r.sample_count === r.total_days ? colored(r.avg_diff) : '該当なし',
+      Number(r.sample_count) === Number(r.total_days) ? colored(r.avg_diff) : '該当なし', // 数と文字("5")の違いで平均が消えない
       winRateCell(r, '勝率')];
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;

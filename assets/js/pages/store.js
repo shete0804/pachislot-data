@@ -443,6 +443,9 @@ async function load(box) {
       }
     } else if (tab) {
       selectTab(box, tab);
+      // 「特定日×末尾で分析」: 台番・末尾タブの台番末尾×日付末尾を開く
+      const openCut = button.dataset.openCut && box.querySelector(`[data-panel="${tab}"] [data-cut="${button.dataset.openCut}"]`);
+      if (openCut) { selectCut(openCut); openCut.closest('[data-panel]').scrollIntoView({ block: 'start' }); }
     } else if (cut) {
       selectCut(button);
     } else if (totalSpan) {
