@@ -62,7 +62,7 @@ export function annivCard(days) {
       ? `<details><summary class="more-button">残り${rest.length}件を見る</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
     + part('台番末尾(平均差枚が高い順)', TAIL_HEAD, tails.map((r) => [
       r.name === 'z' ? 'ゾロ目' : r.name, `${colored(r.avg)}${tailBar(r.avg, tailMax)}`, rateText(r)]))
-    || '<p class="state">周年日のデータがありません</p>');
+    || '<p class="state">該当なし</p>');
 }
 
 // 会員向けファイル(member_out/anniv/<店番号>.json。build_anniv_member.py)を annivCard の形に直す。
