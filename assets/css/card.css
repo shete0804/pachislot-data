@@ -863,3 +863,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 
 /* 並び替えのタブの下に、何を基準にした順かを小さく */
 .sort-hint { margin: 4px 2px 8px; font-size: 12px; color: var(--muted, #666); }
+
+/* 最後の列が勝率の表: その列を広く(1行に収める) */
+.data-table--rate th:last-child { width: 42%; }
+.data-table--rate td:last-child { white-space: nowrap; }

@@ -75,8 +75,9 @@ export const card = (kind, id, title, body) => `
     <div class="card__body">${body}</div>
   </section>`;
 
+// 最後の列が「勝率」の表は、その列を広くして「33%(1勝/3日)」を1行に収める
 export const table = (head, rows) => `
-  <table class="data-table" style="overflow-wrap:anywhere">
+  <table class="data-table${head[head.length - 1] === '勝率' ? ' data-table--rate' : ''}" style="overflow-wrap:anywhere">
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c == null || (typeof c === 'number' && !Number.isFinite(c)) ? '該当なし' : c}</td>`).join('')}</tr>`).join('')}</tbody>
   </table>`;

@@ -241,7 +241,7 @@ function reportTable(rows, number, report) {
     if (best) parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${escapeHtml(best)}</td></tr>`);
     return parts.join('');
   }).join('');
-  return `<table class="data-table">
+  return `<table class="data-table${report ? ' data-table--rate' : ''}">
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${body}</tbody>
   </table>`;
