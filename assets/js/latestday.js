@@ -40,7 +40,7 @@ const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
   if (sortKey === 'win') {
     figure = item.win == null
       ? '<span class="big-num" style="font-size:16px">該当なし</span>'
-      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">勝率(${item.winCount}勝/${item.unitCount}台)</span>`;
+      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">勝率 (${item.winCount}勝/${item.unitCount}台)</span>`;
   }
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
@@ -91,6 +91,10 @@ export function latestDayList(list) {
       return;
     }
     const when = parseDate(date);
+    if (Number.isNaN(when.getTime())) { // 最新日の形が崩れていても「昨日 該当なし」と出さず、日が無いときと同じ文言にする(T778)
+      list.innerHTML = `<p class="state">${escapeHtml(pref)}のデータがありません</p>`;
+      return;
+    }
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     // 昨日のデータが間に合っていない日は「最新」と正直に出す

@@ -67,7 +67,7 @@ export function periodText(recs) {
   const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>`;
   // 平均が出せない日は勝率だけ（「平均 該当なし」を勝率と並べない）
   if (avg == null) return rateHtml;
-  return `平均 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`;
+  return `平均差枚 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`; // 「平均」だけでなく他の画面と同じ「平均差枚」の語にそろえる(T778)
 }
 
 // 直近6回の差枚の小さな棒グラフ(古い→新しい。プラス緑・マイナス赤。差枚が取れていない日は描かない)
