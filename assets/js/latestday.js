@@ -80,7 +80,7 @@ export function latestDayList(list) {
     // 値がある店を平均差枚の多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
     const has = (item) => item.row.avg_diff != null && item.row.avg_diff !== '' && Number.isFinite(Number(item.row.avg_diff)); // NaN は「値なし」と同じ扱い(並びが崩れない)
     const value = (item) => (has(item) ? Number(item.row.avg_diff) : -Number.MAX_VALUE);
-    items.sort((a, b) => value(b) - value(a) || a.store.name.localeCompare(b.store.name, 'ja'));
+    items.sort((a, b) => value(b) - value(a) || String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja'));
     items.forEach((item, i) => { item.rank = has(item) ? i + 1 : 0; });
     list.innerHTML = `<h2 class="list-title">${label}の出た店</h2>
       <p class="list-sub">${escapeHtml(pref)}・${items.length}店・平均差枚が多い順</p>${more}`;

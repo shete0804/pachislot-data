@@ -47,6 +47,8 @@ function ordered(items, store) {
 const heading = (label, next, tail = '') => `<h3 class="data-sub">${escapeHtml(name(label))}${
   next ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
 const base = (v) => (v == null ? '該当なし' : colored(v));
+// 見出しの「過去n回」。回数が欠けても「過去undefined回」にしない
+const pastTimes = (n) => (n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? '該当なし' : `過去${Number(n)}回`);
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
 const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFinite(Number(rate)) ? '該当なし'
   : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `(${Math.round(Number(rate) * times / 100)}勝/${times}日)` : ''}`);
@@ -58,15 +60,15 @@ const tailRate = (t) => (t.rate == null || t.rate === '' || !Number.isFinite(Num
 function section(item, next) {
   const parts = [];
   if (item.machines.length) {
-    parts.push(`<h4 class="data-sub">機種(過去${item.md}回)</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
+    parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
       escapeHtml(m.name), colored(m.avg), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
   }
   if (item.tails.length) {
-    parts.push(`<h4 class="data-sub">台番末尾(過去${item.ud}回)</h4>${table(TAIL_HEAD, item.tails.map((t) => [
+    parts.push(`<h4 class="data-sub">台番末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
       t.t === 'z' ? 'ゾロ目' : t.t, colored(t.avg), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
   }
   if (item.units.length) {
-    parts.push(`<h4 class="data-sub">台番(過去${item.ud}回)</h4>${table(UNIT_HEAD, item.units.map((u) => [
+    parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${table(UNIT_HEAD, item.units.map((u) => [
       escapeHtml(u.unit), escapeHtml(u.machine), colored(u.avg), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
   }
   return heading(item.label, next) + parts.join('');

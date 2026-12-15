@@ -25,7 +25,7 @@ function showForm() {
     event.preventDefault();
     const button = form.querySelector('button');
     button.disabled = true;
-    message.textContent = '送信中...';
+    message.textContent = '送信中…';
     try {
       const { error } = await (await client()).auth.signInWithOtp({
         email: form.elements.email.value.trim(),

@@ -98,7 +98,7 @@ export function pickThreeView(box) {
 
   button.addEventListener('click', async () => {
     const mine = ++seq;
-    out.innerHTML = '<p class="state">現在地を確認中...</p>';
+    out.innerHTML = '<p class="state">現在地を確認中…</p>';
     let here;
     try {
       const c = await currentPosition();
@@ -107,7 +107,7 @@ export function pickThreeView(box) {
       if (mine === seq) out.innerHTML = '<p class="state">現在地を取得できませんでした(端末の位置情報の許可を確認してください)</p>';
       return;
     }
-    out.innerHTML = '<p class="state">探しています...</p>';
+    out.innerHTML = '<p class="state">探しています…</p>';
     try {
       const today = new Date();
       const [stores, numbers] = await Promise.all([once('pick3-stores', fetchAllStores), fetchStoreNumbers()]);

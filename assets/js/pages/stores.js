@@ -223,7 +223,7 @@ function setupGeo(root, all, stores, pref) {
 
   async function showNear() {
     out.hidden = false;
-    out.innerHTML = '<p class="state">現在地を確認中...</p>';
+    out.innerHTML = '<p class="state">現在地を確認中…</p>';
     try {
       await locate();
     } catch {
@@ -238,7 +238,7 @@ function setupGeo(root, all, stores, pref) {
   }
 
   async function goHere() {
-    status.textContent = '現在地を確認中...';
+    status.textContent = '現在地を確認中…';
     try {
       await locate();
       status.textContent = '';

@@ -56,8 +56,8 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span></button>`;
   const next = nextTarget(store);
   // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少なければ「N日分」と書く(例: 180日 → 4日分)
-  const spanText = (actual) => (Number.isFinite(span) && actual > 0 && actual < span
-    ? `${actual}日分` : spanName(span));
+  const spanText = (actual) => (Number.isFinite(span) && actual !== null && actual !== '' && Number.isFinite(Number(actual)) && Number(actual) >= 0 && Number(actual) < span // 日が0日でも「180日」と書かず「0日分」(日数は実際の日数)
+    ? `直近${actual}日` : (Number.isFinite(span) ? `直近${span}日` : spanName(span)));
   // 強い末尾は、偶然では起きにくい日数(偶然の確率1%未満)に入った時だけ出す。末尾が偶然に入る割合は約1.1%(全店の実測)。
   // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
@@ -72,7 +72,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate">${rate}<small>${detail}</small></span></span>`;
   };
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `${wins}勝 / ${total}日` : '')}
+    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
     ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
