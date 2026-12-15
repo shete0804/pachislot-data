@@ -2187,15 +2187,28 @@
             return out;
         }
 
+        // 勝率の強い順(サーバーの get_date_strength)。失敗(404・エラー・空)のときは null を返し、
+        // 呼び出し側は今の並べ方のまま動く。rpcWithRetry は使わない(失敗時に待ちが約1.6秒増えるため)。
+        async function loadDateStrength(dateStr, n) {
+            try {
+                const { data, error } = await sb.rpc('get_date_strength', { p_date: dateStr, p_n: n });
+                if (error || !Array.isArray(data) || data.length === 0) return null;
+                return data;
+            } catch (e) {
+                return null;
+            }
+        }
+
         async function buildDateRows(dateObj, dateStr, n) {
             const cands = dateCandidates(dateObj);
             if (cands.length === 0) return [];
             const mmdd = dateStr.slice(5);
             const withPat = cands.filter(c => c.patterns.length);
-            const [matched, recentMap, annivHist] = await Promise.all([
+            const [matched, recentMap, annivHist, strength] = await Promise.all([
                 fetchLatestMatchForStores(withPat.map(c => c.slug), (slug, d) => matchesEventDay(storesBySlug[slug].event_days, d)),
                 currentIsPaid && withPat.length ? loadRecentPatternAvg(dateStr, n) : Promise.resolve({}),
                 Promise.all(cands.filter(c => c.anniv).map(async c => [c.slug, await fetchAnniversaryHistory(c.slug, mmdd, Math.min(n, 8))])),
+                loadDateStrength(dateStr, n),
             ]);
             const annivMap = Object.fromEntries(annivHist);
             const rows = cands.map(c => {
@@ -2211,6 +2224,9 @@
                 }
                 return { ...c, latest, recent, annivRecs, score };
             });
+            // サーバーの強い順が取れたときはその順。取れないとき・食い違うときは今の並べ方(直近1回の差枚順)。
+            const ordered = strength ? applyStrengthOrder(rows, strength) : null;
+            if (ordered) return ordered;
             const latestVal = r => effectiveDiff(r.latest) ?? -Infinity;
             rows.sort((a, b) => {
                 if (currentIsPaid && a.score !== b.score) return b.score - a.score;
@@ -2220,6 +2236,30 @@
                 return latestVal(b) - latestVal(a);
             });
             return rows;
+        }
+
+        // サーバーの強い順に並べ替える。未課金は4位以下が slug=null(店名・勝率はサーバーが伏せ済み)なので、
+        // 「伏せた行」(locked)として残す。店の数や店名が食い違うときは null(今の並べ方に戻す)。
+        function applyStrengthOrder(rows, strength) {
+            if (strength.length !== rows.length) return null;
+            const bySlug = {};
+            rows.forEach(r => { bySlug[r.slug] = r; });
+            if (strength.some(s => s.slug != null && !bySlug[s.slug])) return null;
+            return strength.map(s => {
+                if (s.slug == null) {
+                    return { slug: null, name: '', ward: '', patterns: [], anniv: false, latest: null, locked: true, sRank: s.rank };
+                }
+                const base = bySlug[s.slug];
+                return {
+                    ...base,
+                    locked: false,
+                    sRank: s.rank,
+                    sWinRate: s.win_rate,
+                    sTimes: s.times,
+                    // 未課金の勝率は、サーバーが返した(パターン+周年の)勝率と回数を使う
+                    recent: currentIsPaid ? base.recent : { win_rate: s.win_rate, times: s.times },
+                };
+            });
         }
 
         function dateChipsHtml(r) {
@@ -2242,14 +2282,25 @@
 
         function renderDateRows(elId, rows, n) {
             const link = r => `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${r.slug.replace(/'/g, "\\'")}'); return false;">${r.name}</a>`;
+            // 伏せた行(未課金の4位以下): 店名も数字も出さない
+            const lockedName = () => `<span class="rank-name locked-value" style="color:#757575; font-weight:bold;">${'█'.repeat(5)}</span>`;
             document.getElementById(elId + 'Left').innerHTML = rows.map((r, i) =>
-                dateRankCardHtml(i + 1, link(r), r, [{ label: '直近1回', value: diffDisplayText(r.latest) }])
+                dateRankCardHtml(i + 1, r.locked ? lockedName() : link(r), r,
+                    [{ label: '直近1回', value: r.locked ? '<span class="locked-value" style="color:#757575;">██枚</span>' : diffDisplayText(r.latest) }])
             ).join('');
-            const paidName = r => currentIsPaid ? link(r) : `<span class="rank-name locked-value" style="color:#757575; font-weight:bold;">${'█'.repeat(Math.min(7, Math.max(4, (r.name || '').length)))}</span>`;
+            const paidName = r => (currentIsPaid && !r.locked) ? link(r) : lockedName(r);
             document.getElementById(elId + 'Right').innerHTML = rows.map((r, i) => {
-                const pairs = r.patterns.length
-                    ? [{ label: '平均差枚', value: recentAvgText(r.recent) }, { label: '勝率', value: recentWinText(r.recent) }]
-                    : [];
+                let pairs;
+                if (r.locked) {
+                    pairs = [{ label: '勝率', value: recentWinText(undefined) }];
+                } else if (!currentIsPaid && r.sRank !== undefined) {
+                    // 未課金の上位3店: 平均差枚は伏せ、勝率はサーバーの強さの数字
+                    pairs = [{ label: '平均差枚', value: recentAvgText(r.recent) }, { label: '勝率', value: recentWinText(r.recent) }];
+                } else {
+                    pairs = r.patterns.length
+                        ? [{ label: '平均差枚', value: recentAvgText(r.recent) }, { label: '勝率', value: recentWinText(r.recent) }]
+                        : [];
+                }
                 if (r.anniv) pairs.push({ label: '周年 勝率', value: winRateText(r.annivRecs, false, '年') });
                 return dateRankCardHtml(i + 1, paidName(r), r, pairs);
             }).join('');
@@ -2267,10 +2318,12 @@
             }
             dateRankCtx[outEl.id] = { dateObj, dateStr, label };
             const counts = {};
-            rows.forEach(r => {
+            // 内訳は候補の店から数える(伏せた行にはパターンが無いため rows からは数えない)
+            dateCandidates(dateObj).forEach(r => {
                 r.patterns.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
                 if (r.anniv) counts['周年日'] = (counts['周年日'] || 0) + 1;
             });
+            const byStrength = rows.some(r => r.sRank !== undefined);
             const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1])
                 .map(([p, c]) => `<span class="best-pattern-chip">${p} ${c}件</span>`).join(' ');
             const id = outEl.id;
@@ -2281,7 +2334,7 @@
                 </div>
                 <div class="two-col" style="margin-top:1rem;">
                     <div>
-                        <h4><span class="cmp-chip free">直近1回</span>${label} ${currentIsPaid ? '強い順（勝率）' : '差枚の多い順'}<span style="white-space:nowrap;">（${rows.length}店）</span></h4>
+                        <h4><span class="cmp-chip free">直近1回</span>${label} ${(currentIsPaid || byStrength) ? '強い順（勝率）' : '差枚の多い順'}<span style="white-space:nowrap;">（${rows.length}店）</span></h4>
                         <div class="rank-list" id="${id}Left"></div>
                     </div>
                     <div class="premium-card">
