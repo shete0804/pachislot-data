@@ -98,7 +98,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const name = pref.replace(/[都府県]$/, '');
   const d = storeRate - prefRate;
   const cls = d >= 0 ? 'plus' : 'minus';
-  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
+  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d === 0 ? '±' : d > 0 ? '+' : ''}${d === 0 ? 0 : d}pt</span>`]; // 差が0のとき「+0pt」でなく「±0pt」(ptText・±0枚と同じ)
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
   // 分母も平均差枚が数の店だけで数える(分子と同じ数え方。平均の無い店の日数で薄めない)
   const avgRows = rows.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));

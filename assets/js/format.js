@@ -20,6 +20,7 @@ export const pctText = (v) => (v === null || v === undefined || v === '' || !Num
 export const ptText = (v) => {
   if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) return NO_DATA;
   const n = Math.round(Number(v) * 100) + 0;
+  if (n === 0) return '±0pt'; // 差枚の「±0枚」と同じ書き方にそろえる(「+0pt」と見せない)
   return `${n >= 0 ? '+' : ''}${n}pt`;
 };
 
