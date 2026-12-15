@@ -125,20 +125,20 @@ function periodTable(head, report, key, rankOf) {
   if (!names.length) return '<p class="state">該当なし</p>'; // 同じ画面の他の空欄(日付で見る・棒グラフ)と語をそろえる
   // 未課金は30日の列と名前だけ(90日以上の数字は HTML に書かない)
   const shown = member ? PERIODS.map((n, i) => i) : [0];
-  const rows = names.map((name) => [...shown.map((i) => `${at(name, i)}回`), escapeHtml(name)]);
+  const rows = names.map((name) => [escapeHtml(name), ...shown.map((i) => `${at(name, i)}回`)]); // 仕様書(店ページ切り分け): 機種名・末尾名は左端
   // 仕様書 A-7: 見出しの日数は実際の日数。記録が選んだ期間より少ない列は「30日(実12日)」と書く
   const actualDays = PERIODS.map((n) => bestCounts(report, n).days);
   const periodHead = (i) => {
     if (PERIODS[i] === Infinity) return Number.isFinite(actualDays[i]) ? `全期間(${actualDays[i]}日分)` : '全期間';
     return Number.isFinite(actualDays[i]) && actualDays[i] < PERIODS[i] ? `${actualDays[i]}日分` : `${PERIODS[i]}日`;
   };
-  const heads = [...shown.map((i) => periodHead(i)), head];
+  const heads = [head, ...shown.map((i) => periodHead(i))];
   if (rankOf && member) {
     // 180日の割合で、ランク(S〜B)・基準未満・該当なし を出す
     const base = bestCounts(report, 180);
-    rows.forEach((row, i) => row.splice(row.length - 1, 0, rankOf(maps[2].get(names[i]) || 0, base.days)));
+    rows.forEach((row, i) => row.push(rankOf(maps[2].get(names[i]) || 0, base.days)));
     // 仕様書 A-7(T288): 見出しは実際の日数を書く(180日に満たない店は「N日分」)
-    heads.splice(heads.length - 1, 0, base.days >= 180 ? 'ランク(180日)' : `ランク(${base.days}日分)`);
+    heads.push(base.days >= 180 ? 'ランク(180日)' : `ランク(${base.days}日分)`);
   }
   // 仕様書 A-6(T297): 表と同じ30日の回数(無料の列)を棒グラフでも見られるようにする(上位10件)
   const top = names.slice(0, 10).map((name) => [name, at(name, 0)]);

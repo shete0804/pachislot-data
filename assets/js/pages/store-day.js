@@ -83,7 +83,7 @@ async function load(app, number) {
   const next = [...days].reverse().find((r) => r.date > date);
   const name = store.name || slug;
   // データが無い日でも、読める日付なら見出しに出す(空欄にしない)
-  const title = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${slashDate(date)}(${label(date).slice(-2, -1)})` : '';
+  const title = /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${slashDate(date)}${(/\((.)\)$/.exec(label(date)) || [])[1] ? `(${/\((.)\)$/.exec(label(date))[1]})` : ''}` : ''; // 2026-13-45 のような無い日で、曜日の所に「な」(該当なし の1字)を出さない
   document.title = `${name} ${title ? `${title}の` : ''}出玉データ | パチスロ周年日検索`;
 
   const parts = [
