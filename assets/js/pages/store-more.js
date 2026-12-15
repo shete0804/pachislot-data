@@ -352,7 +352,7 @@ export const compareCard = () => card('data', 'compare', '🏬 他の店との�
 // 仕様書 A-7: 「180日」と書かず、表に出す店の実際の日数(最少〜最多)を書く
 const actualDaysNote = (rows) => {
   const ds = rows.map((r) => Number(r.total_days)).filter((n) => Number.isFinite(n) && n > 0);
-  if (!ds.length) return `直近${COMPARE_DAYS}日のうち記録がある日だけ`;
+  if (!ds.length) return '日数は該当なし'; // 日数が取れないとき「直近180日」と書かない(仕様書 A-7・2026-12-15: 実際の日数だけ書く)
   const lo = Math.min(...ds); const hi = Math.max(...ds);
   return `${lo === hi ? `${lo}日分` : `${lo}〜${hi}日分`}`;
 };

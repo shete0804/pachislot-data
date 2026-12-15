@@ -134,7 +134,7 @@ function recentBody(recs, unit) {
   // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).length;
   // 記録の行はあるが差枚が1日も取れていない店(マイナスの日は非公開で空): 「該当なし」でなく、日数と理由を出す
-  if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 未取得<small class="recent-sample">(${recs.length}日分の記録はあるが差枚の値が空)</small></div>`;
+  if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 未取得<small class="recent-sample">(${recs.length}日分)</small></div>`; // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 日数だけ残す
   // 一部の日だけ空のときは、取れた日数との差を小さく添える
   const gap = recs.length - valued;
   return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}日は差枚未取得)</small>` : ''}</div>`; // 6回ぶんの棒グラフは出さない(前回・平均・勝率の3つの数字で足りる)
