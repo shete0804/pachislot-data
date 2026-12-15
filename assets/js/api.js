@@ -283,6 +283,24 @@ export async function fetchDayUnits(slug, date) {
   }
 }
 
+// 店の古い日(直近の保持期間より前)の日別。Storage の kishu/<店キー>/history.json.gz
+// 形式: {v:1, cols:[列名...], rows:[[値...]...]}(行の末尾の None は省略)。days と同じ列名のオブジェクトの配列を返す。
+// 読めないとき(ファイルが無い等)は null。まだ画面からは使っていない
+export async function fetchStoreHistory(slug) {
+  try {
+    const url = `${SUPABASE_URL}/storage/v1/object/public/kishu/${await storeKey(slug)}/history.json.gz`;
+    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    if (!res.ok) return null;
+    const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    const { cols, rows } = JSON.parse(text);
+    if (!Array.isArray(cols) || !Array.isArray(rows)) return null;
+    return rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? null])));
+  } catch (error) {
+    console.warn(error);
+    return null;
+  }
+}
+
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
 export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
 
