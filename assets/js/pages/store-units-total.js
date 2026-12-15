@@ -49,10 +49,11 @@ export function unitTotals(days, period) {
       const list = segments.get(u.unit);
       let s = list.at(-1);
       if (!s || s.machine !== u.machine) {
-        s = { machine: u.machine, from: date, to: date, diff: 0, diffDays: 0, g: 0 };
+        s = { machine: u.machine, from: date, to: date, diff: 0, diffDays: 0, g: 0, gDays: 0 };
         list.push(s);
       }
       s.to = date;
+      if (u.g != null && u.g !== '' && Number.isFinite(Number(u.g))) s.gDays += 1; // G数が1日も無い台は「0G」でなく「該当なし」
       s.g += u.g === '' || !Number.isFinite(Number(u.g)) ? 0 : Number(u.g); // 空・NaN・文字のG数で合計が NaN・文字つなぎにならない
       if (!noDiff && u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))) { // 数でない差枚で合計が NaN にならない
         s.diff += Number(u.diff);
@@ -68,7 +69,7 @@ export function unitTotals(days, period) {
 }
 
 const valueOf = (s, metric) => {
-  if (metric === 'g') return s.g;
+  if (metric === 'g') return s.gDays ? s.g : null;
   if (!s.diffDays) return null;
   return metric === 'avg' ? Math.round(s.diff / s.diffDays) || 0 : s.diff;
 };
@@ -204,7 +205,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   // 台番での絞り込み(仕様書 C): 機種で絞った中の台番から選ぶ
   const list = byMachine.filter((u) => !unitNo || String(u.unit) === String(unitNo));
   if (order === 'value') {
-    list.sort((a, b) => (valueOf(b.current, metric) ?? -Infinity) - (valueOf(a.current, metric) ?? -Infinity));
+    list.sort((a, b) => { const x = valueOf(a.current, metric) ?? -Infinity; const y = valueOf(b.current, metric) ?? -Infinity; return x === y ? 0 : y - x; }); // 値なし同士(-Infinity - -Infinity)が NaN にならない
   }
   const max = Math.max(1, ...list.map((u) => { const x = Number(valueOf(u.current, metric)); return Number.isFinite(x) ? Math.abs(x) : 0; })); // 非数で NaN にしない
   const bar = (v) => (v == null || !Number.isFinite(Number(v)) ? '' // 値が無い行に空の棒を出さない
