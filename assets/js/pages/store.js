@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchAnniversaryValues, fetchLocatedStores,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -42,6 +42,15 @@ const RECENT_DAYS = DEFAULT_SPAN; // まとめの基本期間(180日)。県平�
 const LIST_ROWS = 30;
 const COUNT_OPTIONS = [3, 6, 12, 24, 50];
 const toPeriod = (v) => (v === 'all' ? v : Number(v));
+
+// 直近2年は days、それより前は履歴ファイル(読めなければ days だけ)。同じ日は days を優先し、新しい順で返す
+async function fetchDaysWithHistory(slug) {
+  const [days, history] = await Promise.all([fetchStoreDays(slug), fetchStoreHistory(slug)]);
+  if (!history || !history.length) return days;
+  const have = new Set(days.map((r) => r.date));
+  const old = history.filter((r) => r.date && !have.has(r.date));
+  return [...days, ...old].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
 
 function plusAvg(recs) {
   const pos = recs.map(value).filter((v) => v > 0);
@@ -311,7 +320,7 @@ async function load(box) {
   ]);
   lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
   const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
-    fetchStoreDays(slug),
+    fetchDaysWithHistory(slug),
     store.anniversary_date ? fetchAnniversaryValues(slug) : [],
     store.pref ? fetchStores(store.pref) : [],
     fetchReport(number),
