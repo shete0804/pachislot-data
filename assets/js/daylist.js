@@ -18,8 +18,23 @@ function latestBySlug(rows, wanted) {
   return out;
 }
 
+// 閉店の店(closed_stores.json の状態が「閉店」で始まるもの。屋号変更は外さない)を一覧から外す。読めない時は外さない
+let closedLoading;
+export function loadClosedSlugs() {
+  closedLoading ||= fetch(new URL('../closed_stores.json', import.meta.url))
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((json) => new Set(Object.keys(json).filter((k) => String(json[k]?.['状態'] || '').startsWith('閉店'))))
+    .catch(() => new Set());
+  return closedLoading;
+}
+
+async function fetchOpenStores(pref) {
+  const [stores, closed] = await Promise.all([fetchStores(pref), loadClosedSlugs()]);
+  return stores.filter((s) => !closed.has(s.slug));
+}
+
 async function loadDay(pref, date) {
-  const stores = await fetchStores(pref);
+  const stores = await fetchOpenStores(pref);
   const targets = stores
     .map((s) => ({ store: s, patterns: matchingPatterns(s.event_days, date), anniv: isAnniversary(s, date) }))
     .filter((t) => t.anniv || t.patterns.length);
@@ -64,7 +79,7 @@ const weekEnd = (from) => new Date(from.getFullYear(), from.getMonth(), from.get
 
 // 今日から7日先まで(今のサイトの「今週の周年」と同じ範囲)が周年の店。1店は1回だけ出る
 async function loadWeek(pref, from) {
-  const stores = await fetchStores(pref);
+  const stores = await fetchOpenStores(pref);
   const targets = [];
   for (let offset = 0; offset <= 7; offset++) {
     const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);

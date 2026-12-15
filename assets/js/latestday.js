@@ -3,6 +3,7 @@
 import { fetchDayAll, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
 import { diffNumberHtml, moreList, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
+import { loadClosedSlugs } from './daylist.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 
@@ -47,7 +48,10 @@ export function latestDayList(list) {
       date = await once('latest', fetchLatestDate);
       [rows, stores] = await Promise.all([
         once(`day:${date}`, () => fetchDayAll(date)),
-        once(`stores:${pref}`, () => fetchStores(pref)),
+        once(`stores:${pref}`, async () => {
+          const [all, closed] = await Promise.all([fetchStores(pref), loadClosedSlugs()]);
+          return all.filter((s) => !closed.has(s.slug)); // 閉店の店は出さない
+        }),
       ]);
     } catch (error) {
       console.error(error);

@@ -74,11 +74,23 @@ async function renderSearch() {
 
 // ---- 県 → 市区 → 店 ----
 
+// 閉店の店(closed_stores.json の状態が「閉店」で始まるもの)の slug。読めない時は空
+async function loadClosedSlugs() {
+  try {
+    const response = await fetch(new URL('../../closed_stores.json', import.meta.url));
+    const json = response.ok ? await response.json() : {};
+    return new Set(Object.keys(json).filter((k) => String(json[k]?.['状態'] || '').startsWith('閉店')));
+  } catch {
+    return new Set();
+  }
+}
+
 let loading;
 function loadStores() {
   loading ||= (async () => {
-    const [rows, numbers, index] = await Promise.all([fetchAllStores(), fetchStoreNumbers(), loadIndex()]);
+    const [allRows, numbers, index, closed] = await Promise.all([fetchAllStores(), fetchStoreNumbers(), loadIndex(), loadClosedSlugs()]);
     if (!Object.keys(numbers).length) throw new Error('store_no.json');
+    const rows = allRows.filter((row) => !closed.has(row.slug)); // 閉店の店は一覧・地図・近い順に出さない
     const wards = new Map(index.stores.map((s) => [s.no, s.ward]));
     return rows.map((row) => {
       const no = numbers[row.slug];
