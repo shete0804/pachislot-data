@@ -16,6 +16,7 @@ const GRADE_CUTS = { event: [85, 70, 55, 40], store: [60, 50, 40, 30] };
 
 export function strengthGrade(wins, total, kind = 'event') {
   if (!total || total < GRADE_MIN_DAYS) return '';
+  if (!Number.isFinite(Number(total)) || !Number.isFinite(Number(wins ?? 0))) return ''; // 非数で NaN になり黙って「D」が付くのを防ぐ(T515)
   const i = GRADE_CUTS[kind].findIndex((cut) => (wins / total) * 100 >= cut);
   return 'SABCD'[i < 0 ? 4 : i];
 }

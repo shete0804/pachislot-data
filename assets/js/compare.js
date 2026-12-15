@@ -68,7 +68,10 @@ function section(title, head, rows) {
 
 const entry = (store) => store.event_days && store.event_days !== '情報募集中' ? escapeHtml(store.event_days) : '該当なし'; // 語は「該当なし」にそろえる(仕様書 A-3)
 const text = (a, b) => [`<td>${a}</td>`, `<td>${b}</td>`];
-const annivText = (store) => (store.anniversary_date ? store.anniversary_date.split('-').map(Number).join('/') : '該当なし');
+const annivText = (store) => { // 形が崩れた日付で「NaN/NaN」を出さない(T515)
+  const [m, d] = String(store?.anniversary_date ?? '').split('-').map(Number);
+  return Number.isFinite(m) && Number.isFinite(d) && m > 0 && d > 0 ? `${m}/${d}` : '該当なし';
+};
 
 // a, b = { store, stats }
 export function compareHtml(a, b) {
