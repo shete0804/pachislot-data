@@ -34,8 +34,8 @@ export function compareStats(store, days, today) {
   const past = days.filter((r) => r.date < toISODate(today));
   const hasEvent = (r) => matchingPatterns(store.event_days, toDate(r.date)).length > 0;
   const isAnniv = (r) => store.anniversary_date && store.anniversary_date === toMMDD(toDate(r.date));
-  const valued = past.filter((r) => r.avg_diff != null);
-  const noDiff = valued.filter((r) => r.avg_diff === 0).length > ZERO_SHARE * valued.length;
+  const valued = past.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))); // aggregate と同じ「数の日だけ」(空文字・NaN を値ありに数えない)
+  const noDiff = valued.filter((r) => Number(r.avg_diff) === 0).length > ZERO_SHARE * valued.length;
   return {
     all: aggregate(past, noDiff),
     recent: aggregate(past.filter((r) => r.date >= since), noDiff),

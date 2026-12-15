@@ -540,7 +540,7 @@ async function render(isAuto = false) {
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
-      return `${realPill(numbers[slug])}${Number.isFinite(Number(g)) && Number(g) > 0 ? ` <span class="pill">平均G ${Number(g).toLocaleString('ja-JP')}G</span>` : ''}${units ? ` <span class="pill">${units.toLocaleString('ja-JP')}台</span>` : ''}`;
+      return `${realPill(numbers[slug])}${Number.isFinite(Number(g)) && Number(g) > 0 ? ` <span class="pill">平均G ${Number(g).toLocaleString('ja-JP')}G</span>` : ''}${Number.isFinite(Number(units)) && Number(units) > 0 ? ` <span class="pill">${Number(units).toLocaleString('ja-JP')}台</span>` : ''}`;
     };
 
     const card = (r, i) => {

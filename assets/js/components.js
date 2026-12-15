@@ -92,7 +92,7 @@ export function miniBars(recs) {
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
 // 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(±400枚で端)、rate: 左から伸びる棒(50%が真ん中)
 export function barHtml(kind, v) {
-  if (v == null || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>';
+  if (v == null || v === '' || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>'; // 空文字は Number('')=0 で「0の棒」になるので値なし扱い
   const n = Number(v);
   if (kind === 'rate') return `<span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${n >= 50 ? 'up' : 'down'}" style="width:${Math.min(Math.max(n, 0), 100)}%"></i></span>`;
   return `<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${(Math.min(Math.abs(n) / 400, 1) * 50).toFixed(1)}%"></i></span>`;
