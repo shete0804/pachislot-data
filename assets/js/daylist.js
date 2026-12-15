@@ -163,8 +163,9 @@ export function figureFor(t, key) {
   if (key === 'avg') {
     const v = sortValue.avg(t);
     const ds = (t.recent || []).map((r) => r.date).filter(Boolean).sort();
-    const span = ds.length ? ` ${slashDate(ds[0])}〜${slashDate(ds[ds.length - 1])}` : '';
-    return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">直近${ds.length || 6}回${span}</span>`;
+    const md = (d) => String(d).slice(5).replace(/^0/, '').replace(/-0?/, '/'); // 2026-10-05 → 10/5(右の札は短く。年は出さない)
+    const span = ds.length ? `${md(ds[0])}〜${md(ds[ds.length - 1])}` : '';
+    return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span || '直近6回'}</span>`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
   if (!t.last) return '<span class="pill">前回の平均差枚 該当なし</span>';
