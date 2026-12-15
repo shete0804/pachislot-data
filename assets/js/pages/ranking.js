@@ -381,7 +381,7 @@ async function renderPick(mine, tab) {
     }),
   });
   if (!shown && mine === seq) {
-    list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name || tab.pick)}は順位に出せる店はありません</p>`;
+    list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name || tab.pick)}で順位に出せる店はありません</p>`;
   }
 }
 

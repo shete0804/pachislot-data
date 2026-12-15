@@ -24,7 +24,7 @@ async function render() {
       data, prefNo, pref, key, name, current: () => mine === seq, storeOf: (no) => stores.get(no),
     });
     if (!shown && mine === seq) {
-      list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name)}は順位に出せる店はありません。上の「順位に出せる店」から別の県を選べます</p>`;
+      list.innerHTML = `<p class="state">${escapeHtml(pref)}の${escapeHtml(name)}で順位に出せる店はありません。上の「順位に出せる店」から別の県を選べます</p>`;
     }
   } catch (error) {
     console.error(error);
