@@ -29,7 +29,8 @@ const dayConds = (iso) => {
   return d === 11 || d === 22 ? [String(d % 10), 'z'] : [String(d % 10)];
 };
 export const unitTails = (unit) => {
-  const s = String(unit);
+  const s = String(unit ?? '');
+  if (!/\d$/.test(s)) return []; // 台番が欠けた台(空・undefined)で「d」「空」の末尾行を作らない(店ページの他の末尾表と同じ)
   return /(\d)\1$/.test(s) ? [s.slice(-1), 'z'] : [s.slice(-1)];
 };
 

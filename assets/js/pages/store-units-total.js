@@ -110,6 +110,7 @@ export function tailByDay(days, cond, eventDays = '') {
     const daySum = Array.from({ length: 10 }, () => null); // その日の末尾ごとの差枚合計(仕様書 A-2: 勝率は日数ベースの「n%(n勝/n日)」)
     for (const u of days[date].units) {
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
+      if (!/\d$/.test(String(u.unit ?? ''))) continue; // 台番が空文字だと Number('')=0 で「末尾0」に混ざるので、末尾が数字の台だけ数える
       const t = tails[Number(String(u.unit).slice(-1))];
       if (!t) continue; // 台番の末尾が数字でない台は数えない(落ちない)
       const diff = Number(u.diff); // 文字の数でも足し算が文字つなぎにならない

@@ -53,7 +53,7 @@ export function buildIcs(entries, now = new Date()) {
     'METHOD:PUBLISH', 'X-WR-CALNAME:パチスロ狙い日'];
   for (const e of entries) {
     const next = new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate() + 1);
-    const storeName = e.store.name ?? '店名なし'; // 店名が無くても「undefined」を予定に書かない
+    const storeName = e.store.name ?? '該当なし'; // 店名が無くても「undefined」を予定に書かない
     const summary = `【狙い日】${storeName} ${e.label}`;
     lines.push('BEGIN:VEVENT',
       `UID:${e.store.slug}-${ymd(e.date)}@pachislot-data`,
