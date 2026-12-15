@@ -11,7 +11,7 @@ const CHART_H = 140;
 export function chartUnits(units) {
   if (hasNoDiff(units)) return [];
   return units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))) // NaN・文字の差枚は棒にも平均にも混ぜない
-    .map((u) => ({ ...u, diff: Number(u.diff) })).sort((a, b) => Number(a.unit) - Number(b.unit));
+    .map((u) => ({ ...u, diff: Number(u.diff) })).sort((a, b) => (Number(a.unit) || 0) - (Number(b.unit) || 0)); // 台番が欠けた台で比較が NaN にならない
 }
 
 export function unitChart(list) {

@@ -10,12 +10,16 @@ const barHtml = (v, max) => (v == null || v === '' || !Number.isFinite(Number(v)
 
 export const UNIT_HEAD = ['台番', '機種', '差枚', 'G数', '出率'];
 
+// 台番の数。欠けている・数でない台は末尾へ(並べ替えの比較を NaN にしない)
+const unitNo = (u) => (u.unit == null || u.unit === '' || !Number.isFinite(Number(u.unit)) ? Infinity : Number(u.unit));
+const byNo = (a, b) => (unitNo(a) === unitNo(b) ? 0 : unitNo(a) < unitNo(b) ? -1 : 1); // Infinity 同士の引き算(NaN)を避ける
+
 // 差枚が高い順(同じなら台番順)。差枚が無い台は後ろに台番順で並べる
 export function byUnit(units) {
   const noDiff = hasNoDiff(units);
   return units
     .map((u) => ({ unit: u.unit, machine: u.machine, diff: noDiff || u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff)) ? null : Number(u.diff), g: u.g ?? null })) // 数でない差枚は null(並べ替えが NaN で崩れない)
-    .sort((a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity) || Number(a.unit) - Number(b.unit));
+    .sort((a, b) => (b.diff ?? -Infinity) - (a.diff ?? -Infinity) || byNo(a, b)); // 台番が欠けた台で比較が NaN にならない(unitNo)
 }
 
 // 台番の末尾(1の位)ごとの平均差枚。平均差枚が高い順
@@ -52,7 +56,7 @@ export function payout(u) {
 
 // 台番順(差枚の有無に関わらず台番の小さい順)
 export function byUnitNo(units) {
-  return byUnit(units).sort((a, b) => Number(a.unit) - Number(b.unit));
+  return byUnit(units).sort(byNo);
 }
 
 const SORTS = { diff: '差枚順', no: '台番順' };
