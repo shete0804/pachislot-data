@@ -94,10 +94,10 @@ function restHtml(recs, unit, last, key) {
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
   if (key !== 'recent') parts.push(`前回 <b class="recent-num">${last ? (isBlank(last.avg_diff) ? '未取得' : maiHtml(last.avg_diff)) : '該当なし'}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}`);
-  if (key !== 'avg') { const avg = fullAverage(recs); parts.push(`直近${valued.length || recs.length}${unit} 平均 <b class="recent-num">${avg == null ? '該当なし' : maiHtml(avg)}</b>`); }
+  if (key !== 'avg') { const avg = fullAverage(recs); parts.push(`直近${valued.length || recs.length}${unit} 平均 <b class="recent-num">${avg == null ? (recs.length ? '未取得' : '該当なし') : maiHtml(avg)}</b>`); }
   if (key !== 'win') {
     const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
-    parts.push(valued.length ? `勝率 <b class="recent-num">${Math.round((wins / valued.length) * 100)}%</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>` : '勝率 <b class="recent-num">該当なし</b>');
+    parts.push(valued.length ? `勝率 <b class="recent-num">${Math.round((wins / valued.length) * 100)}%</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>` : `勝率 <b class="recent-num">${recs.length ? '未取得' : '該当なし'}</b>`); // 記録はあるが差枚が空なら「未取得」(daylist.js と同じ)
   }
   return `<div class="card__recent">${parts.join(' ／ ')}</div>`;
 }
