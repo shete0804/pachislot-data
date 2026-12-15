@@ -39,6 +39,7 @@ export function pastRecord(store, hit, days, today) {
     // 差枚が取れていない日は日数にも入れない(負けに数えない。店ページ・2店比較と同じ数え方)
     if (row.avg_diff == null || row.avg_diff === '' || !Number.isFinite(Number(row.avg_diff))) continue;
     const date = parseISO(row.date);
+    if (Number.isNaN(date.getTime())) continue; // 形が崩れた日付は数えない(「NaN-NaN」と照合しない)
     const same = hit.kind === 'anniv'
       ? store.anniversary_date === toMMDD(date)
       : matchingPatterns(hit.label, date).length > 0;

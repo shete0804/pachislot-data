@@ -72,6 +72,7 @@ function topValue(stores, date, best) {
 function lastPatternValue(store, rows, date) {
   for (let i = rows.length - 1; i >= 0; i--) {
     const [iso, avg] = rows[i];
+    if (typeof iso !== 'string') continue; // 日付が欠けた行で落ちない
     const [y, m, d] = iso.split('-').map(Number);
     const past = new Date(y, m - 1, d);
     if (past < new Date(date.getFullYear(), date.getMonth(), date.getDate()) && matchingPatterns(store.event_days, past).length) {

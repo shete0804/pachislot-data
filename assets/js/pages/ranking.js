@@ -274,7 +274,9 @@ async function renderDay(mine, chosen, bySlug, place) {
   const latest = await once('latest', fetchLatestDate);
   if (mine !== seq) return;
   latestDate = latest;
-  const asked = readHash().date;
+  const askedRaw = readHash().date;
+  // 「2026-1」「2026-02-30」のような日付でない値は無視して最新日(そのまま通すと「NaN/NaN」の見出しになる)
+  const asked = /^\d{4}-\d{2}-\d{2}$/.test(String(askedRaw ?? '')) && toISODate(parseDate(askedRaw)) === askedRaw ? askedRaw : '';
   shownDate = !asked || asked > latest ? latest : (asked < DAY_MIN ? DAY_MIN : asked);
   syncDayNav();
   const date = shownDate;
