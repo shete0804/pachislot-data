@@ -2,7 +2,7 @@
 // その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番ごと・台番末尾の表。
 // 有料なのは他の日と混ぜた分析(店ページ側)。
 import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
-import { dayLabel, escapeHtml, signedMai, slashDate } from '../format.js';
+import { dayLabel, escapeHtml, NO_DATA, signedMai, slashDate } from '../format.js';
 import { machineCard } from './store-day-machines.js';
 import { chartCard } from './store-day-chart.js';
 import { summaryCard } from './store-day-summary.js';
@@ -20,8 +20,8 @@ function dayNav(number, prev, next) {
   const link = (row, id, rel, text) => (row
     ? `<a id="${id}" rel="${rel}" href="${href(number, row.date)}">${text}</a>` : '<span></span>');
   return `<nav class="day-nav" aria-label="日の移動">
-    ${link(prev, 'prev-day', 'prev', `← 前日 ${prev ? label(prev.date) : ''}`)}
-    ${link(next, 'next-day', 'next', `翌日 ${next ? label(next.date) : ''} →`)}
+    ${link(prev, 'prev-day', 'prev', `← 前日 ${prev && label(prev.date) !== NO_DATA ? label(prev.date) : ''}`)}
+    ${link(next, 'next-day', 'next', `翌日 ${next && label(next.date) !== NO_DATA ? label(next.date) : ''} →`)}
   </nav>`;
 }
 

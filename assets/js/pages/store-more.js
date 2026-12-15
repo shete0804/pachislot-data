@@ -3,7 +3,7 @@
 import { fetchDays, fetchRanking } from '../api.js';
 import { fullAverage, maiHtml } from '../components.js';
 import { member } from '../auth.js';
-import { escapeHtml, signedMai, slashDate, toISODate, toMMDD } from '../format.js';
+import { escapeHtml, NO_DATA, signedMai, slashDate, toISODate, toMMDD } from '../format.js';
 import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
@@ -203,7 +203,7 @@ export function historyCard(store, latest, span = DEFAULT_SPAN) {
   const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('');
   const nthTabs = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-nth="${n}">第${n}</button>`).join('');
   const dgTabs = [...DIGITS.map(String), 'z'].map((d) => `<button type="button" data-dg="${d}">${d === 'z' ? 'ゾロ目' : `${d}のつく日`}</button>`).join('');
-  return card('data', 'history', `📋 日別データ<small>${slashDate(latest)}まで</small>`, `
+  return card('data', 'history', `📋 日別データ${slashDate(latest) === NO_DATA ? '' : `<small>${slashDate(latest)}まで</small>`}`, `
     ${spanChips(span)}
     ${ownChips ? tier('kind', 'この店の特定日', `<div class="chips chips--own">${ownChips}</div>`) : ''}
     ${tier('cond', '曜日別', `<div class="chips chips--wd">${wdTabs}</div>`)}
