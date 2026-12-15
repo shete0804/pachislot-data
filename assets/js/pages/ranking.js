@@ -426,7 +426,7 @@ async function renderPrefRank(mine, kind, bySlug, place) {
   const rows = own.filter((r) => bySlugNumber.has(r[0]));
   const sub = `${place}・${spec.sub}`;
   if (!rows.length && !(full || data.count > data.top.length)) {
-    list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
+    list.innerHTML = `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`;
     return;
   }
   const card = (r, i) => {
@@ -446,7 +446,7 @@ async function renderPrefRank(mine, kind, bySlug, place) {
   if (full) {
     list.innerHTML = `<h2 class="list-title">${spec.title}</h2><p class="list-sub">${escapeHtml(sub)}</p>`;
     if (rows.length) moreList(list, rows.map((r, i) => [r, i]), ([r, i]) => card(r, i));
-    else list.insertAdjacentHTML('beforeend', `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`);
+    else list.insertAdjacentHTML('beforeend', `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`);
     fillTop3(list, () => mine === seq);
     return;
   }
@@ -525,7 +525,7 @@ async function render(isAuto = false) {
     if (mine !== seq) return;
     const rows = view.order(data.rows.filter((r) => bySlug.has(r.slug)));
     if (!rows.length) {
-      list.innerHTML = `<p class="state">${escapeHtml(place)}のランキングに出せる店はありません</p>`;
+      list.innerHTML = `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`;
       return;
     }
     const numbers = await storeNumbers;
