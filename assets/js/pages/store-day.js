@@ -87,7 +87,7 @@ async function load(app, number) {
   document.title = `${name} ${title ? `${title}の` : ''}出玉データ | パチスロ周年日検索`;
 
   const parts = [
-    `<h1 class="page-title">${escapeHtml(name)}<small class="page-title__sub">${title}</small></h1>`,
+    `<h1 class="page-title">${escapeHtml(name)}${title ? `<small class="page-title__sub">${title}</small>` : ''}</h1>`, // 日付が読めないとき空の見出し部品を出さない
     `<a class="day-link" href="../s/${number}/">この店のページ</a>`,
     dayNav(number, prev, next),
   ];
