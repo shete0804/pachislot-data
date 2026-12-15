@@ -13,8 +13,9 @@ export function byMachine(units) {
   const noDiff = hasNoDiff(units);
   const groups = new Map();
   for (const u of units) {
-    if (!groups.has(u.machine)) groups.set(u.machine, []);
-    groups.get(u.machine).push(u);
+    const key = u.machine == null || u.machine === '' ? '' : u.machine; // 機種名が null と空文字で別の行にならない(「該当なし」の行が2つ並ばない)
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(u);
   }
   const mean = (values) => (values.length ? Math.round(average(values)) || 0 : null);
   return [...groups].map(([machine, list]) => {
