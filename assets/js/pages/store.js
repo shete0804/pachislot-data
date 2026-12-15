@@ -59,7 +59,7 @@ function plusAvg(recs) {
 
 function recentCard(days, span = DEFAULT_SPAN) {
   const rows = days.filter((r) => r.date >= sinceOf(span));
-  const title = `📊 ${spanLabelActual(span, rows.length)}の成績`;
+  const title = `📊 ${rows.length ? spanLabelActual(span, rows.length) : spanLabel(span)}の成績`; // 0日のとき「0日分の成績」と、下の「直近180日のデータがありません」が食い違わない
   if (!rows.length) return card('data', 'recent', title, `${spanTabs(span)}<p class="state">${spanLabel(span)}のデータがありません</p>`);
   const wins = rows.filter((r) => value(r) > 0).length;
   const valuedCount = rows.filter((r) => value(r) !== null).length; // 差枚が取れていない日は勝率の日数に入れない
@@ -226,7 +226,7 @@ async function showClosedMark(slug) {
     const mark = document.createElement('span');
     mark.className = 'closed-mark';
     mark.textContent = info['状態'] === '閉店' ? '閉店' : '屋号変更';
-    mark.title = `${info['日付']} ${info['状態']}(出典: ${info['出典']})`;
+    mark.title = [info['日付'], info['状態']].filter(Boolean).join(' ') + (info['出典'] ? `(出典: ${info['出典']})` : ''); // 項目が欠けても「undefined」を出さない
     mark.style.cssText = 'display:inline-block;margin-left:.5em;padding:.1em .6em;border-radius:4px;background:#6b7280;color:#fff;font-size:.6em;font-weight:bold;vertical-align:middle;white-space:nowrap';
     title.append(mark);
   } catch (error) {

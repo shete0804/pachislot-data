@@ -107,7 +107,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
     : '<p class="state">該当なし(この期間に差枚のある日がありません)</p>'}</section>`;
   const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
   const note = bestDow ? '' : '<p class="data-note">全体の勝率より高い曜日は、3日以上のデータでは見つかりませんでした(該当なし)</p>';
-  return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績はまとめタブ</p>${note}
+  return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績は「傾向」タブの「成績」</p>${note}
     <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
 }
 
