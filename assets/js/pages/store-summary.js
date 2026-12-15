@@ -51,8 +51,9 @@ const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
 const LOCKED_AHEAD = `あと${mask('██')}日`;
 
 export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
+  // 上から: 項目名(小さめの太字) → 値(いちばん大きく) → 内訳(小さく)。値が複数のときは、名前を大きく・数字は下に小さく
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}">
-    <small>${label}</small><b>${num}</b><small>${sub || '&nbsp;'}</small></button>`;
+    <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span></button>`;
   const next = nextTarget(store);
   // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少なければ「N日分」と書く(例: 180日 → 4日分)
   const spanText = (actual) => (Number.isFinite(span) && actual > 0 && actual < span
@@ -63,17 +64,21 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
   const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
-  const lockedNext = `<div class="tile" data-tile="next"><small>次の狙い目</small><b>${paywallBox(LOCKED_AHEAD)}</b><small>&nbsp;</small></div>`;
+  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目</small><b class="tile__value">${paywallBox(LOCKED_AHEAD)}</b><span class="tile__sub">&nbsp;</span></div>`;
+  const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+  const aimRow = (a) => {
+    const rate = okNum(a.st.rate) ? `${Math.round(a.st.rate * 100)}%` : '該当なし';
+    const detail = okNum(a.st.win_days) && okNum(a.st.total_days) ? `(${a.st.win_days}勝/${a.st.total_days}日)` : '';
+    return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate">${rate}<small>${detail}</small></span></span>`;
+  };
   return `<div class="summary-tiles">
+    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `${wins}勝 / ${total}日` : '')}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
-      // 表示はまとめの表と同じ「周年日」(grades を引くキーは「周年」のまま)
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
-    aims.length ? aims.map((a) => `<span style="display:block;font-size:13px;font-weight:normal">${escapeHtml(a.label)}<small style="display:block;font-size:11px;font-weight:normal">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && a.st.win_days !== '' && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null && a.st.total_days !== '' ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
-    ${tile('tail', 'daiban', `強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)` : '')}
+    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(tail[0].replace('末尾', ''))}` : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</span>` : '')}
   </div>`;
 }
 

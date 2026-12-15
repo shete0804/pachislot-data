@@ -31,7 +31,7 @@ export function unitChart(list) {
     <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
       <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}
     </svg></div>
-    <p class="chart-note">台番 ${first} 〜 ${last}(左から台番順・上がプラス、下がマイナス。最大 ${signedMai(max)})。棒は横にスクロールできます</p>`;
+    <p class="chart-note">台番 ${first} 〜 ${last}(左から台番順・上がプラス、下がマイナス。最大 ${signedMai(Math.max(...list.map((u) => Math.abs(u.diff))))})。棒は横にスクロールできます</p>`;
 }
 
 export function tailChart(list) {

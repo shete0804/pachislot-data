@@ -8,7 +8,8 @@ const TITLE = '📅 周年の前日・翌日';
 const LABELS = ['前日', '周年当日', '翌日'];
 const HEAD = ['', ...LABELS];
 const pct = pctText;
-const shortDate = (iso) => `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+const shortDate = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(String(iso ?? '')) // 日付が欠けても落ちない・「NaN/NaN/NaN」にしない(仕様書 A-3)
+  ? `${Number(iso.slice(0, 4))}/${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '該当なし');
 
 export async function fetchAnnivAroundCount(number) {
   try {
@@ -31,7 +32,7 @@ export function lockedAnnivAroundCard(counts) {
     + paywallBox('周年の前日・翌日を見る'));
 }
 
-const cell = (d) => (d.plus ? colored(d.avg) : '該当なし');
+const cell = (d) => (d?.plus ? colored(d.avg) : '該当なし'); // d が欠けても落ちない
 
 // 会員の表示。full = member_out/anniv_around/<店番号>.json(build_anniv_around.py)
 export function annivAroundCard(full) {
@@ -46,7 +47,7 @@ export function annivAroundCard(full) {
     ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
     ['プラス日の平均', ...avg.map((a) => (!ok(a) ? '該当なし' : colored(a)))],
   ];
-  const years = full.rows.map((r) => [shortDate(r.date), ...(Array.isArray(r.days) ? r.days : []).map(cell)]);
+  const years = full.rows.map((r) => [shortDate(r?.date), ...LABELS.map((_, i) => cell(Array.isArray(r?.days) ? r.days[i] : null))]); // 3列そろえる(足りない列を空欄にしない)
   return card('anniv', 'anniv-around', TITLE,
     `${table(HEAD, summary)}`
     + `<h3 class="data-sub">年ごと</h3>${table(['周年日', ...LABELS], years)}`);

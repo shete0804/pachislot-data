@@ -52,8 +52,9 @@ function statTiles(st, enough = true) {
 }
 
 const period = (recs) => {
-  const dates = recs.map((r) => r.date).sort();
-  return `${dates[0].replace(/-/g, '/')}〜${dates[dates.length - 1].replace(/-/g, '/')}・${recs.length}日分`;
+  const dates = recs.map((r) => r.date).filter(Boolean).sort();
+  if (!dates.length) return `${recs.length}日分`; // 日付が無くても落ちない・「undefined」を出さない
+  return `${slashDate(dates[0])}〜${slashDate(dates[dates.length - 1])}・${recs.length}日分`; // 月日は他の表と同じ「2026/6/5」(0埋めなし)にそろえる
 };
 
 const weekdayGroups = (rows) => DOW.map((name, dow) => ({
