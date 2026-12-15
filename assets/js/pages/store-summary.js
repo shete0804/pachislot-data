@@ -125,7 +125,7 @@ function periodTable(head, report, key, rankOf) {
   const actualDays = PERIODS.map((n) => bestCounts(report, n).days);
   const periodHead = (i) => {
     if (PERIODS[i] === Infinity) return Number.isFinite(actualDays[i]) ? `全期間(${actualDays[i]}日分)` : '全期間';
-    return Number.isFinite(actualDays[i]) && actualDays[i] < PERIODS[i] ? `${PERIODS[i]}日(実${actualDays[i]}日)` : `${PERIODS[i]}日`;
+    return Number.isFinite(actualDays[i]) && actualDays[i] < PERIODS[i] ? `${actualDays[i]}日分` : `${PERIODS[i]}日`;
   };
   const heads = [...shown.map((i) => periodHead(i)), head];
   if (rankOf && member) {
