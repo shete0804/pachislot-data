@@ -122,9 +122,9 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
-    `${periodChips}<p>日付の末尾を選ぶ(縦=台番末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
+    `${periodChips}<p>日付の末尾を選ぶ(縦=台番末尾・色=平均差枚。赤=プラス、青=マイナス、灰=なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph
-      : '<p class="state">この条件は該当なし</p>'));
+      : '<p class="state">この条件の日はありません</p>'));
 }
 
 // host の中にカードを描き、日付の条件の切替をつなぐ(host には1回だけ呼ぶ)。最初は今日の末尾

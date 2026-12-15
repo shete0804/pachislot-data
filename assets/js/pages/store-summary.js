@@ -215,7 +215,7 @@ export function annivSummary({ entries }) {
   if (member) {
     entries.filter((e) => valuedOf(e.recs)).slice(0, 3).forEach((e) => {
       const n = valuedOf(e.recs); const w = winsOf(e.recs);
-      list.push([`${e.anniv ? '周年日' : escapeHtml(e.label)}の勝率`, timesText(n, w, pct(w, n))]);
+      list.push([`${e.anniv ? '周年日' : (e.label ? escapeHtml(e.label) : '特定日')}の勝率`, timesText(n, w, pct(w, n))]);
     });
     if (!list.length) list.push(['勝率', '該当なし']);
   } else {
