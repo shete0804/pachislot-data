@@ -31,8 +31,10 @@ export function unitChart(list) {
     return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
   }).join('');
   const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : escapeHtml(String(u.unit))); // 台番が欠けても「undefined」を出さない
-  const first = unitName(list[0]);
-  const last = unitName(list[list.length - 1]);
+  // 台番が欠けた台は末尾に回してあるので、範囲の端は台番のある台から取る(「台番 1 〜 該当なし」にしない)
+  const numbered = list.filter((u) => u.unit != null && u.unit !== '');
+  const first = unitName(numbered[0] ?? list[0]);
+  const last = unitName(numbered[numbered.length - 1] ?? list[list.length - 1]);
   return `<div class="day-chart" role="img" aria-label="台番ごとの差枚の棒グラフ(台番順)">
     <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
       <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}

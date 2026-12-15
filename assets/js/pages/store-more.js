@@ -106,7 +106,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
       g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))
     : '<p class="state">該当なし(この期間に差枚のある日がありません)</p>'}</section>`;
   const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
-  const note = bestDow ? '' : '<p class="data-note">全体の勝率より高い曜日は、3日以上のデータでは見つかりませんでした(該当なし)</p>';
+  const note = bestDow ? '' : '<p class="data-note">全体の勝率より高い曜日は、3日以上のデータでは見つかりませんでした</p>';
   return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績は「傾向」タブの「成績」</p>${note}
     <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
 }
@@ -341,8 +341,11 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
 }
 
 // ---- 店へのリンク。店番号が無い店はリンクにしない ----
-const storeLink = (store, numbers) => (!store ? '該当なし' : numbers[store.slug]
-  ? `<a href="../${numbers[store.slug]}/">${escapeHtml(store.name)}</a>` : escapeHtml(store.name));
+const storeLink = (store, numbers) => {
+  if (!store) return '該当なし';
+  const name = store.name == null || store.name === '' ? '該当なし' : escapeHtml(store.name); // 店名が欠けても空のリンク・空欄にしない
+  return numbers[store.slug] ? `<a href="../${numbers[store.slug]}/">${name}</a>` : name;
+};
 
 // ---- 他の店との比較(直近180日。集計は store.js の loadRanking と同じ期間) ----
 const COMPARE_DAYS = DEFAULT_SPAN;
