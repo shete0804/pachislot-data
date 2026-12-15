@@ -88,9 +88,7 @@ export function pickHtml(picks, radius, today, numbers, isMember) {
 
 // 入れ物 box に「現在地から探す」ボタンと結果を出す
 export function pickThreeView(box) {
-  box.innerHTML = `<h2 class="list-title">📍 今日の候補3店</h2>
-    <p class="list-sub">現在地から近く、今日が周年日・特定日の店のうち、直近の勝率が高い最大3店(下の店数は全体の件数)</p>
-    <button type="button" class="more-button pick3__go">現在地から探す</button>
+  box.innerHTML = `<button type="button" class="more-button pick3__go">📍 現在地から探す</button>
     <div class="pick3__out" aria-live="polite"></div>`;
   const button = box.querySelector('.pick3__go');
   const out = box.querySelector('.pick3__out');

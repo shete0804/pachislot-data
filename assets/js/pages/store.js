@@ -28,7 +28,7 @@ import {
 import { mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
-import { mountTailMatrix } from './store-tail-matrix.js';
+import { mountTailMatrix, lockedTailMatrixCard } from './store-tail-matrix.js';
 import { lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
 import { avoidCard, fetchAvoidCount, lockedAvoidCard } from './store-avoid.js';
@@ -519,9 +519,12 @@ async function loadUnitTotals(host, slug, days, eventDays = '') {
     if (mh) mh.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
     return;
   }
-  // 仕様書 C: 台番末尾×日付末尾は無料(同じ台番データを使う)
+  // 決定: 台番末尾×日付末尾は有料(未課金には鍵カード)。無料の見本は台番別の累計だけ
   const matrixHost = document.getElementById('tail-matrix-host');
-  if (matrixHost) mountTailMatrix(matrixHost, byDate, undefined, eventDays);
+  if (matrixHost) {
+    if (member) mountTailMatrix(matrixHost, byDate, undefined, eventDays);
+    else matrixHost.innerHTML = lockedTailMatrixCard();
+  }
   // 日別ページの機種名から来たとき(?m=機種名)は、台番の詳細をその機種に絞って開く
   const machine = new URLSearchParams(location.search).get('m') || '';
   mountUnitTotals(host, byDate, { machine, eventDays });

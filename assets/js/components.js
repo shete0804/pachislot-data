@@ -34,6 +34,9 @@ export const recentGrade = (recs) => {
   return score >= 80 ? 'S' : score >= 65 ? 'A' : score >= 50 ? 'B' : score >= 35 ? 'C' : 'D';
 };
 
+// 記録の行はあるが差枚の値が空(マイナスの日で非公開・未反映)。「記録なし」の該当なしと分けて出す(T473)
+const isBlank = (v) => v == null || v === '' || !Number.isFinite(Number(v));
+
 // 前回1回分の数字
 function lastNumberHtml(label, rec) {
   if (!rec) return `<div class="card__figure"><span class="pill">${escapeHtml(label)} 該当なし</span></div>`; // 語は「該当なし」にそろえる(仕様書 A-3)
@@ -87,7 +90,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
+      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}

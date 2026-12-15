@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { moreList, recentGrade, storeCard } from './components.js';
+import { diffNumberHtml, moreList, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai } from './format.js';
 import { showShare } from './share-image.js';
@@ -135,12 +135,26 @@ function sortTargets(targets, key) {
 function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return '前回の差枚 <b class="recent-num">該当なし</b>';
+    // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の差枚 <b class="recent-num">${t.last ? '未取得' : '該当なし'}</b>`;
     return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
   // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
-  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
+  return `勝率 <b class="recent-num">${t.winText || ((t.recent || []).length ? '未取得' : '該当なし')}</b>`;
+}
+
+// 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
+function figureFor(t, key) {
+  if (key === 'win') {
+    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
+    return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">勝率 ${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>`;
+  }
+  if (key === 'avg') {
+    const v = sortValue.avg(t);
+    return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">平均差枚</span>`;
+  }
+  return null; // 直近差枚順は、カード既定の「前回の差枚」(右上の大きい数字)
 }
 
 function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
@@ -155,6 +169,7 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
     // 値が無い店には順位の札を付けない
     rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
     lastLabel: lastLabelFor(t),
+    figure: figureFor(t, sortKey) ?? undefined,
     last: t.last,
     recent: t.recent,
     summary: '', // どの並び順でも、カードの表示は同じ(前回の差枚と過去の平均・勝率はカードにすでに出ている)
@@ -242,9 +257,11 @@ function patternBreakdown(targets) {
 export const dayList = (list) => storeList(list, {
   load: loadDay,
   sortable: true,
-  heading: (pref, date, targets) => `${daySummary(targets)}
-      <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub sort-note">${pref}・過去の平均差枚が多い順</p>${
-  patternBreakdown(targets) ? `<p class="list-sub">特定日:${patternBreakdown(targets)}</p>` : ''}</div>`,
+  heading: (pref, date, targets) => {
+    const grade = groupGrade(targets);
+    return `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!${
+      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・過去の平均差枚が多い順</p></div>`;
+  },
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 

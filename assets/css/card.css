@@ -111,6 +111,11 @@
 summary.more-button { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
 .more-button[hidden] { display: none; }
 #retry::after { content: none; }
+/* 今日の「現在地から探す」: 説明文なし。押せることはボタンの形(影・大きさ)で示す */
+.pick3__go { min-height: 52px; font-size: 16px; box-shadow: 0 3px 0 var(--ink); }
+.pick3__go::after { content: none; }
+.pick3__go:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.pick3__out:empty { display: none; }
 
 .card__band--pay { background: var(--pay-bg); color: var(--pay-ink); }
 .card__area { color: var(--sub); font-size: 12px; }
@@ -734,6 +739,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* 一覧の見出し帯(計画書7章: 色付きの帯+一言の見出し) */
 .list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .list-band .list-title, .list-band .list-sub { color: #fff; }
+.list-band--small { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.list-band--small .list-title { font-size: 14px; white-space: nowrap; }
+.list-band--small .list-sub { margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .recent-sample { font-size: 11px; font-weight: normal; color: #555; margin-left: 4px; }
 /* 機種・シリーズの順位カード: 勝率が先、その下に小さく「◯勝 / ◯台」 */
 .rank-rate { font-size: 15px; }
