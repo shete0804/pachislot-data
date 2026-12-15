@@ -105,9 +105,20 @@ function dateCondition({ month, day, span }) {
     const d = new Date(2024, month - 1, day + i);
     return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }));
+  // 特定日の判定は、指定の月日の次に来る実際の日付(曜日・Nのつく日はその年の暦で決まる)
+  const base = nextAnniversary(`${pad(month)}-${pad(day)}`, today());
+  const days = base ? range(-span, span).map((i) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)) : [];
   return {
-    title: `${month}/${day}${span ? `の前後${span}日` : ''}の周年`,
-    pick: (store) => (wanted.has(store.anniversary_date) ? pickAnniversary(store) : null),
+    title: `${month}/${day}${span ? `の前後${span}日` : ''}`,
+    pick(store) {
+      // 周年が先。周年でなければ、その日(期間内)に当たる特定日
+      if (wanted.has(store.anniversary_date)) return pickAnniversary(store);
+      for (const d of days) {
+        const patterns = matchingPatterns(store.event_days, d);
+        if (patterns.length) return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, d) };
+      }
+      return null;
+    },
   };
 }
 
