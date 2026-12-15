@@ -36,10 +36,10 @@ export function annivStats(days) {
   const machines = new Map();
   const tails = new Map();
   for (const [date, day] of Object.entries(days)) {
-    const rows = (day.machines || []).filter((m) => !m.is_variety && m.unit_count >= MIN_UNITS && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff))); // 非数の差枚を混ぜて平均が NaN→「+0枚」にならないようにする(仕様書 A-3)
+    const rows = (day.machines || []).filter((m) => !m.is_variety && Number(m.unit_count) >= MIN_UNITS && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff))); // 非数の差枚を混ぜて平均が NaN→「+0枚」にならないようにする(仕様書 A-3)
     // 全部±1以内の日は枚数が無い
     if (rows.some((m) => Math.abs(m.avg_diff) > 1)) {
-      for (const m of rows) add(machines, m.machine_name, date, m.avg_diff * m.unit_count, m.unit_count, Number(m.win_count) || 0); // 文字の勝ち台数でも足し算が文字つなぎにならない
+      for (const m of rows) add(machines, m.machine_name, date, Number(m.avg_diff) * Number(m.unit_count), Number(m.unit_count), Number(m.win_count) || 0); // 台数が文字("05"になる)でも・勝ち台数が文字でも足し算が文字つなぎにならない
     }
     if (!day.units || hasNoDiff(day.units)) continue;
     for (const u of day.units) {

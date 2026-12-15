@@ -33,7 +33,7 @@ export function bestCounts(report, period = 180) {
   for (const [date, row] of Object.entries(report || {})) {
     if (date < since) continue;
     days++;
-    for (const item of (row[2] || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean)) {
+    for (const item of String(row?.[2] ?? '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean)) {
       const name = item.slice(1);
       const counts = name.startsWith('末尾') ? tails : machines;
       counts.set(name, (counts.get(name) || 0) + 1);
