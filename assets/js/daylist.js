@@ -171,7 +171,7 @@ export function figureFor(t, key) {
     const yearly = ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5));
     const span = !ds.length ? '' : yearly ? `${ds[0].slice(0, 4)}〜${ds[ds.length - 1].slice(0, 4)}年` : `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}`;
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
-    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${ds.length}回平均)` : '直近6回平均'}</span>`;
+    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span ? `${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}回平均)` : '直近6回平均'}</span>`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
   if (!t.last) return '<span class="pill">前回の平均差枚 該当なし</span>';
