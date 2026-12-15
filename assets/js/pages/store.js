@@ -390,7 +390,7 @@ async function load(box) {
     details.innerHTML = '<summary class="store-info__summary">🏪 店舗情報</summary>';
     details.append(dataCard.querySelector('.card__body'));
     dataCard.remove();
-    box.append(details);
+    box.querySelector('.info-grid').after(details);
   }
   infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
