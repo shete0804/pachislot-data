@@ -56,10 +56,10 @@ export async function renderRankList(list, ctx) {
     href: storeHref(no),
     kind: 'data',
     title: `第${i + 1}位`,
-    name: storeOf(no)?.name || '',
+    name: storeOf(no)?.name || '店名なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js と同じ語)
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「◯勝 / ◯台」(勝率は台ごとの勝ち負けなので分母は延べ台数)。平均差枚はそのあと
-    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && Number.isFinite(Number(days)) && (wins != null || (rate != null && units != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝 / ${Number(days).toLocaleString('ja-JP')}日)` : ''}</div>平均 ${diffNumberHtml(avg)}</div>`,
+    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && Number.isFinite(Number(days)) && (wins != null || (rate != null && units != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝/${Number(days).toLocaleString('ja-JP')}日)` : ''}</div>平均 ${diffNumberHtml(avg)}</div>`,
     extra: i < 3 ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
