@@ -203,7 +203,7 @@ export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末�
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);
-// 回数の行は全部この書き方: n回中n回プラス(勝率n%)
+// 回数の行は全部この書き方: n%(n勝/n日)(timesText。2026-12-13 決定)
 const plusText = (n, w) => (n > 0 ? timesText(n, w, pct(w, n)) : '該当なし');
 const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
 const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は日数に入れない
