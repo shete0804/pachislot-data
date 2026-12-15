@@ -3,7 +3,7 @@
 import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
 import { diffNumberHtml, moreList, noDataBox, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
-import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
+import { SORT_NOTE, loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 
@@ -19,7 +19,7 @@ function once(key, load) {
   return memo.get(key);
 }
 
-const SORT_LABEL = { avg: '平均差枚が多い順', recent: '前回平均差枚が多い順', win: '勝率が高い順' };
+const SORT_LABEL = SORT_NOTE; // 今日・明日/日付条件と同じ文言を1か所(daylist.js)で持つ(別々に書くと言い回しがずれる)
 const okNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
 
 // タブに出す日付(最新日が昨日なら「昨日」、違えば「最新」と実際の日付)。取れなければ null
