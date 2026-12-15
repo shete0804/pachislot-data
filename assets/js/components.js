@@ -158,7 +158,7 @@ export function storeCard(card) {
     ${band}
     <div class="card__body card__body--compact">
       <div class="card__main">
-        <div class="card__name">${escapeHtml(card.name)}${card.area ? ` <span class="card__area">${escapeHtml(card.area)}</span>` : ''}</div>
+        <div class="card__name">${card.name == null || card.name === '' ? '該当なし' : escapeHtml(card.name)}${card.area ? ` <span class="card__area">${escapeHtml(card.area)}</span>` : ''}</div>
         ${card.rank ? rankBadge(card.rank) : ''}
       </div>
       <div class="card__side">${right}</div>
@@ -168,7 +168,7 @@ export function storeCard(card) {
   </article>`;
   }
   const main = `${card.rank ? rankBadge(card.rank) : ''}
-      <div class="card__name">${escapeHtml(card.name)}</div>
+      <div class="card__name">${card.name == null || card.name === '' ? '該当なし' : escapeHtml(card.name)}</div>
       ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
       ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}`;
   // lead(順位の根拠の数字)を渡すと、左に大きく出し、右に店名・ほかの数字を出す
@@ -189,7 +189,7 @@ export function noDataBox(names) {
   if (!names.length) return [];
   const box = document.createElement('details');
   box.className = 'nodata-box';
-  box.innerHTML = `<summary>データなしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => escapeHtml(n ?? '')).join('、')}</p>`;
+  box.innerHTML = `<summary>データなしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => (n == null || n === '' ? '該当なし' : escapeHtml(n))).join('、')}</p>`;
   return [box];
 }
 

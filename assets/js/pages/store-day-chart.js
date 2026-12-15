@@ -23,7 +23,7 @@ export function unitChart(list) {
     const h = Math.max(1, Math.round((Math.abs(u.diff) / max) * (mid - 2)));
     const y = u.diff >= 0 ? mid - h : mid;
     const cls = u.diff >= 0 ? 'chart-bar--plus' : 'chart-bar--minus';
-    return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit == null || u.unit === '' ? '台番なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
+    return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
   }).join('');
   const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : escapeHtml(String(u.unit))); // 台番が欠けても「undefined」を出さない
   const first = unitName(list[0]);
