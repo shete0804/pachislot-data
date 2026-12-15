@@ -164,7 +164,10 @@ export function figureFor(t, key) {
     const v = sortValue.avg(t);
     const ds = (t.recent || []).map((r) => r.date).filter(Boolean).sort();
     const md = (d) => String(d).slice(5).replace(/^0/, '').replace(/-0?/, '/'); // 2026-10-05 → 10/5(右の札は短く。年は出さない)
-    const span = ds.length ? `${md(ds[0])}〜${md(ds[ds.length - 1])}` : '';
+    // 周年日は毎年同じ月日なので年が要る。年をまたぐ範囲も年つき。同じ年の中だけ月日で短く
+    const withYear = ds.length > 1 && ds[0].slice(0, 4) !== ds[ds.length - 1].slice(0, 4);
+    const fmt = (d) => (withYear ? slashDate(d) : md(d));
+    const span = ds.length ? `${fmt(ds[0])}〜${fmt(ds[ds.length - 1])}` : '';
     return `${diffNumberHtml(v == null ? null : Math.round(v))}<span class="pill pill--data">${span || '直近6回'}</span>`;
   }
   // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
@@ -230,9 +233,14 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       moreList(cardsBox, sorted.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key)), storeCard);
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
+      const hint = list.querySelector('.sort-hint');
+      if (hint) {
+        const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)) || 6; // 並び替えの根拠にした回数
+        hint.textContent = key === 'recent' ? '(前回の差枚)' : `(直近${n}回の${key === 'win' ? '勝率' : '平均差枚'})`;
+      }
     };
     if (sortable) {
-      list.insertAdjacentHTML('beforeend', sortTabsHtml());
+      list.insertAdjacentHTML('beforeend', `${sortTabsHtml()}<p class="sort-hint"></p>`);
       let current = 'avg';
       list.querySelector('.chips').addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-sort]');

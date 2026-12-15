@@ -5,7 +5,7 @@ import { escapeHtml, signedMai } from '../format.js';
 import { card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '🆕 新台';
-const md = (iso) => (iso ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
+const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
 export async function fetchNewMachineCount(number) {
   try {

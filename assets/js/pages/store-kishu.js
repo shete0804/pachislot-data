@@ -116,7 +116,7 @@ const gText = (g) => (g != null && g !== '' && Number.isFinite(Number(g)) ? `${N
 function rateBody(machine, rank) {
   const [rate, g] = machine.total;
   const rows = machine.days.map(([date, r, games, units]) => [
-    date ? `${Number(String(date).slice(5, 7))}/${Number(String(date).slice(8))}` : '該当なし', rateText(r), gText(games), Number.isFinite(Number(units)) && units !== null && units !== '' ? `${Number(units).toLocaleString('ja-JP')}台` : '該当なし',
+    /^\d{4}-\d{2}-\d{2}/.test(String(date ?? '')) ? `${Number(String(date).slice(5, 7))}/${Number(String(date).slice(8, 10))}` : '該当なし', rateText(r), gText(games), Number.isFinite(Number(units)) && units !== null && units !== '' ? `${Number(units).toLocaleString('ja-JP')}台` : '該当なし',
   ]);
   return `<h3 class="data-sub">${rank}位 ${escapeHtml(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
