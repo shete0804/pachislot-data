@@ -24,6 +24,9 @@ export const ptText = (v) => {
   return `${n >= 0 ? '+' : ''}${n}pt`;
 };
 
+// 名前(機種名・台番・日の名前)が欠けたとき、表のセルを空欄にせず「該当なし」を出す(仕様書 A-3)。T670
+export const nameText = (v) => (v === null || v === undefined || v === '' ? NO_DATA : escapeHtml(v));
+
 // 強さランクの札(grade が空なら何も出さない)
 export const gradeBadge = (grade, label = 'ランク') => (grade
   ? `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${label}${grade}</span>` : '');

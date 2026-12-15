@@ -1,7 +1,7 @@
 // 店ページの機種タブ: 日付の末尾・ゾロ目ごとの強い機種など。集計は build_report.py が上位3機種だけ作る
 // 全機種は有料(site_structure_plan.md 22章)。期間では区切らない。
 // 会員は置き場の中身(full。upload_member_report.py)があれば全機種を出す。
-import { escapeHtml } from '../format.js';
+import { escapeHtml, nameText } from '../format.js';
 import { byKana, fold, tokensOf } from '../search.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
@@ -101,7 +101,7 @@ export function kishuTotalCard(data, period = 180, full = null) {
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const body = list.length
     ? `<h3 class="data-sub">平均差枚が高い順${full ? '' : '（台数の多い3機種は無料）'}（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
-      escapeHtml(m.name), `${colored(m.per)}${bar(m.per)}`, gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
+      nameText(m.name), `${colored(m.per)}${bar(m.per)}`, gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
     : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${

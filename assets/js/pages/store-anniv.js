@@ -1,7 +1,7 @@
 // 店ページの狙い目タブ: 周年日の機種と台番末尾の成績(会員向け)。
 // annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
-import { escapeHtml } from '../format.js';
+import { escapeHtml, nameText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { unitTails } from './store-tail-matrix.js';
@@ -54,7 +54,7 @@ export function annivCard(days) {
   const { machines, tails } = annivStats(days);
   const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
   const tailMax = Math.max(1, ...tails.map((r) => Math.abs(r.avg)));
-  const machineRows = machines.map((r) => [escapeHtml(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
+  const machineRows = machines.map((r) => [nameText(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
   const rest = machineRows.slice(FIRST_MACHINES);
   return card('anniv', 'anniv-machines', TITLE,
     part('機種(平均差枚が高い順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))

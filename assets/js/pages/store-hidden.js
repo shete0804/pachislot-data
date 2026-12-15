@@ -1,7 +1,7 @@
 // 店ページの特定日タブ: 登録されていない強い日(第1土曜日など)を、登録された特定日と比べる。
 // 見つけ方は find_hidden_days.py(回数が少ない店は判定しない。強い日が無い店はファイルが無く、枠を出さない)。
 // 無料は件数だけ(hidden_count/<店番号>.json = [件数, 登録済みの最高より強い日があれば1])。日の名前と数字は会員だけ。
-import { escapeHtml, pctText, ptText } from '../format.js';
+import { nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { baseNote, card, countText, locked, table } from './store-parts.js';
 
@@ -15,7 +15,7 @@ const HIDDEN_HEAD = ['勝率','前半→後半', '他の日との差', '日数',
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
 const hiddenRow = (r) => [pct(r.rate), halves(r.h1, r.h2), ...row(r).slice(1)];
-const row = (r) => [pct(r.rate), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日'), escapeHtml(r.label)];
+const row = (r) => [pct(r.rate), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日'), nameText(r.label)];
 
 export async function fetchHiddenCount(number) {
   try {

@@ -1,7 +1,7 @@
 // 店ページの特定日タブ: 避けた方がいい日(有料)。他の日よりプラス率がはっきり低く、前半・後半の両方で低い日(第N曜日・N日・Nのつく日)。
 // 見つけ方は find_avoid_days.py(回数が少ない店は判定しない。無い店はファイルが無く、枠を出さない)。
 // 無料は件数だけ(avoid_count/<店番号>.json = [件数])。日の名前と数字は会員だけ。
-import { escapeHtml, pctText, ptText } from '../format.js';
+import { escapeHtml, nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { baseNote, card, locked, table } from './store-parts.js';
 
@@ -45,7 +45,7 @@ const row = (r) => [
   halves(r.h1, r.h2),
   `<span class="${r.lift == null || r.lift === '' || !Number.isFinite(Number(r.lift)) ? '' : 'minus'}">${pt(r.lift)}</span>`,
   r.n == null || r.n === '' || !Number.isFinite(Number(r.n)) ? '該当なし' : `${Number(r.n)}日`, // 日数が欠けても「undefined日」にしない
-  `${escapeHtml(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
+  `${nameText(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
 ];
 
 // 会員の表示。full = member_out/avoid/<店番号>.json(build_avoid_days.py)
