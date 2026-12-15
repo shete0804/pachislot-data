@@ -209,6 +209,7 @@ export async function fetchReport(number) {
 // 日付は 月/日(曜)。年は日が変わる所の見出し行(2025年)に出す。土は青、日は赤
 function shortDate(iso) {
   const date = toDate(iso);
+  if (Number.isNaN(date.getTime())) return '該当なし'; // 日付が読めないとき「NaN/NaN(undefined)」にしない
   const dow = date.getDay();
   const cls = dow === 6 ? ' class="dow-sat"' : dow === 0 ? ' class="dow-sun"' : '';
   return `${date.getMonth() + 1}/${date.getDate()}<span${cls}>(${DOW[dow]})</span>`;
@@ -220,8 +221,9 @@ function reportTable(rows, number, report) {
   let year = '';
   const body = rows.map((r) => {
     const parts = [];
-    if (r.date.slice(0, 4) !== year) {
-      year = r.date.slice(0, 4);
+    const yearOf = String(r.date ?? '').slice(0, 4); // 日付の欠けた行で落ちない
+    if (/^\d{4}$/.test(yearOf) && yearOf !== year) {
+      year = yearOf;
       parts.push(`<tr class="year-row"><th colspan="${cols}">${year}年</th></tr>`);
     }
     const cells = [
@@ -312,7 +314,7 @@ const actualDaysNote = (rows) => {
   const ds = rows.map((r) => Number(r.total_days)).filter((n) => Number.isFinite(n) && n > 0);
   if (!ds.length) return `直近${COMPARE_DAYS}日のうち記録がある日だけ`;
   const lo = Math.min(...ds); const hi = Math.max(...ds);
-  return `実際の日数: ${lo === hi ? `${lo}日分` : `${lo}〜${hi}日分`}`;
+  return `${lo === hi ? `${lo}日分` : `${lo}〜${hi}日分`}`;
 };
 
 // ranking は平均差枚の高い順に並んでいる
@@ -392,7 +394,7 @@ async function memberAnniversaryHtml(store, stores, numbers) {
     const recs = records.filter((r) => r.slug === slug).sort((a, b) => b.date.localeCompare(a.date));
     const avg = fullAverage(recs.slice(0, 6));
     return { store: bySlug.get(slug), avg, cells: [maiHtml(recs[0].avg_diff), maiHtml(avg)] };
-  }).sort((a, b) => (b.avg ?? -Infinity) - (a.avg ?? -Infinity));
+  }).sort((a, b) => ((b.avg ?? -Infinity) === (a.avg ?? -Infinity) ? 0 : (b.avg ?? -Infinity) - (a.avg ?? -Infinity))); // 平均なし同士(-Infinity - -Infinity)が NaN にならない
   return `${compareList(['前回周年', '直近6年'], rows.slice(0, MEMBER_ROWS), numbers)}
     <p class="data-note">直近6年の平均差枚が高い順</p>`;
 }

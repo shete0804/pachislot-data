@@ -81,7 +81,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
   // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
   const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units)).length; // 集計側と同じ数え方(units が欠けた日は数えない)
-  const span = period === 'all' ? `総合・実際の${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
+  const span = period === 'all' ? `総合・${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;

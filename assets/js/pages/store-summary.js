@@ -72,7 +72,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate">${rate}<small>${detail}</small></span></span>`;
   };
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
+    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
     ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
@@ -143,7 +143,7 @@ function periodTable(head, report, key, rankOf) {
   // 仕様書 A-6(T297): 表と同じ30日の回数(無料の列)を棒グラフでも見られるようにする(上位10件)
   const top = names.slice(0, 10).map((name) => [name, at(name, 0)]);
   const max = Math.max(1, ...top.map(([, n]) => n));
-  const chart = `<h3 class="data-sub">${Number.isFinite(actualDays[0]) && actualDays[0] < 30 ? `実際の${actualDays[0]}日分` : '30日'}の回数(グラフ)</h3><ul class="tail-chart tail-chart--count">${top.map(([name, n]) => `<li class="tail-row"><span class="tail-row__name">${escapeHtml(name)}</span>
+  const chart = `<h3 class="data-sub">${Number.isFinite(actualDays[0]) && actualDays[0] < 30 ? `${actualDays[0]}日分` : '30日'}の回数(グラフ)</h3><ul class="tail-chart tail-chart--count">${top.map(([name, n]) => `<li class="tail-row"><span class="tail-row__name">${escapeHtml(name)}</span>
     <span class="tail-row__track"><i class="tail-row__bar tail-row__bar--plus" style="width:${n ? Math.max(1, Math.round((n / max) * 100)) : 0}%"></i></span>
     <span class="tail-row__num">${n}回</span></li>`).join('')}</ul>`;
   return chart + table(heads, rows.slice(0, 10)) + (rows.length > 10
@@ -170,12 +170,12 @@ const dayBars = (report, dates, kind) => {
   const label = kind === 'tail' ? '強い末尾' : '優秀機種';
   return `<div class="best-bars" role="img" aria-label="日ごとの${label}の数(直近${shown.length}日分)">${counts.map((n, i) =>
     `<span class="best-bars__col" title="${shown[i]}: ${n}件"><i style="height:${Math.round((n / max) * 100)}%"></i></span>`).join('')}</div>
-  <p class="data-note">日ごとの${label}の数(${shown[0]}〜${shown[shown.length - 1]}、実際の${shown.length}日分。最大は${max}件)</p>`;
+  <p class="data-note">日ごとの${label}の数(${shown[0]}〜${shown[shown.length - 1]}、${shown.length}日分。最大は${max}件)</p>`;
 };
 const dayPicker = (report, kind = 'machine') => {
   const dates = Object.keys(report || {}).sort().reverse();
   if (!dates.length) return '';
-  return `${dayBars(report, dates, kind)}<h3 class="data-sub">日付で見る(実際の${dates.length}日分)</h3>
+  return `${dayBars(report, dates, kind)}<h3 class="data-sub">日付で見る(${dates.length}日分)</h3>
   <label class="ward-pick"><span>日付</span><select class="best-day-select" data-kind="${kind}" aria-label="日付で見る">${dates.map((d) => `<option value="${d}">${d}</option>`).join('')}</select></label>
   <div class="best-day-body">${bestOfDay(report, dates[0], kind)}</div>`;
 };

@@ -113,7 +113,7 @@ function tailDayBlock(days, cond, eventDays = '') {
   const rows = tails.map((t, i) => [`末尾${i}`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
     t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}台)` : '該当なし']);
-  return `<h3 class="data-sub">特定日 × 台番末尾(${condLabel}・実際の${dates}日分)</h3>${chipsHtml}${
+  return `<h3 class="data-sub">特定日 × 台番末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
     dates ? table(['台番末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
 
@@ -140,7 +140,7 @@ function unitDigitBlock(days, unitNo) {
   const rows = digits.map((t, i) => [`${i}のつく日`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
     t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}日)` : '該当なし']);
-  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 日付末尾(実際の${total}日分)</h3>${
+  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 日付末尾(${total}日分)</h3>${
     total ? table(['日付末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
 
@@ -168,7 +168,7 @@ function unitWeekdayBlock(days, unitNo) {
   const rows = week.map((t, i) => [`${WEEK[i]}曜日`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
     t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}日)` : '該当なし']);
-  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 曜日(実際の${total}日分)</h3>${
+  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 曜日(${total}日分)</h3>${
     total ? table(['曜日', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
 
@@ -212,7 +212,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   // 台番号の生データは直近30日ほどしか無い。選んだ期間より少ない時は、実際の日数を書く(仕様書 A-7)
   const actual = Math.min(period, Object.keys(days).length);
   // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: どの期間でも実際の日数だけを同じ形で書く
-  const note = `<p class="state">実際の日数: ${actual}日分</p>`;
+  const note = `<p class="state">${actual}日分</p>`;
   // グラフ: 台番ごと・末尾ごとの1台1日の平均差枚(差枚のある台だけ)
   const chartList = list.filter((u) => u.current.diffDays)
     .map((u) => ({ unit: u.unit, diff: Math.round(u.current.diff / u.current.diffDays) }))
