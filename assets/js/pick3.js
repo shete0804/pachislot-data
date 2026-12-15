@@ -58,7 +58,7 @@ function cardOf(t, index, today, numbers) {
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(today)} 周年日` : t.patterns.join('・'),
+    title: t.anniv ? `${dayLabel(today)} 周年日` : ((t.patterns || []).join('・') || '特定日'), // 見出しを空欄にしない(今日・明日のカードと同じ)
     chips: t.anniv ? t.patterns : [],
     name: t.store.name,
     area: t.store.ward,

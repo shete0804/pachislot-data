@@ -70,7 +70,9 @@ function topValue(stores, date, best) {
 
 // 店の直近の記録(新しい順)から、その日より前で特定日に当たった一番新しい日の値
 function lastPatternValue(store, rows, date) {
+  if (!Array.isArray(rows)) return null; // r(直近の記録)が無い店のデータで、カレンダー全体が落ちない
   for (let i = rows.length - 1; i >= 0; i--) {
+    if (!Array.isArray(rows[i])) continue; // 行が欠けても落ちない
     const [iso, avg] = rows[i];
     if (typeof iso !== 'string') continue; // 日付が欠けた行で落ちない
     const [y, m, d] = iso.split('-').map(Number);
