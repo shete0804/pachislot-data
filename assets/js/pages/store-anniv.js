@@ -65,6 +65,22 @@ export function annivCard(days) {
     || '<p class="state">周年日のデータがありません</p>');
 }
 
+// 会員向けファイル(member_out/anniv/<店番号>.json。build_anniv_member.py)を annivCard の形に直す。
+// 機種は [機種, 台数, 勝ち台数, 平均差枚]、台は [台番号, 差枚]。ファイルが無い・形が崩れていても落とさず null
+export function annivDays(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const days = {};
+  for (const [date, day] of Object.entries(raw)) {
+    if (!day || typeof day !== 'object') continue;
+    days[date] = {
+      machines: (Array.isArray(day.machines) ? day.machines : []).filter(Array.isArray)
+        .map(([machine_name, unit_count, win_count, avg_diff]) => ({ machine_name, unit_count, win_count, avg_diff })),
+      units: Array.isArray(day.units) ? day.units.filter(Array.isArray).map(([unit, diff]) => ({ unit, diff })) : undefined,
+    };
+  }
+  return Object.keys(days).length ? days : null;
+}
+
 // 会員でない人の表示。counts = [機種の回数, 台番号の回数](build_report.py)。データが無い店は枠を出さない
 export function lockedAnnivCard(counts) {
   const [machine, unit] = counts || [0, 0];

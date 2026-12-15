@@ -2,7 +2,7 @@
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 // 会員には日別データから出せる有料の数字を出し、それ以外の有料の所はダミー値をぼかして出す。
 import {
-  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
+  fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberAnniv, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
 } from '../api.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
@@ -29,7 +29,7 @@ import { mountUnitTotals } from './store-units-total.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
 import { mountTailMatrix, lockedTailMatrixCard } from './store-tail-matrix.js';
-import { lockedAnnivCard } from './store-anniv.js';
+import { annivCard, annivDays, lockedAnnivCard } from './store-anniv.js';
 import { changeCard, fetchChangeCount, lockedChangeCard } from './store-change.js';
 import { avoidCard, fetchAvoidCount, lockedAvoidCard } from './store-avoid.js';
 import { annivAroundCard, fetchAnnivAroundCount, lockedAnnivAroundCard } from './store-anniv-around.js';
@@ -316,7 +316,7 @@ async function load(box) {
     fetchHiddenCount(number), fetchMemberHidden(number), fetchChangeCount(number), fetchMemberChange(number),
     fetchMemberReal(number), fetchEvidenceCount(number), fetchMemberEvidence(number), fetchDentCount(number), fetchMemberDent(number),
     fetchNewMachineCount(number), fetchMemberNewMachine(number), fetchAvoidCount(number), fetchMemberAvoid(number),
-    fetchAnnivAroundCount(number), fetchMemberAnnivAround(number),
+    fetchAnnivAroundCount(number), fetchMemberAnnivAround(number), fetchMemberAnniv(number),
   ]);
   lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
   const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
@@ -327,7 +327,7 @@ async function load(box) {
     fetchDist(number),
     fetchRealIndex(),
   ]);
-  let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull;
+  let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull;
   const real = realIndex[number];
   if (!days.length) {
     // データが無い店は、店舗情報を上のままにする
@@ -395,11 +395,11 @@ async function load(box) {
   infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
   lateLoading.then((late) => {
-    [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = late;
+    [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull] = late;
     const fill = (key, html) => { const el = box.querySelector(`[data-panel="${key}"]`); if (el) el.innerHTML = html; };
     fill('aim', cutTabs([
       ['year', '曜日・<span>Nのつく日</span>', yearCard(days, span)],
-      ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)
+      ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + (member ? (annivDays(annivFull) ? annivCard(annivDays(annivFull)) : '') : lockedAnnivCard(annivCount))
         + (member ? annivAroundCard(aroundFull) : lockedAnnivAroundCard(aroundCount))],
       ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')
         + (member ? realCard(realFull) : lockedRealCard(real))

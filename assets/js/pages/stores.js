@@ -161,7 +161,7 @@ function renderStep(stores, step, input, prefs) {
   step.innerHTML = '';
   if (single) {
     const label = `市区町村(${escapeHtml(pref)} ${stores.length}店・店が多い順・複数選べる)`;
-    step.insertAdjacentHTML('beforeend', `<div class="lv lv3"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
+    step.insertAdjacentHTML('beforeend', `<div class="lv lv3 lv-city"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
       <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${count}店</small></button>`).join('')}</div>`)}</div></div>`);
     for (const button of step.querySelectorAll('button[data-ward]')) {
       button.addEventListener('click', () => {
@@ -324,8 +324,8 @@ async function renderBrowse() {
     <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">現在地から近い順</button></div>
     <p class="geo-status state" aria-live="polite"></p>
     <div class="geo-map"></div><div class="geo-box" hidden></div></section>`;
-  box.innerHTML = `${mapBlock}<div class="lv lv1"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
-    <div class="lv lv2"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
+  box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
+    <div class="lv lv2 lv-pref"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
   setupGeo(box.querySelector('.geo-panel'), all, stores, prefs.join('・'));

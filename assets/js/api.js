@@ -316,5 +316,8 @@ export async function fetchLocatedStores() {
   }
 }
 
+// 周年日×機種・末尾の会員向けの中身(build_anniv_member.py)
+export const fetchMemberAnniv = (number) => memberFile(`anniv/${number}.json`);
+
 // 周年の前日・当日・翌日の成績(build_anniv_around.py)
 export const fetchMemberAnnivAround = (number) => memberFile(`anniv_around/${number}.json`);

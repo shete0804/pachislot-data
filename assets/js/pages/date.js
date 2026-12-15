@@ -223,7 +223,8 @@ function loadStores(pref) {
   return storesByPref.get(pref);
 }
 
-// カレンダーは ?m=YYYY-MM(1か月表示)か ?w=YYYY-MM-DD(週の頭・2週間表示)に残す。どちらも無ければ今日を含む週から
+// カレンダーは ?m=YYYY-MM(1か月表示)か ?w=YYYY-MM-DD(週の頭・今日を含む1週+次の1週)に残す。どちらも無ければ今日を含む週から
+// 『前の週』『次の週』= onWeek(?w を動かす) / 『もっと見る』= onMonth(1か月表示へ) / 「戻る」= onMonth(null)で週表示へ
 // (日ページから「戻る」で同じ表示に帰る。# は下の条件が使う)
 function setQuery(name, value) {
   const url = new URL(location.href);

@@ -46,6 +46,9 @@ export function bestCounts(report, period = 180) {
 // 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
 const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n))) return ''; const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
 
+// 回数の行の書き方: 『n回中n回プラス(勝率n%)』(分母・分子・勝率)
+const timesText = (n, w, rate) => `${n}回中${w}回プラス(勝率${rate}%)`;
+
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員の鍵のダミーは同じ形の『あと██日』
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
 const LOCKED_AHEAD = `あと${mask('██')}日`;
@@ -67,18 +70,18 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目</small><b class="tile__value">${paywallBox(LOCKED_AHEAD)}</b><span class="tile__sub">&nbsp;</span></div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   const aimRow = (a) => {
-    const rate = okNum(a.st.rate) ? `${Math.round(a.st.rate * 100)}%` : '該当なし';
-    const detail = okNum(a.st.win_days) && okNum(a.st.total_days) ? `(${a.st.win_days}勝/${a.st.total_days}日)` : '';
-    return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate">${rate}<small>${detail}</small></span></span>`;
+    const has = okNum(a.st.win_days) && okNum(a.st.total_days) && Number(a.st.total_days) > 0;
+    const text = has ? timesText(a.st.total_days, a.st.win_days, okNum(a.st.rate) ? Math.round(a.st.rate * 100) : Math.round(100 * a.st.win_days / a.st.total_days)) : '該当なし';
+    return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate"><small>${text}</small></span></span>`;
   };
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `(${wins}勝/${total}日)` : '')}
+    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
     ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</span>` : '')}
+    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${timesText(tailDays, tail[1], Math.round(tail[1] / tailDays * 100))}</span>` : '')}
   </div>`;
 }
 
@@ -200,8 +203,8 @@ export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末�
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);
-// 回数の行は全部この書き方: 勝率n%(n勝/n日)
-const plusText = (n, w) => (n > 0 ? `勝率${pct(w, n)}%(${w}勝/${n}日)` : '該当なし');
+// 回数の行は全部この書き方: n回中n回プラス(勝率n%)
+const plusText = (n, w) => (n > 0 ? timesText(n, w, pct(w, n)) : '該当なし');
 const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
 const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は日数に入れない
 
@@ -212,11 +215,11 @@ export function annivSummary({ entries }) {
   if (member) {
     entries.filter((e) => valuedOf(e.recs)).slice(0, 3).forEach((e) => {
       const n = valuedOf(e.recs); const w = winsOf(e.recs);
-      list.push([`${e.anniv ? '周年日' : escapeHtml(e.label)}の勝率`, `${pct(w, n)}%(${w}勝/${n}日)`]);
+      list.push([`${e.anniv ? '周年日' : escapeHtml(e.label)}の勝率`, timesText(n, w, pct(w, n))]);
     });
     if (!list.length) list.push(['勝率', '該当なし']);
   } else {
-    list.push(['勝率', paywallBox(`${mask('██')}%(${mask('██')}勝/${mask('██')}日)`)]);
+    list.push(['勝率', paywallBox(`${mask('██')}回中${mask('██')}回プラス(勝率${mask('██')}%)`)]);
   }
   return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

@@ -59,8 +59,8 @@ export async function renderRankList(list, ctx) {
     name: storeOf(no)?.name || '',
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「◯勝 / ◯台」(勝率は台ごとの勝ち負けなので分母は延べ台数)。平均差枚はそのあと
-    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${units != null && Number.isFinite(Number(units)) && (wins != null || (rate != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝/${Number(units).toLocaleString('ja-JP')}台)` : ''}</div>平均 ${diffNumberHtml(avg)}${days ? ` <span class="pill">${days}日</span>` : ''}</div>`,
-    extra: i < FREE_TOP ? top3Slot(no) : '',
+    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && Number.isFinite(Number(days)) && (wins != null || (rate != null && units != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝 / ${Number(days).toLocaleString('ja-JP')}日)` : ''}</div>平均 ${diffNumberHtml(avg)}</div>`,
+    extra: i < 3 ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
@@ -72,8 +72,8 @@ export async function renderRankList(list, ctx) {
   if (full) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
   } else {
-    list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.map(card).join('')}</div>${
-      !member && count > top.length ? paywallBox(`${top.length + 1}位以下(残り${count - top.length}店)の順位を見る`, '有料限定') : ''}`);
+    list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.slice(0, MACHINE_FREE).map(card).join('')}</div>${
+      !member && count > MACHINE_FREE ? paywallBox(`🔒 ${MACHINE_FREE + 1}位以下(残り${count - MACHINE_FREE}店)の順位を見る`, '有料限定') : ''}`);
   }
   fillTop3(list, current);
   return true;
