@@ -44,7 +44,7 @@ function ordered(items, store) {
     .sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity));
 }
 
-const heading = (label, next, tail = '') => `<h3 class="data-sub">${escapeHtml(name(label))}${
+const heading = (label, next, tail = '') => `<h3 class="data-sub">${nameText(name(label))}${ // 対象名が欠けても見出しを空欄にしない(仕様書 A-3)
   next ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
 const base = (v) => (v == null ? '該当なし' : colored(v));
 // 見出しの「過去n回」。回数が欠けても「過去undefined回」にしない
@@ -65,7 +65,7 @@ function section(item, next) {
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
-      t.t === 'z' ? 'ゾロ目' : t.t, colored(t.avg), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
+      t.t === 'z' ? 'ゾロ目' : nameText(t.t), colored(t.avg), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
   }
   if (item.units.length) {
     parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${table(UNIT_HEAD, item.units.map((u) => [
