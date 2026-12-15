@@ -36,6 +36,9 @@ export const filterMachineNames = (names, text = '', selected = '') => {
     .filter((n) => n === selected || tokens.every((t) => fold(n).includes(t)));
 };
 
+// 機種・シリーズを選ぶ一覧の上に置く絞り込み入力欄(class kishu-filter)。label は「機種」「シリーズ」
+export const kishuFilterHtml = (label, id = 'pick-filter') => `<input type="search" class="filter kishu-filter" id="${id}" aria-label="${label}名で絞り込む" placeholder="${label}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">`;
+
 export const pageHref =(pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');
 
 /**

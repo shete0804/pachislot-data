@@ -4,7 +4,7 @@
 // 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
 // カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
 import { once } from './cache.js';
-import { filterMachineNames, loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
+import { filterMachineNames, kishuFilterHtml, loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
@@ -351,7 +351,7 @@ async function renderPick(mine, tab) {
   pickOptions = (name && !names.includes(name) ? [name, ...names] : names); // 並びは filterMachineNames(machine-rank.js)の1か所だけで決める
   pickName = name;
   conditionsBox.innerHTML = pickOptions.length
-    ? tier('cond', tab.pick, `<input type="search" class="filter" id="pick-filter" aria-label="${tab.pick}名で絞り込む" placeholder="${tab.pick}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
+    ? tier('cond', tab.pick, `${kishuFilterHtml(tab.pick)}
       <label class="ward-pick"><span>${tab.pick}</span><select id="pick">${pickOptionsHtml('')}</select></label>`)
     : '';
   const bySlug = new Map(stores.map((s) => [s.slug, s]));

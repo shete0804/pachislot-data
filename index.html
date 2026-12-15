@@ -53,6 +53,64 @@
 <!-- T082: 周年日カード用の文言(表示はしない。JS側のカードが読む想定) -->
 <template id="anniv-last-year"><p class="anniv-last-year">昨年の周年日 <span data-f="date"></span>：平均<span data-f="g"></span>G／平均差枚<span data-f="diff"></span>枚／勝率<span data-f="rate"></span>(<span data-f="n"></span>台)</p></template>
 <template id="anniv-last-year-empty"><p class="anniv-last-year anniv-last-year--empty">昨年の周年日のデータなし</p></template>
+<style>.anniv-last-year{margin:6px 12px 8px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.anniv-last-year--empty{color:#888}</style>
+<script type="module">
+// T552: 周年日カードの下に「昨年の周年日」の平均G・平均差枚・勝率(台数)を足す。無いときは「昨年の周年日のデータなし」
+import { fetchDayAll, fetchDayWins, fetchStoreNumbers } from './assets/js/api.js';
+const app = document.getElementById('app');
+const dayCache = new Map(); // 昨年の日付 → Promise<Map(slug → 行)>
+const loadDay = (date) => {
+  if (!dayCache.has(date)) {
+    dayCache.set(date, Promise.all([fetchDayAll(date), fetchDayWins(date)]).then(([days, wins]) => {
+      const map = new Map();
+      days.forEach((r) => map.set(r.slug, { ...r }));
+      wins.forEach((w) => { const r = map.get(w.slug); if (r) { r.unit_count = w.unit_count; r.win_count = w.win_count; } });
+      return map;
+    }).catch(() => new Map()));
+  }
+  return dayCache.get(date);
+};
+let slugByNo = null;
+const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const fill = (tpl, vals, last) => {
+  const el = document.getElementById(tpl).content.firstElementChild.cloneNode(true);
+  if (vals) el.querySelectorAll('[data-f]').forEach((s) => { s.textContent = vals[s.dataset.f]; });
+  return el;
+};
+async function addLastYear(card) {
+  card.dataset.ly = '1';
+  const m = /(\d{1,2})\/(\d{1,2})/.exec(card.querySelector('.card__band')?.textContent || '');
+  const no = /\/s\/([^/]+)\/?$/.exec(card.querySelector('a.card__go')?.getAttribute('href') || '')?.[1];
+  let row = null;
+  let date = '';
+  if (m) {
+    const now = new Date();
+    let year = now.getFullYear();
+    if (Number(m[1]) < now.getMonth() + 1 - 6) year += 1; // 年末に見て翌年1月の周年日
+    date = `${year - 1}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`;
+    slugByNo ??= fetchStoreNumbers().then((nums) => new Map(Object.entries(nums).map(([slug, n]) => [String(n), slug])));
+    const slug = no ? (await slugByNo).get(no) : null;
+    if (slug) row = (await loadDay(date)).get(slug) || null;
+  }
+  const g = num(row?.avg_g);
+  const diff = num(row?.avg_diff ?? row?.real_avg_diff);
+  const place = card.querySelector('.card__go');
+  if (!row || (g == null && diff == null)) { card.insertBefore(fill('anniv-last-year-empty'), place); return; }
+  const n = num(row.unit_count);
+  const w = num(row.win_count);
+  const vals = {
+    date: `${date.slice(0, 4)}/${Number(date.slice(5, 7))}/${Number(date.slice(8))}`,
+    g: g == null ? '未取得' : Math.round(g).toLocaleString('ja-JP'),
+    diff: diff == null ? '未取得' : `${diff > 0 ? '+' : ''}${Math.round(diff).toLocaleString('ja-JP')}`,
+    rate: n ? `${Math.round((w ?? 0) / n * 100)}%` : '未取得',
+    n: n ?? '未取得',
+  };
+  card.insertBefore(fill('anniv-last-year', vals), place);
+}
+const scan = () => app.querySelectorAll('article.card[data-kind="anniv"]:not([data-ly])').forEach((c) => { addLastYear(c).catch(() => { c.insertBefore(fill('anniv-last-year-empty'), c.querySelector('.card__go')); }); });
+new MutationObserver(scan).observe(app, { childList: true, subtree: true });
+scan();
+</script>
 <script type="module" src="assets/js/nav.js"></script>
 <script type="module" src="assets/js/pages/home.js"></script>
 </body>

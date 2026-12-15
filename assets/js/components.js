@@ -161,7 +161,7 @@ export function storeCard(card) {
       </div>
       <div class="card__side">${right}</div>
     </div>
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
@@ -177,7 +177,7 @@ export function storeCard(card) {
     ${band}
     ${body}
     ${card.extra || ''}
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
+    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }

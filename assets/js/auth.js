@@ -61,6 +61,11 @@ export async function paid_check() {
   return data === true;
 }
 
+// 会員かどうかを返す(DB の paid_check() の結果。未ログイン・失敗は false)
+export async function isMember() {
+  return paid_check();
+}
+
 // メールにログイン用リンクを送る(classic.html の sendLoginLink と同じ。戻り先は今のページ)
 // 戻り値: { ok: true } または { ok: false, message }
 export async function login(address) {

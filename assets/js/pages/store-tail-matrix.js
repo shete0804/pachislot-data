@@ -53,28 +53,37 @@ export function tailMatrix(days, eventDays = '', period = PERIOD) {
 const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c === 's' ? '特定日' : c);
 
 export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
-  const rows = Object.entries(tailMatrix(days, eventDays, period)[cond])
-    .filter(([, c]) => c.n)
-    .map(([tail, c]) => ({ tail, avg: Math.round(c.sum / c.n) || 0, ...c }))
-    .sort((a, b) => b.avg - a.avg || b.n - a.n)
-    ;
-  const max = Math.max(1, ...rows.map((r) => Math.abs(r.avg)));
-  // インラインSVG。中心線(x=100)から左がマイナス(青)、右がプラス(赤)。長さは最大絶対値に対する割合
-  const bar = (r) => {
-    const w = (Math.abs(r.avg) / max) * 100;
-    const plus = r.avg >= 0;
-    const x = plus ? 100 : 100 - w;
-    const color = plus ? '#d9534f' : '#2f6fdb';
-    return `<svg viewBox="0 0 200 14" width="100%" height="14" preserveAspectRatio="none" role="img" aria-label="平均差枚 ${signedMai(r.avg)}" style="display:block"><rect x="${x}" y="1" width="${w}" height="12" rx="2" fill="${color}"/><line x1="100" y1="0" x2="100" y2="14" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
-  };
-  const graph = `<div class="tail-graph" style="display:flex;flex-direction:column;gap:8px">${rows.map((r) => `
-    <div style="display:flex;align-items:center;gap:8px">
-      <div style="flex:0 0 3.5em;font-weight:bold">${r.tail === 'z' ? 'ゾロ目' : `末尾${r.tail}`}</div>
-      <div style="flex:1;min-width:0">
-        ${bar(r)}
-        <div style="font-size:12px;line-height:1.3">${colored(r.avg)} <small>勝率${Math.round((100 * r.wins) / r.n)}%(${r.wins}勝/${r.n}台)</small></div>
-      </div>
-    </div>`).join('')}</div>`;
+  const all = tailMatrix(days, eventDays, period);
+  const cols = eventDays ? [...CONDS, 's'] : CONDS;
+  const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
+  // 色の濃さのヒートマップ(SVG)。行=台番末尾、列=日付末尾。赤=プラス、青=マイナス、濃いほど絶対値が大きい
+  const avgOf = (c) => (c.n ? Math.round(c.sum / c.n) || 0 : null);
+  const max = Math.max(1, ...cols.flatMap((k) => CONDS.map((t) => Math.abs(avgOf(all[k][t]) ?? 0))));
+  const LW = 40, HH = 22, CW = 26, RH = 26;
+  const W = LW + CW * cols.length, H = HH + RH * CONDS.length;
+  let g = '';
+  cols.forEach((k, i) => {
+    const x = LW + i * CW;
+    g += `<text x="${x + CW / 2}" y="15" text-anchor="middle" font-size="10" font-weight="bold" fill="#333" data-tail-cond="${k}" style="cursor:pointer">${k === 'z' ? 'ゾロ' : k === 's' ? '特定' : k}</text>`;
+  });
+  CONDS.forEach((t, j) => {
+    const y = HH + j * RH;
+    g += `<text x="${LW - 4}" y="${y + 16}" text-anchor="end" font-size="10" font-weight="bold" fill="#333">${t === 'z' ? 'ゾロ' : `末尾${t}`}</text>`;
+    cols.forEach((k, i) => {
+      const x = LW + i * CW, c = all[k][t], v = avgOf(c);
+      if (v === null) {
+        g += `<rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="#eee" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="9" fill="#999">-</text>`;
+        return;
+      }
+      const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
+      const fill = v >= 0 ? '217,83,79' : '47,111,219';
+      const label = `${condLabel(k)}の日×末尾${t === 'z' ? 'ゾロ目' : t}: 平均${signedMai(v)} 勝率${Math.round((100 * c.wins) / c.n)}%(${c.n}台)`;
+      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="9" fill="${alpha > 0.55 ? '#fff' : '#222'}">${v > 0 ? '+' : ''}${v}</text></g>`;
+    });
+  });
+  const sel = cols.indexOf(cond);
+  if (sel >= 0) g += `<rect x="${LW + sel * CW}" y="${HH - 2}" width="${CW}" height="${RH * CONDS.length + 2}" fill="none" stroke="#222" stroke-width="2"/>`;
+  const graph = `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
   const chips = `<div class="chips chips--conds chips--tails">${(eventDays ? [...CONDS, 's'] : CONDS)
     .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
     .join('')}</div>`;
@@ -85,7 +94,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
-  return card('data', 'tail-matrix', `${TITLE}(平均差枚が高い順)`,
+  return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
     `${periodChips}<p>日付の末尾</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph
       : '<p class="state">この条件は該当なし</p>'));
