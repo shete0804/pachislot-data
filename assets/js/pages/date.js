@@ -276,12 +276,12 @@ function chipsHtml(tab, counts, selected) {
     const shown = group.conditions.filter((c) => !group.hideEmpty || counts.get(c.key));
     if (!shown.length) return '';
     if (group.select) {
-      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}${counts.get(c.key) ? '' : ' disabled'}>${c.title}(${counts.get(c.key)}店)</option>`).join('');
+      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}${counts.get(c.key) ? '' : ' disabled'}>${c.title}(${counts.get(c.key) ?? 0}店)</option>`).join('');
       const blank = shown.includes(selected) ? '' : '<option value="" selected>選ぶ</option>';
       return tier('cond', group.title, `<div class="ward-pick"><select class="cond-select" aria-label="${group.title}">${blank}${options}</select></div>`);
     }
     const buttons = shown.map((c) => {
-      const count = counts.get(c.key);
+      const count = counts.get(c.key) ?? 0; // 該当店が無い条件は「undefined店」でなく「0店」
       return `<button type="button" data-key="${c.key}" aria-pressed="${c === selected}"${count ? '' : ' disabled'}>${c.label}<small>${count}店</small></button>`;
     }).join('');
     return tier('cond', group.title || tab.groupTitle || '条件', `<div class="chips ${group.className || ''}">${buttons}</div>`);
