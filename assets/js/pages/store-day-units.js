@@ -37,7 +37,7 @@ export function tailCard(units) {
     `末尾${r.tail}`,
     `${r.count}台`,
     r.avg == null ? '該当なし' : `${colored(r.avg)}${barHtml(r.avg, maxAvg)}`,
-    r.n ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
+    r.n && Number.isFinite(Number(r.wins)) ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
   ]);
   return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
     body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番ごとのデータがありません</p>');

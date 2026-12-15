@@ -135,7 +135,7 @@ function tailDayBlock(days, cond, eventDays = '') {
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const rows = tails.map((t, i) => [`末尾${i}`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.dayN ? `${Math.round(100 * t.dayWins / t.dayN)}%(${t.dayWins}勝/${t.dayN}日)` : '該当なし']); // 日ごとの末尾合計がプラスの日を勝ち日にする
+    t.dayN ? `${Math.round(100 * t.dayWins / t.dayN)}%<small>(${t.dayWins}勝/${t.dayN}日)</small>` : '該当なし']); // 他の表と同じ <small> 書き(375pxで括弧が折り返せる) // 日ごとの末尾合計がプラスの日を勝ち日にする
   return `<h3 class="data-sub">特定日 × 台番末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
     dates ? table(['台番末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
@@ -162,7 +162,7 @@ function unitDigitBlock(days, unitNo) {
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const rows = digits.map((t, i) => [`${i}のつく日`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}日)` : '該当なし']);
+    t.n ? `${Math.round(100 * t.wins / t.n)}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし']);
   return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 日付末尾(${total}日分)</h3>${
     total ? table(['日付末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
@@ -190,7 +190,7 @@ function unitWeekdayBlock(days, unitNo) {
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const rows = week.map((t, i) => [`${WEEK[i]}曜日`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.n ? `${Math.round(100 * t.wins / t.n)}%(${t.wins}勝/${t.n}日)` : '該当なし']);
+    t.n ? `${Math.round(100 * t.wins / t.n)}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし']);
   return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 曜日(${total}日分)</h3>${
     total ? table(['曜日', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }

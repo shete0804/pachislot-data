@@ -46,7 +46,7 @@ export function machineCard(units, number = '') {
         : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
     `${m.count}台`,
     m.avgDiff == null ? '該当なし' : `${colored(m.avgDiff)}${bar(m.avgDiff)}`,
-    m.units ? `${Math.round((100 * m.wins) / m.units)}%<small>(${m.wins}勝/${m.units}台)</small>` : '該当なし',
+    m.units && Number.isFinite(Number(m.wins)) ? `${Math.round((100 * m.wins) / m.units)}%<small>(${m.wins}勝/${m.units}台)</small>` : '該当なし',
     m.avgG == null || m.avgG === '' || !Number.isFinite(Number(m.avgG)) ? '該当なし' : `${Number(m.avgG).toLocaleString('ja-JP')}G`,
   ]);
   // 375px で横にはみ出さないよう、小さい文字・折り返しにする
