@@ -249,13 +249,13 @@ function reportTable(rows, number, report) {
     }
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
-      value(r) == null ? 'データなし' : dayValue(r),
-      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? 'データなし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
+      value(r) == null ? '該当なし' : dayValue(r),
+      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
     if (report) {
       const [wins, units] = report[r.date] || [];
       // 勝数・台数が欠けた(数でない)日は「NaN%」「undefined勝」にせず「該当なし」(仕様書 A-3)
-      cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : 'データなし');
+      cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
     }
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     const best = report?.[r.date]?.[2];
