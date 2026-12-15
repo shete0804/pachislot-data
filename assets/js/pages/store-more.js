@@ -380,7 +380,7 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
   }).join('');
   return `<div class="chips chips--two">${sorts}</div>
     ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店はありません</p>'}
-    <p class="data-note">${actualDaysNote(rows.slice(0, 10))}(各店の日数は勝率の「n日」)・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>`;
+    <p class="data-note">${actualDaysNote(rows.slice(0, 10))}（各店の日数は勝率の「n日」）・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>`;
 }
 
 const NEAR_DAYS = 7;

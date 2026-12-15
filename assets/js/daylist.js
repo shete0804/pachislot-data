@@ -100,7 +100,7 @@ async function loadWeek(pref, from) {
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 直近6回平均差枚順: 過去の記録の平均差枚の平均 / 前回平均差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
 export const SORTS = [['avg', '直近6回平均差枚順'], ['recent', '前回平均差枚順'], ['win', '勝率順']];
-export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回平均差枚が多い順', win: '勝率が高い順' };
+export const SORT_NOTE = { avg: '平均差枚が高い順', recent: '前回平均差枚が高い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const sortValue = {
@@ -293,7 +293,7 @@ export const dayList = (list) => storeList(list, {
   heading: (pref, date, targets) => {
     const grade = groupGrade(targets);
     return `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!${
-      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が多い順</p></div>`;
+      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が高い順</p></div>`;
   },
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
@@ -302,7 +302,7 @@ export const dayList = (list) => storeList(list, {
 export const weekList = (list) => storeList(list, {
   load: loadWeek,
   heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>
-      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の平均差枚が多い順</p>
+      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の平均差枚が高い順</p>
       <div class="share"></div>`,
   empty: (pref) => `${pref}の今週に周年日の店はありません`,
   after: (box, targets, pref, from) => {
