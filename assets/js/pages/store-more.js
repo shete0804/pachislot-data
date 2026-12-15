@@ -340,7 +340,7 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
     const cells = [r.avg_diff_positive != null ? signedMai(r.avg_diff_positive) : '該当なし',
       // 値が欠けた日がある店の平均は偏るので出さない
       Number(r.sample_count) === Number(r.total_days) ? colored(r.avg_diff) : '該当なし', // 数と文字("5")の違いで平均が消えない
-      winRateCell(r, '勝率')];
+      winRateCell(r, '')]; // 見出しが「勝率」なので、セルに「勝率」を重ねない(会員向けの同じ特定日の表と同じ書き方)
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');

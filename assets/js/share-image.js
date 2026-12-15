@@ -49,11 +49,12 @@ export function drawWeekImage(rows, { pref, from, to }) {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#222';
     ctx.font = `bold 34px ${FONT}`;
-    ctx.fillText(fit(ctx, row.name, 600), 128, y + rowH / 2 - 3);
+    ctx.fillText(fit(ctx, String(row.name ?? '店名なし'), 600), 128, y + rowH / 2 - 3);
     ctx.fillStyle = '#666';
     ctx.font = `28px ${FONT}`;
     ctx.fillText(`${dayLabel(row.date)} 周年`, 760, y + rowH / 2 - 3);
-    ctx.fillStyle = row.avg >= 0 ? '#1e8e3e' : '#c62828';
+    const hasAvg = row.avg != null && row.avg !== '' && Number.isFinite(Number(row.avg)); // 値なしを緑(プラス)にしない
+    ctx.fillStyle = !hasAvg ? '#666' : Number(row.avg) >= 0 ? '#1e8e3e' : '#c62828';
     ctx.font = `bold 36px ${FONT}`;
     ctx.textAlign = 'right';
     ctx.fillText(signedMai(row.avg), W - 48, y + rowH / 2 - 3);
@@ -77,7 +78,7 @@ export async function showShare(box, rows, range) {
   if (!blob) return;
   const url = URL.createObjectURL(blob);
   const file = new File([blob], 'weekly-anniversary.png', { type: 'image/png' });
-  const text = `今週の周年ランキング(${range.pref}) ${rows.slice(0, 3).map((r, i) => `${i + 1}位${r.name}`).join(' ')}`;
+  const text = `今週の周年ランキング(${range.pref}) ${rows.slice(0, 3).map((r, i) => `${i + 1}位${r.name ?? '店名なし'}`).join(' ')}`;
   const tweet = new URL('https://twitter.com/intent/tweet');
   tweet.search = new URLSearchParams({ text, url: location.origin + location.pathname }).toString();
   const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });

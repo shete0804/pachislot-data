@@ -110,7 +110,7 @@ function restHtml(recs, unit, last, key) {
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
   if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : ''));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), `${valued.length || recs.length}${unit}`));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : ''));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }

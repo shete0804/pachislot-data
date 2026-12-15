@@ -23,7 +23,8 @@ export function tailCard(units) {
   const noDiff = hasNoDiff(units);
   const groups = new Map();
   for (const u of units) {
-    const tail = String(u.unit).slice(-1);
+    const tail = String(u.unit ?? '').slice(-1);
+    if (!/^\d$/.test(tail)) continue; // 台番が欠けた台で「末尾l」「末尾d」の行を作らない
     if (!groups.has(tail)) groups.set(tail, []);
     groups.get(tail).push(u);
   }

@@ -44,7 +44,7 @@ export function targetEntries(stores, numbers, today, base) {
       });
     }
   }
-  return entries.sort((a, b) => a.date - b.date || a.store.name.localeCompare(b.store.name, 'ja'));
+  return entries.sort((a, b) => a.date - b.date || String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja'));
 }
 
 export function buildIcs(entries, now = new Date()) {
@@ -53,14 +53,15 @@ export function buildIcs(entries, now = new Date()) {
     'METHOD:PUBLISH', 'X-WR-CALNAME:パチスロ狙い日'];
   for (const e of entries) {
     const next = new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate() + 1);
-    const summary = `【狙い日】${e.store.name} ${e.label}`;
+    const storeName = e.store.name ?? '店名なし'; // 店名が無くても「undefined」を予定に書かない
+    const summary = `【狙い日】${storeName} ${e.label}`;
     lines.push('BEGIN:VEVENT',
       `UID:${e.store.slug}-${ymd(e.date)}@pachislot-data`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${ymd(e.date)}`,
       `DTEND;VALUE=DATE:${ymd(next)}`,
       `SUMMARY:${escapeText(summary)}`,
-      `DESCRIPTION:${escapeText(`${e.store.name}の${e.label}です。${e.url}`.trim())}`,
+      `DESCRIPTION:${escapeText(`${storeName}の${e.label}です。${e.url}`.trim())}`,
       'TRANSP:TRANSPARENT');
     if (e.url) lines.push(`URL:${e.url}`);
     lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(`明日は${summary}`)}`, 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT');
