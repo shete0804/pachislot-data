@@ -245,7 +245,8 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       const hint = list.querySelector('.sort-hint');
       if (hint) {
         const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)) || 6; // 並び替えの根拠にした回数
-        hint.textContent = key === 'recent' ? '(前回の平均差枚)' : `(直近${n}回の${key === 'win' ? '勝率' : '平均差枚'})`;
+        const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので、ここも「回」でなく「年」にそろえる
+        hint.textContent = key === 'recent' ? '(前回の平均差枚)' : `(直近${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})`;
       }
     };
     if (sortable) {
