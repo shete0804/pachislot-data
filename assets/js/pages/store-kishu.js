@@ -67,15 +67,17 @@ const MONTH_HEAD = ['機種', '平均差枚', '平均G', '台数', '推移'];
 // 集計は build_report.py が上位3機種だけ作る。全機種は有料
 export function kishuMonthCard(free, full = null, series = {}) {
   const data = full ? full.month : free;
-  const rows = (data?.rows || []).map(([machine, total, per, g, rate, units, count, wins]) => [
+  // 仕様書 2026-12-15: 総差枚ではなく平均差枚。平均差枚の高い順に並べ、数でない値は最後にする
+  const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
+  const rows = [...(data?.rows || [])].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
     escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline(series[machine] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
   const monthNo = Number(String(data?.month ?? '').slice(5));
   if (data && Number.isFinite(monthNo) && monthNo > 0) {
-    content = `<h3 class="data-sub">${monthNo}月の総差枚が多い順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
-      rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">総差枚がプラスの機種はありません</p>'}`;
+    content = `<h3 class="data-sub">${monthNo}月の平均差枚が高い順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
+      rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">該当なし</p>'}`;
   }
   return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full ? '' : paywallBox('4機種目以降の月間累計を見る')));
 }
@@ -120,8 +122,7 @@ function rateBody(machine, rank) {
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
 }
 
-// 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
-// 機種×曜日(仕様書 B): 絞る曜日('0'=日〜'6'=土、''=すべて)。出率の推移カードだけで使う
+// 機種×曜日(仕様書 B): 絞る曜日('0'=日〜'6'=土、''=すべて)。出率・G数の一覧カードだけで使う
 let rateWeekday = '';
 export const setRateWeekday = (v) => { rateWeekday = String(v); };
 const WEEK_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
@@ -135,6 +136,7 @@ const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select c
   <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}<option value="z"${rateDigit === 'z' ? ' selected' : ''}>ゾロ目(11・22日)</option></select></label>`;
 
+// 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, days], period) {
   const byPeriod = period === 'all' ? days : days.filter(([date]) => date >= daysAgo(period));
   const hit = byPeriod.filter(([date]) => (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
@@ -174,8 +176,8 @@ export const rateOptions = (choices, now, text) => {
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
   const rows = (full && period !== 'all' ? full.rate : data) || [];
-  return card('data', 'kishu-rate', '📈 出率・G数の推移', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（1〜3位は無料）'}</h3>${tier('period', '期間', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>`)}${
-    rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率の推移を見る')}`);
+  return card('data', 'kishu-rate', '📈 出率・G数の一覧', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（1〜3位は無料）'}</h3>${tier('period', '期間', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>`)}${
+    rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率・G数の一覧を見る')}`);
 }
 
 function body(top, cond, period, all) {
@@ -190,7 +192,7 @@ function body(top, cond, period, all) {
     escapeHtml(machine), `${colored(diff)}${bar(diff)}`, gText(g), countText(units, '台'),
   ]);
   return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚が高い順・') || '（平均差枚が高い順）'}` : `上位3機種・無料${daysPart(hit.days)}`}</h3>${
-    rows.length ? longTable(HEAD, rows) : '<p class="state">平均差枚がプラスの機種はありません</p>'}`;
+    rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;
 }
 
 // 日付パターンの既定は180日(2026-12-09 ユーザー指示: 基本は180日)

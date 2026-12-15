@@ -80,7 +80,7 @@ const entryGrade = (entry) => strengthGrade(entry.recs.filter((r) => value(r) > 
 function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const inPref = new Set(stores.map((s) => s.slug));
   const rows = ranking.filter((r) => inPref.has(r.slug));
-  const sum = (key) => rows.reduce((s, r) => s + (r[key] || 0), 0);
+  const sum = (key) => rows.reduce((s, r) => s + (Number.isFinite(Number(r[key])) ? Number(r[key]) : 0), 0); // 文字列の数や NaN で「05」「NaN」にならないように
   const total = sum('total_days');
   const self = rows.find((r) => r.slug === slug);
   // 直近180日の日が無い店には比較を出さない
@@ -91,8 +91,11 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const cls = d >= 0 ? 'plus' : 'minus';
   const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d >= 0 ? '+' : ''}${d}pt</span>`];
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
-  const samples = sum('sample_count');
-  const prefAvg = samples ? round1(rows.reduce((s, r) => s + (r.avg_diff || 0) * (r.sample_count || 0), 0) / samples) : null;
+  // 分母も平均差枚が数の店だけで数える(分子と同じ数え方。平均の無い店の日数で薄めない)
+  const avgRows = rows.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
+  const weight = (r) => (Number.isFinite(Number(r.sample_count)) ? Number(r.sample_count) : 0);
+  const samples = avgRows.reduce((s, r) => s + weight(r), 0);
+  const prefAvg = samples ? round1(avgRows.reduce((s, r) => s + Number(r.avg_diff) * weight(r), 0) / samples) : null;
   // 自店も県平均と同じ店別集計表の店別の平均差枚から出す(日別の欠けに左右されず、県平均と同じ基準でそろう)
   const selfAvg = self && self.sample_count && self.avg_diff != null && self.avg_diff !== '' && Number.isFinite(Number(self.avg_diff)) ? round1(Number(self.avg_diff)) : null; // 平均が無いのに「+0枚」と出さない
   // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
@@ -106,7 +109,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
       : [lockedMai(), lockedMai(), lockedMai()])];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
-     <p class="data-note">${escapeHtml(name)}平均は直近180日のうち記録がある日だけ(${rows.length}店${total}日分)。この店は実際の${recent.length}日分で比べています</p>`); // 仕様書 A-7: 日数は実際の日数を書く
+     <p class="data-note">${escapeHtml(name)}平均 ${rows.length}店${total}日分 / この店 ${recent.length}日分</p>`); // 仕様書 A-7: 日数は実際の日数を書く
 }
 
 // 周年日・特定日1つ分。recs は新しい順
@@ -126,6 +129,7 @@ function patternCard(entry, count) {
   const list = shown.map((r) => {
     const date = toDate(r.date);
     const ago = thisYear - date.getFullYear();
+    if (Number.isNaN(date.getTime())) return `<li><span>該当なし</span> ${dayValue(r)}</li>`; // 日付が読めないとき「NaN/NaN」「NaN年前」にしない
     const when = !anniv ? `${date.getMonth() + 1}/${date.getDate()}` : ago <= 0 ? '今年' : ago === 1 ? '前年' : `${ago}年前`;
     return `<li><span>${when}</span> ${dayValue(r)}</li>`;
   }).join('');
@@ -149,7 +153,7 @@ function patternEntries(store, days, annivValues) {
   const entries = eventPatterns(store)
     .map((p) => ({ label: p, recs: all.filter((r) => matchingPatterns(p, toDate(r.date)).length) }))
     .filter((e) => e.recs.length)
-    .sort((a, b) => score(b) - score(a));
+    .sort((a, b) => (score(a) === score(b) ? 0 : score(b) - score(a))); // 値なし同士(-Infinity - -Infinity)が NaN にならない
   if (store.anniversary_date) {
     const [m, d] = store.anniversary_date.split('-').map(Number);
     const recs = all.filter((r) => r.date.slice(5) === store.anniversary_date);
@@ -334,7 +338,7 @@ async function load(box) {
   let kishuCond;
   let kishuPeriod;
   let rateMachine = 0;
-  let totalPeriod;
+  let totalPeriod = 'all'; // 仕様書 2026-12-15: 機種タブは左端「総合」(全期間・実際にある日数)が初期。台番・末尾と同じ
   let ratePeriod;
 
   // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
@@ -385,7 +389,7 @@ async function load(box) {
     [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull] = late;
     const fill = (key, html) => { const el = box.querySelector(`[data-panel="${key}"]`); if (el) el.innerHTML = html; };
     fill('aim', cutTabs([
-      ['year', '数字', yearCard(days, span)],
+      ['year', '曜日・<span>Nのつく日</span>', yearCard(days, span)],
       ['anniv', '周年日', entries.filter((e) => e.anniv).map((e) => patternCard(e, 6)).join('') + lockedAnnivCard(annivCount)
         + (member ? annivAroundCard(aroundFull) : lockedAnnivAroundCard(aroundCount))],
       ['event', '特定日', entries.filter((e) => !e.anniv).map((e) => patternCard(e, 12)).join('')
@@ -399,7 +403,7 @@ async function load(box) {
       ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full)],
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
       // 仕様書 B(T294): 「30日」が月間累計にあたるため、月間累計のタブは出さない(kishuMonthCard は他で使えるよう残す)
-      ['krate', '推移', kishuRateCard(kishuRate, undefined, undefined, full)],
+      ['krate', '一覧',kishuRateCard(kishuRate, undefined, undefined, full)],
       ['kbest', '優秀<span>回数</span>', machineCard(report)],
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));

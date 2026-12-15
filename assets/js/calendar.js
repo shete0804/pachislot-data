@@ -57,7 +57,7 @@ function topValue(stores, date, best) {
   const key = toMMDD(date);
   let top = null;
   const take = (value) => {
-    if (value != null && Number.isFinite(Number(value)) && (top == null || value > top)) top = value; // NaN を「前回最高」に出さない
+    if (value != null && Number.isFinite(Number(value)) && (top == null || Number(value) > Number(top))) top = value; // NaN を「前回最高」に出さない
   };
   for (const store of stores) {
     const data = best[store.slug];

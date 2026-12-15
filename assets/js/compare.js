@@ -14,15 +14,17 @@ const ZERO_SHARE = 0.1;
 
 // rows = [{date, avg_diff, avg_g}] → { n, wins, rate, avg, avgG }。値が無い日は数えない。noDiff の店は差枚を数えない
 function aggregate(rows, noDiff) {
-  const valued = noDiff ? [] : rows.filter((r) => r.avg_diff != null);
-  const gs = rows.filter((r) => r.avg_g);
-  const wins = valued.filter((r) => r.avg_diff > 0).length; // 店ページの勝率と同じ数え方(0枚の日は勝ちにしない)
+  // 数でない値(NaN・空文字・文字)は日に数えない。足し算が文字つなぎや NaN にならないよう Number で扱う
+  const finite = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  const valued = noDiff ? [] : rows.filter((r) => finite(r.avg_diff));
+  const gs = rows.filter((r) => finite(r.avg_g) && Number(r.avg_g) > 0);
+  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length; // 店ページの勝率と同じ数え方(0枚の日は勝ちにしない)
   return {
     n: valued.length,
     wins,
     rate: valued.length ? Math.round((100 * wins) / valued.length) : null,
-    avg: valued.length ? round1(valued.reduce((s, r) => s + r.avg_diff, 0) / valued.length) : null,
-    avgG: gs.length ? Math.round(gs.reduce((s, r) => s + r.avg_g, 0) / gs.length) : null,
+    avg: valued.length ? round1(valued.reduce((s, r) => s + Number(r.avg_diff), 0) / valued.length) : null,
+    avgG: gs.length ? Math.round(gs.reduce((s, r) => s + Number(r.avg_g), 0) / gs.length) : null,
   };
 }
 

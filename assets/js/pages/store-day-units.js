@@ -44,7 +44,7 @@ export function tailCard(units) {
 
 // 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし
 export function payout(u) {
-  if (u.diff == null || !Number.isFinite(Number(u.diff)) || !(u.g > 0)) return '該当なし'; // diff が NaN でも「NaN%」にしない
+  if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff)) || !(u.g > 0)) return '該当なし'; // diff が NaN でも「NaN%」にしない
   const rate = ((Number(u.g) * 3 + Number(u.diff)) / (Number(u.g) * 3)) * 100; // 文字の数でも足し算が文字つなぎにならない
   return `<span class="${rate >= 100 ? 'plus' : 'minus'}">${rate.toFixed(1)}%</span>`;
 }

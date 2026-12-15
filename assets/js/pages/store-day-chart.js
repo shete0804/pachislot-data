@@ -15,6 +15,7 @@ export function chartUnits(units) {
 }
 
 export function unitChart(list) {
+  if (!list.length) return '<p class="state">該当なし</p>'; // 台が無いとき list[0].unit で落ちない
   const max = Math.max(1, ...list.map((u) => Math.abs(u.diff)));
   const mid = CHART_H / 2;
   const width = list.length * BAR_W;

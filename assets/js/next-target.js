@@ -35,14 +35,16 @@ export function pastRecord(store, hit, days, today) {
   let total = 0;
   let plus = 0;
   for (const row of days) {
-    if (row.date >= before) continue;
+    if (!row || !row.date || row.date >= before) continue; // 日付が欠けた行で落ちない
+    // 差枚が取れていない日は日数にも入れない(負けに数えない。店ページ・2店比較と同じ数え方)
+    if (row.avg_diff == null || row.avg_diff === '' || !Number.isFinite(Number(row.avg_diff))) continue;
     const date = parseISO(row.date);
     const same = hit.kind === 'anniv'
       ? store.anniversary_date === toMMDD(date)
       : matchingPatterns(hit.label, date).length > 0;
     if (!same) continue;
     total++;
-    if (row.avg_diff != null && row.avg_diff > 0) plus++; // 店ページの勝ち(差枚が0より大きい日)と同じ数え方。0枚の日は勝ちにしない
+    if (Number(row.avg_diff) > 0) plus++; // 店ページの勝ち(差枚が0より大きい日)と同じ数え方。0枚の日は勝ちにしない
   }
   return { total, plus, rate: total ? Math.round((100 * plus) / total) : null };
 }

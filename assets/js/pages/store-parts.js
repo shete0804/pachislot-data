@@ -76,7 +76,7 @@ export const card = (kind, id, title, body) => `
   </section>`;
 
 export const table = (head, rows) => `
-  <table class="data-table">
+  <table class="data-table" style="overflow-wrap:anywhere">
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c == null || (typeof c === 'number' && !Number.isFinite(c)) ? '該当なし' : c}</td>`).join('')}</tr>`).join('')}</tbody>
   </table>`;

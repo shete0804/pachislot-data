@@ -25,10 +25,12 @@ function todayTargets(stores, today) {
     .map((t) => ({ ...t, pastDates: t.anniv ? annivDates : pastPatternDates(t.patterns, today) }));
 }
 
-const winsOf = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number(r.avg_diff) > 0).length;
+// 差枚が取れていない日(null・空・NaN)は日数に入れない(カードの「n%(n勝/n日)」と同じ数え方)
+const valuedDays = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
+const winsOf = (t) => valuedDays(t).filter((r) => Number(r.avg_diff) > 0).length;
 // 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。判定できる回数(3回)に満たない店は候補にしない
-const scoreOf = (t) => winScore({ total_days: t.recent.length, win_days: winsOf(t) });
-const gradable = (t) => t.recent.length >= GRADE_MIN_DAYS;
+const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: winsOf(t) });
+const gradable = (t) => valuedDays(t).length >= GRADE_MIN_DAYS;
 
 // here の近くから半径を広げて、候補を最大3店返す。{ picks, radius }
 export async function choosePicks(stores, here, today) {

@@ -18,7 +18,7 @@ export function byMachine(units) {
   }
   const mean = (values) => (values.length ? Math.round(average(values)) || 0 : null);
   return [...groups].map(([machine, list]) => {
-    const ok = (v) => v != null && Number.isFinite(Number(v)); // NaN・文字を平均に混ぜない
+    const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v)); // 空文字(Number('')=0)・NaN・文字を平均に混ぜない
     const diffs = noDiff ? [] : list.map((u) => u.diff).filter(ok);
     return {
       machine,
@@ -45,7 +45,7 @@ export function machineCard(units, number = '') {
     `${m.count}台`,
     m.avgDiff == null ? '該当なし' : `${colored(m.avgDiff)}${bar(m.avgDiff)}`,
     m.units ? `${Math.round((100 * m.wins) / m.units)}%(${m.wins}勝/${m.units}台)` : '該当なし',
-    m.avgG == null || !Number.isFinite(Number(m.avgG)) ? '該当なし' : `${Number(m.avgG).toLocaleString('ja-JP')}G`,
+    m.avgG == null || m.avgG === '' || !Number.isFinite(Number(m.avgG)) ? '該当なし' : `${Number(m.avgG).toLocaleString('ja-JP')}G`,
   ]);
   // 375px で横にはみ出さないよう、小さい文字・折り返しにする
   const wrap = (html) => `<div style="font-size:12px;overflow-wrap:anywhere;word-break:break-all">${html}</div>`;

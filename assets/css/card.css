@@ -814,3 +814,12 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .store-info__summary::after { content: '＋'; float: right; color: var(--sub); }
 .store-info[open] > .store-info__summary::after { content: '－'; }
 .store-info > .card__body { padding: 0 12px 10px; }
+
+/* 2026-12-15 上の4枚: 何の項目かを一番に分かるよう、見出し(上の小さい字)を大きく太くし、値は少し小さくする */
+.summary-tiles .tile small:first-child { font-size: 14px; font-weight: bold; line-height: 1.3; }
+.summary-tiles b { font-size: 19px; }
+.summary-tiles .tile[data-tile="tail"]::after { content: "特定日×末尾で分析 🔥 ›"; }
+
+/* 2026-12-15 周年日・特定日の欄: 左の見出しが1文字で折り返さない幅にし、見出しは濃く、値は大きめにする */
+.info-table th { width: 8.5em; white-space: nowrap; color: var(--ink); font-size: 13px; font-weight: bold; }
+.info-table td { font-size: 15px; }

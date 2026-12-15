@@ -84,8 +84,9 @@ const SORT_NOTE = { avg: '過去の平均差枚が多い順', recent: '前回の
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const sortValue = {
   avg: (t) => {
-    const v = (t.recent || []).map((r) => r.avg_diff).filter((x) => x != null && Number.isFinite(Number(x)));
-    return v.length ? v.reduce((p, c) => p + Number(c), 0) / v.length : null; // 文字列が混ざっても連結しない
+    // 空文字は Number('')=0 で「0枚の日」になってしまうので、finiteOrNull と同じく値なし扱い
+    const v = (t.recent || []).map((r) => finiteOrNull(r.avg_diff)).filter((x) => x !== null);
+    return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
   },
   recent: (t) => finiteOrNull(t.last?.avg_diff),
   win: (t) => finiteOrNull(t.winRate),
@@ -119,7 +120,7 @@ function sortTargets(targets, key) {
 function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
-    if (v == null || !Number.isFinite(Number(v))) return '前回の差枚 <b class="recent-num">該当なし</b>';
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return '前回の差枚 <b class="recent-num">該当なし</b>';
     return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
@@ -228,7 +229,7 @@ export const dayList = (list) => storeList(list, {
   sortable: true,
   heading: (pref, date, targets) => `${daySummary(targets)}
       <div class="list-band"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub sort-note">${pref}・過去の平均差枚が多い順</p>${
-  patternBreakdown(targets) ? `<p class="list-sub">特定: ${patternBreakdown(targets)}</p>` : ''}</div>`,
+  patternBreakdown(targets) ? `<p class="list-sub">特定日:${patternBreakdown(targets)}</p>` : ''}</div>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 

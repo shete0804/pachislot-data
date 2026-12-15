@@ -65,15 +65,15 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
   const lockedNext = `<div class="tile" data-tile="next"><small>次の狙い目</small><b>${paywallBox(LOCKED_AHEAD)}</b><small>&nbsp;</small></div>`;
   return `<div class="summary-tiles">
+    ${tile('rate', 'trend', `総合勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `<small>(${wins}勝/${total}日)</small>` : '')}
+    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
+    aims.length ? aims.map((a) => `<span style="display:block;font-size:13px;font-weight:normal">${escapeHtml(a.label)}<small style="display:block">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && a.st.win_days !== '' && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null && a.st.total_days !== '' ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       // 表示はまとめの表と同じ「周年日」(grades を引くキーは「周年」のまま)
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || !Number.isFinite(Number(winRate)) ? '該当なし' : `${winRate}%`, total && Number.isFinite(Number(wins)) ? `<small>(${wins}勝/${total}日)</small>` : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`,
-    aims.length ? aims.map((a) => `<span style="display:block;font-size:.8em">${escapeHtml(a.label)}<small style="display:block">${Number.isFinite(Number(a.st.rate)) && a.st.rate !== null && a.st.rate !== '' ? `${Math.round(a.st.rate * 100)}%${Number.isFinite(Number(a.st.win_days)) && a.st.win_days !== null && Number.isFinite(Number(a.st.total_days)) && a.st.total_days !== null ? `(${a.st.win_days}勝/${a.st.total_days}日)` : ''}` : '該当なし'}</small></span>`).join('') : '該当なし')}
-    ${tile('tail', 'daiban', `強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</small>` : '<small>台番・末尾を見る</small>')}
+    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? escapeHtml(tail[0].replace('末尾', '')) : '該当なし', tail && tailDays ? `${gradeBadge(tailGrade(tail[1], tailDays))}<small>${Math.round(tail[1] / tailDays * 100)}%(${tail[1]}勝/${tailDays}日)</small>` : '')}
   </div>`;
 }
 
@@ -200,22 +200,18 @@ const plusText = (n, w) => (n > 0 ? `勝率${pct(w, n)}%(${w}勝/${n}日)` : '�
 const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
 const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は日数に入れない
 
-// 周年日・特定日の欄に足す2行(前回の周年日・複数年の勝率)。旧「まとめ」タブの中身。次の狙い目は上の要点、強い機種・末尾は要点と機種タブにある
+// 周年日・特定日の欄に足す行。「いつ狙うか」の欄なので、日の種類ごとに成績(勝率)だけを同じ書き方で並べる。
+// (前回1回分の差枚は、勝率の中身の1回でしかなく重複するので出さない)
 export function annivSummary({ entries }) {
   const list = [];
-  const last = entries.find((e) => e.anniv)?.recs[0];
-  if (last) {
-    const v = value(last);
-    list.push(['前回の周年日', v == null ? '該当なし' : `${v > 0 ? 'プラス' : 'マイナス'} 平均${avgHtml([last])}`]);
-  } else {
-    list.push(['前回の周年日', '該当なし']);
-  }
   if (member) {
-    const lines = entries.filter((e) => valuedOf(e.recs)).slice(0, 3)
-      .map((e) => `${e.anniv ? '周年日' : escapeHtml(e.label)} ${plusText(valuedOf(e.recs), winsOf(e.recs))}`);
-    list.push(['複数年の勝率', lines.join('<br>') || '該当なし']);
+    entries.filter((e) => valuedOf(e.recs)).slice(0, 3).forEach((e) => {
+      const n = valuedOf(e.recs); const w = winsOf(e.recs);
+      list.push([`${e.anniv ? '周年日' : escapeHtml(e.label)}の勝率`, `${pct(w, n)}%(${w}勝/${n}日)`]);
+    });
+    if (!list.length) list.push(['勝率', '該当なし']);
   } else {
-    list.push(['複数年の勝率', paywallBox(`勝率${mask('██')}%(${mask('██')}勝/${mask('██')}日)`)]);
+    list.push(['勝率', paywallBox(`${mask('██')}%(${mask('██')}勝/${mask('██')}日)`)]);
   }
   return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

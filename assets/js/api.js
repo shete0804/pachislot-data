@@ -157,9 +157,9 @@ export async function fetchAvgG(slugs, since) {
   }
   const sum = new Map();
   for (const r of (await Promise.all(requests)).flat()) {
-    if (!r.avg_g) continue;
+    if (!r.avg_g || !Number.isFinite(Number(r.avg_g))) continue; // 文字・NaN の G数は足さない(「0123」「NaN」にならない)
     const t = sum.get(r.slug) || [0, 0];
-    sum.set(r.slug, [t[0] + r.avg_g, t[1] + 1]);
+    sum.set(r.slug, [t[0] + Number(r.avg_g), t[1] + 1]);
   }
   return new Map([...sum].map(([slug, [total, n]]) => [slug, Math.round(total / n)]));
 }

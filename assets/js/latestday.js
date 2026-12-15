@@ -20,7 +20,7 @@ function once(key, load) {
 
 const card = (row, store, rank, numbers) => {
   const number = numbers[store.slug];
-  const g = row.avg_g == null || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
+  const g = row.avg_g == null || row.avg_g === '' || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: 'data',

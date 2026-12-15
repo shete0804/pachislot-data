@@ -94,11 +94,14 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const group = (label, test) => ({ label, st: stats(rows.filter((r) => test(toDate(r.date)))) });
   const weekdays = weekdayGroups(rows);
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
+  // 仕様書 2026-12-15(狙い目タブ): 絞り込まず全部を、勝率の高い順に出す。日数が少ないものも「(n勝/n日)」で日数を併記。差枚のある日が0日の区分は末尾に「該当なし」
+  const ranked = (groups) => [...groups].sort((a, b) => (b.st.total_days > 0) - (a.st.total_days > 0)
+    || b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
   const aim = (title, groups) => (groups.length ? `<h3 class="data-sub">${title}</h3>${table(['', '勝率', '平均差枚'],
-    groups.map((g) => [`<b>${g.label}</b>`,
+    ranked(groups).map((g) => [`<b>${g.label}</b>`,
       g.st.total_days > 0 ? `勝率${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))}` : `<h3 class="data-sub">${title}</h3><p class="state">該当なし</p>`);
   return card('data', 'year', title, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${statTiles(all)}
-    <div class="aim">${aim('狙い目の曜日', pickBest(weekdays, 1, all.rate))}${aim('狙い目のNのつく日', pickBest(digits, 2, all.rate))}</div>`);
+    <div class="aim">${aim('曜日別(勝率が高い順)', weekdays)}${aim('Nのつく日別(勝率が高い順)', digits)}</div>`);
 }
 
 // ---- G数×平均差枚の分布(直近90日) ----
@@ -106,7 +109,7 @@ export function scatterCard(days) {
   // 仕様書 A-7: 見出しの日数は実際の日数。90日に満たないときは「直近90日」ではなく「N日分」と書く
   const inWindow = days.filter((r) => r.date >= daysAgo(90)).length;
   const title = `📈 G数×平均差枚（${inWindow < 90 ? `${inWindow}日分` : '直近90日'}）`;
-  const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null && Number.isFinite(Number(r.avg_g)))
+  const points = days.filter((r) => r.date >= daysAgo(90) && r.avg_g != null && r.avg_g !== '' && Number.isFinite(Number(r.avg_g)))
     .map((r) => { const v = value(r); return { g: Number(r.avg_g), diff: v != null && Number.isFinite(Number(v)) ? Number(v) : null }; }); // 文字・NaN の G数は点に出さない
   if (points.length < 3) return card('data', 'scatter', title, '<p class="state">この期間のデータがありません</p>');
 
@@ -145,7 +148,7 @@ export function calendarCard(days, offset) {
   const [first, last] = [toISODate(from), toISODate(end)];
   const byDate = new Map(days.filter((r) => r.date >= first && r.date <= last).map((r) => [r.date, value(r)]));
   const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
-  const level = (v) => (v == null || !Number.isFinite(Number(v)) ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
+  const level = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
   // マスの数字は整数の枚数(小数のまま出すと 375px の1マスに入らない。signedMai と同じ丸め)
   const cellNum = (v) => { if (!Number.isFinite(Number(v))) return '該当なし'; const n = Math.round(v) + 0; return `${n >= 0 ? '+' : ''}${n}`; };
   const cells = [];
@@ -181,11 +184,11 @@ export function historyCard(store, latest) {
   const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${mark(od.includes(d), DOW[d])}</button>`).join('');
   const digits = [...DIGITS.map(String), 'z'];
   const ordered = [...digits.filter((d) => og.includes(d)), ...digits.filter((d) => !og.includes(d))];
-  const dgTabs = ordered.map((d) => `<button type="button" data-dg="${d}">${mark(og.includes(d), d === 'z' ? 'ゾロ目' : `${d}のつく日`)}</button>`).join('');
+  const dgOptions = ordered.map((d) => `<option value="${d}">${d === 'z' ? 'ゾロ目' : `${d}のつく日`}${og.includes(d) ? ' ★特定日' : ''}</option>`).join('');
+  const dgSelect = `<label class="ward-pick"><span>日付</span><select class="history-dg" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${dgOptions}</select></label>`;
   return card('data', 'history', `📋 日別レポート<small>${slashDate(latest)}まで</small>`, `
-    <p class="data-note">曜日 × Nのつく日 を選ぶと掛け合わせで絞れます${od.length || og.length ? '（★=この店の特定日）' : ''}</p>
     <div class="chips chips--wd">${wdTabs}</div>
-    <div class="chips chips--dg">${dgTabs}</div>
+    ${dgSelect}
     <div class="history-rows"></div>
     <button type="button" class="more-button history-more">もっと見る</button>
     <div class="history-stats"></div>`);
@@ -255,19 +258,18 @@ export function bindHistory(root, days, number, report) {
   };
   const draw = () => {
     for (const button of root.querySelectorAll('[data-wd]')) button.setAttribute('aria-pressed', String(String(wd) === button.dataset.wd));
-    for (const button of root.querySelectorAll('[data-dg]')) button.setAttribute('aria-pressed', String(dg === button.dataset.dg));
     const filtered = wd !== null || dg !== null;
     const rows = filtered ? days.filter(fits) : days;
     let summary = '';
     if (filtered && rows.length) {
       const label = [wd !== null ? `${DOW[wd]}曜日` : '', dg === 'z' ? 'ゾロ目' : dg !== null ? `${dg}のつく日` : ''].filter(Boolean).join(' × ');
-      summary = `<p class="data-note">全期間の${label}: ${period(rows)}</p>${statTiles(stats(rows), rows.length >= GROUP_MIN_DAYS)}`;
+      summary = `<p class="data-note">全期間の${label}: ${period(rows)}</p>${statTiles(stats(rows))}`; // 日数が少なくても勝率は「n%(n勝/n日)」で日数つきで出す(「該当なし」にしない)
     }
     root.querySelector('.history-stats').innerHTML = summary;
     const list = filtered ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
       ? reportTable(list, number, report)
-      : '<p class="state">当てはまる日はありません</p>';
+      : '<p class="state">該当なし</p>';
     more.hidden = filtered || shown >= days.length;
   };
   const toggle = (event, key) => {
@@ -280,7 +282,7 @@ export function bindHistory(root, days, number, report) {
     draw();
   };
   root.querySelector('.chips--wd').addEventListener('click', (event) => toggle(event, 'wd'));
-  root.querySelector('.chips--dg').addEventListener('click', (event) => toggle(event, 'dg'));
+  root.querySelector('.history-dg').addEventListener('change', (event) => { dg = event.target.value || null; shown = PAGE; draw(); });
   // 日付の文字だけでなく、行のどこを押しても移る
   root.querySelector('.history-rows').addEventListener('click', (event) => {
     if (event.target.closest('a')) return;

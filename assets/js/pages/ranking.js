@@ -240,10 +240,10 @@ function syncDayNav() {
 
 // 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
-  const g = row.avg_g == null || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
+  const g = row.avg_g == null || row.avg_g === '' || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
   const diff = signedMai(row.avg_diff); // 値が無い・数でないときは signedMai が「該当なし」を返す
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
-  const rate = row.win_rate == null || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
+  const rate = row.win_rate == null || row.win_rate === '' || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
   // 勝数・台数が数でないときは「undefined勝」「NaN台」と出さず、札ごと省く
   const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count === null || !Number.isFinite(Number(row.unit_count)) || row.unit_count === null ? ''
     : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;

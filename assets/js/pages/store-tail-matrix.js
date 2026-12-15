@@ -29,8 +29,8 @@ export function tailMatrix(days, eventDays = '', period = PERIOD) {
   const cells = Object.fromEntries([...CONDS, 's'].map((c) => [c,
     Object.fromEntries(CONDS.map((t) => [t, { sum: 0, n: 0, wins: 0 }]))]));
   for (const date of Object.keys(days).sort().slice(period === 'all' ? 0 : -period)) {
-    const { units } = days[date];
-    if (hasNoDiff(units)) continue;
+    const units = Array.isArray(days[date]?.units) ? days[date].units : []; // units が欠けた日で落ちない
+    if (!units.length || hasNoDiff(units)) continue;
     for (const u of units) {
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
       const [y, m, d] = date.split('-').map(Number);
@@ -38,7 +38,8 @@ export function tailMatrix(days, eventDays = '', period = PERIOD) {
       if (eventDays && matchingPatterns(eventDays, new Date(y, m - 1, d)).length) conds.push('s');
       for (const c of conds) {
         for (const t of unitTails(u.unit)) {
-          const cell = cells[c][t];
+          const cell = cells[c]?.[t];
+          if (!cell) continue; // 台番の末尾が数字でない台で落ちない(store-units-total.js と同じ扱い)
           cell.sum += Number(u.diff);
           cell.n += 1;
           if (Number(u.diff) > 0) cell.wins += 1;
@@ -79,7 +80,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     .join('')}</div>`;
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
   // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
-  const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => !hasNoDiff(days[d].units)).length;
+  const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units)).length; // 集計側と同じ数え方(units が欠けた日は数えない)
   const span = period === 'all' ? `総合・実際の${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]

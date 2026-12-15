@@ -70,7 +70,9 @@ export function periodText(recs) {
 // 直近の実績
 function recentHtml(recs, unit) {
   if (!recs.length) return '';
-  return `<div class="card__recent">直近${recs.length}${unit} ${periodText(recs)}</div>`;
+  // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
+  const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).length;
+  return `<div class="card__recent">直近${valued || recs.length}${unit} ${periodText(recs)}</div>`;
 }
 
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, recent, summary, href }

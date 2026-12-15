@@ -12,7 +12,7 @@ import { card, colored, locked, table } from './store-parts.js';
 export const FREE_PERIODS = [3, 7, 30];
 export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
-const METRICS = { diff: '累計差枚', g: '総回転数', avg: '平均差枚' };
+const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
 const TITLE = '🔢 台番の詳細';
 
@@ -56,7 +56,7 @@ const valueOf = (s, metric) => {
 };
 
 const text = (v, metric) => {
-  if (v == null || !Number.isFinite(Number(v))) return '該当なし';
+  if (v == null || v === '' || !Number.isFinite(Number(v))) return '該当なし';
   if (metric === 'g') return `${Number(v).toLocaleString('ja-JP')}G`;
   return `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 };
