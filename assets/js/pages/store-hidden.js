@@ -14,8 +14,14 @@ const HIDDEN_HEAD = ['勝率','前半→後半', '他の日との差', '日数',
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「NaN→NaN%」にせず「該当なし」(仕様書 A-3)
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
-const hiddenRow = (r) => [pct(r.rate), halves(r.h1, r.h2), ...row(r).slice(1)];
-const row = (r) => [pct(r.rate), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日'), nameText(r.label)];
+const hiddenRow = (r) => [rateWithWins(r),halves(r.h1, r.h2), ...row(r).slice(1)];
+// 勝率は「n%(n勝/n日)」(仕様書 A-2。避けた方がいい日の表 store-avoid.js と同じ書き方)。日数が無いときは % だけ
+const rateWithWins = (r) => {
+  const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
+  return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`;
+};
+const row = (r) => [rateWithWins(r), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日'), nameText(r.label)];
 
 export async function fetchHiddenCount(number) {
   try {
