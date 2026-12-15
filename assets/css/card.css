@@ -905,3 +905,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 
 /* カレンダー: 無い段は見えない空欄(周年・特定・前回最高の行を、どの日もそろえる) */
 .cal__blank { visibility: hidden; }
+
+/* 右上の数字の下の棒: 札と同じ幅(幅0にならないように) */
+.gauge__bar { width: 100%; box-sizing: border-box; }
+.pill + .gauge__bar { min-width: 150px; margin-top: 5px; }
