@@ -11,16 +11,29 @@ const SLUGS_PER_REQUEST = 50; // 店名は日本語でURLが長くなるので�
 
 async function select(table, params, token) {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${new URLSearchParams(params)}`;
+  const headers = { apikey: SUPABASE_KEY };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  // 時間切れ20秒。5xx・時間切れ・通信失敗は最大3回まで再試行(待ちは 800ms, 1600ms, 2400ms)。4xx は即投げる
   for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
-      const headers = { apikey: SUPABASE_KEY };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`${table}: ${res.status}`);
+      const res = await fetch(url, { headers, signal: controller.signal });
+      if (!res.ok) {
+        const error = new Error(`${table}: ${res.status}`);
+        error.retry = res.status >= 500;
+        throw error;
+      }
       return await res.json();
     } catch (error) {
-      if (attempt >= 1) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      const retry = error.retry ?? true; // 時間切れ・通信失敗は再試行する
+      if (!retry || attempt >= 3) {
+        if (error.name === 'AbortError') throw new Error(`${table}: timeout`);
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

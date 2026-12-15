@@ -73,7 +73,19 @@ async function loadPattern(text) {
 
 // 県で絞って取る(全県いっぺんだと時間切れになる)
 const pref = () => document.getElementById('pref').value;
-const loadOverall = () => once(`overall:${pref()}`, () => fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, COLUMNS), { persist: true });
+// 空の結果は覚えない(失敗の空配列が10分残って空白のままになるのを防ぐ)。空なら失敗扱いにして再読み込みへ回す
+const loadOverall = () => {
+  const key = `overall:${pref()}`;
+  try { // 前に保存された空の結果が残っていたら捨てる
+    const saved = JSON.parse(sessionStorage.getItem(`rank-cache:${key}`));
+    if (saved && Array.isArray(saved.value) && !saved.value.length) sessionStorage.removeItem(`rank-cache:${key}`);
+  } catch { /* 読めなければそのまま */ }
+  return once(key, async () => {
+    const rows = await fetchRanking('get_overall_ranking', { period_days: 30, target_pref: pref() }, COLUMNS);
+    if (Array.isArray(rows) && !rows.length) throw new Error('empty ranking');
+    return rows;
+  }, { persist: true });
+};
 
 // 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位、
 // card(row) は店カードの { lead(左の大きい数字), figure(右の札) }。日別(daily)は renderDay で出す
@@ -447,7 +459,11 @@ async function renderPrefRank(mine, kind, bySlug, place) {
 
 let seq = 0;
 let lastPeriod = 'overall';
-async function render() {
+let autoRetry = false; // 自動やり直しを使ったか(タブ切替・hashchange・県変更・ボタンで戻す)
+let retryTimer = 0;
+async function render(isAuto = false) {
+  clearTimeout(retryTimer);
+  if (isAuto !== true) autoRetry = false; // イベントから渡される引数は無視する
   const mine = ++seq; // 後から呼んだ分が勝つ
   realIndex = await fetchRealIndex();
   if (mine !== seq) return;
@@ -555,6 +571,12 @@ async function render() {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
+    if (!autoRetry) { // 1回だけ3秒後に自動でやり直す(その間は「読み込み中…」のまま)
+      autoRetry = true;
+      list.innerHTML = '<p class="state">読み込み中…</p>';
+      retryTimer = setTimeout(() => render(true), 3000);
+      return;
+    }
     list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
     document.getElementById('retry').addEventListener('click', render);
   }
