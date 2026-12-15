@@ -88,7 +88,7 @@ export function miniBars(recs) {
 
 // 直近の実績
 // 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
-// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// key: 'avg'(直近6回平均差枚順) / 'recent'(前回平均差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
 // 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(±400枚で端)、rate: 左から伸びる棒(50%が真ん中)
 export function barHtml(kind, v) {
@@ -113,13 +113,13 @@ function gaugeRate(valued, wins) {
 }
 
 // 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)
-// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// key: 'avg'(直近6回平均差枚順) / 'recent'(前回平均差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 function restHtml(recs, unit, last, key) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : ''));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : ''));
+  if (key !== 'recent') parts.push(gaugeDiff('前回平均差枚', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : ''));
+  if (key !== 'avg') parts.push(gaugeDiff('平均差枚', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : ''));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }

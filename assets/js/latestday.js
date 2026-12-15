@@ -19,7 +19,7 @@ function once(key, load) {
   return memo.get(key);
 }
 
-const SORT_LABEL = { avg: '平均差枚が多い順', recent: '差枚が多い順', win: '勝率が高い順' };
+const SORT_LABEL = { avg: '平均差枚が多い順', recent: '前回平均差枚が多い順', win: '勝率が高い順' };
 const okNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
 
 // タブに出す日付(最新日が昨日なら「昨日」、違えば「最新」と実際の日付)。取れなければ null
@@ -31,7 +31,7 @@ export async function latestTabLabel() {
   return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(parseDate(date)) };
 }
 
-// 右上の大きい値: 平均差枚順・直近差枚順は「その日の差枚」、勝率順は「その日の勝率」
+// 右上の大きい値: 直近6回平均差枚順・前回平均差枚順は「その日の差枚」、勝率順は「その日の勝率」
 const card = (item, numbers, sortKey) => {
   const { row, store, rank } = item;
   const number = numbers[store.slug];

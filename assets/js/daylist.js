@@ -98,7 +98,7 @@ async function loadWeek(pref, from) {
 }
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
-// 平均差枚順: 過去の記録の平均差枚の平均 / 直近差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
+// 直近6回平均差枚順: 過去の記録の平均差枚の平均 / 前回平均差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
 export const SORTS = [['avg', '直近6回平均差枚順'], ['recent', '前回平均差枚順'], ['win', '勝率順']];
 export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回平均差枚が多い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
@@ -141,12 +141,12 @@ export function sortTargets(targets, key) {
   }).map(([t]) => t);
 }
 
-// 並び替えの値の1行(平均差枚順のときは出さない)。値が無い店は「該当なし」
+// 並び替えの値の1行(直近6回平均差枚順のときは出さない)。値が無い店は「該当なし」
 function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
     // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回平均差枚 <b class="recent-num">${t.last ?'未取得' : '該当なし'}</b>`;
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回平均差枚 <b class="recent-num">${t.last ? '未取得' : '該当なし'}</b>`;
     return `前回平均差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
@@ -229,7 +229,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     list.innerHTML = heading(escapeHtml(pref), date, targets);
     // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
     const cardsBox = document.createElement('div');
-    const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回の差枚順
+    const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回平均差枚順
     const show = (key) => {
       const sorted = sortTargets(targets, key);
       const ranked = sorted.filter((t) => sortValue[key](t) != null).length;
