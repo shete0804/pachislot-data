@@ -258,12 +258,18 @@ function reportTable(rows, number, report) {
       cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
     }
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
-    const best = report?.[r.date]?.[2];
-    if (best) parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${escapeHtml(best)}</td></tr>`);
+    if (report) {
+      // 「☆機種 ▲機種 ▲末尾7」の1本の文字列を、機種と末尾に分けて出す。無ければ「該当なし」
+      const items = String(report[r.date]?.[2] ?? '').split(/\s*[☆◎◯○▲△]/).map((t) => t.trim()).filter(Boolean);
+      const tails = items.filter((t) => t.startsWith('末尾')).map((t) => t.replace(/^末尾/, ''));
+      const machines = items.filter((t) => !t.startsWith('末尾'));
+      const text = `優秀機種: ${machines.length ? escapeHtml(machines.join(' / ')) : '該当なし'} 末尾: ${tails.length ? escapeHtml(tails.join('・')) : '該当なし'}`;
+      parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${text}</td></tr>`);
+    }
     return parts.join('');
   }).join('');
   return `<table class="data-table${report ? ' data-table--rate data-table--report' : ''}">
-    <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+    <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${report ? `<tr class="report-sub"><th colspan="${cols}">優秀機種・末尾(各日の下の行)</th></tr>` : ''}</thead>
     <tbody>${body}</tbody>
   </table>`;
 }
