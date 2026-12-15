@@ -272,7 +272,7 @@ function daySummary(targets) {
   const grade = groupGrade(targets);
   const items = [
     ['周年日', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
-    ['特定日', `${targets.filter((t) => t.patterns.length).length}<small>店</small>`],
+    ['特定日', `${targets.filter((t) => (t.patterns || []).length).length}<small>店</small>`], // patterns が欠けた店で落ちない(他の所と同じ書き方)
     ...(grade ? [['強さランク', `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>`]] : []),
   ];
   return `<dl class="day-summary" style="--cols:${items.length}">${items.map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
@@ -281,7 +281,7 @@ function daySummary(targets) {
 // 特定日の中身(0のつく日・10日など)ごとの店数。多い順
 function patternBreakdown(targets) {
   const counts = new Map();
-  targets.forEach((t) => t.patterns.forEach((p) => counts.set(p, (counts.get(p) || 0) + 1)));
+  targets.forEach((t) => (t.patterns || []).forEach((p) => counts.set(p, (counts.get(p) || 0) + 1)));
   return [...counts].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${escapeHtml(p)} ${n}店`).join('・');
 }
 

@@ -32,7 +32,7 @@ export async function latestTabLabel() {
 }
 
 // 右上の大きい値: 直近6回平均差枚順・前回平均差枚順は「その日の差枚」、勝率順は「その日の勝率」
-const card = (item, numbers, sortKey) => {
+const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
   const { row, store, rank } = item;
   const number = numbers[store.slug];
   const g = !okNum(row.avg_g) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
@@ -45,7 +45,7 @@ const card = (item, numbers, sortKey) => {
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: 'data',
-    title: rank ? `第${rank}位` : '該当なし',
+    title: rank ? `${pref}${rank}位/${ranked}店` : '該当なし', // 今日・明日のカードと同じ「東京1位/50店」の書き方
     name: store.name,
     area: store.ward,
     // 今日・明日のカードと同じ低いカード(左に店名・エリア、右に大きい値)
@@ -67,6 +67,7 @@ export function latestDayList(list) {
     let wins;
     try {
       date = await once('latest', fetchLatestDate);
+      if (date) // 最新日が無いとき、日付 null で日別を読みにいかない(下の「データがありません」を出す)
       [rows, stores, wins] = await Promise.all([
         once(`day:${date}`, () => fetchDayAll(date)),
         once(`stores:${pref}`, async () => {
@@ -131,7 +132,7 @@ export function latestDayList(list) {
       // 値のある店だけカードにする。値が無い店(差枚を公開しない店・まだ取れていない店)は、カードを並べず下に店名だけまとめる
       const withValue = sorted.filter((item) => get(item) != null);
       const noValue = sorted.filter((item) => get(item) == null);
-      moreList(cardsBox, withValue, (item) => card(item, numbers, key));
+      moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length));
       cardsBox.append(...noDataBox(noValue.map((i) => i.store.name)));
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
