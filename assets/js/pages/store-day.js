@@ -61,7 +61,7 @@ function bestCard(best) {
 }
 
 function sameDayCard(number, days, date) {
-  const rows = days.filter((r) => r.date !== date && r.date.slice(8) === date.slice(8)).slice(0, SAME_DAY_LINKS);
+  const rows = days.filter((r) => r.date && r.date !== date && String(r.date).slice(8) === date.slice(8)).slice(0, SAME_DAY_LINKS);
   if (!rows.length) return '';
   return card('data', 'same-day', `📅 ほかの月の${Number(date.slice(8))}日`, `<ul class="day-chips day-chips--links">${rows
     .map((r) => `<li><a class="tap-link" href="${href(number, r.date)}">${slashDate(r.date)}</a></li>`).join('')}</ul>`);

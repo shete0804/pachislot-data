@@ -9,7 +9,7 @@ import { card, colored, locked, table } from './store-parts.js';
 
 const MIN_UNITS = 3;
 // 勝率は「n%(n勝/n台)」の形(台数ベースなので分母は台)
-const rateText = (r) => (r.n > 0 && Number.isFinite(r.rate) ? `${r.rate}%(${r.wins}勝/${r.n}台)` : '該当なし'); // 台数0で「NaN%」にしない
+const rateText = (r) => (r.n > 0 && Number.isFinite(r.rate) ? `${r.rate}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし'); // 台数0で「NaN%」にしない
 const FIRST_MACHINES = 10;
 const TITLE = '🎯 周年日の機種・末尾';
 const MACHINE_HEAD = ['機種', '回数', '平均差枚', '勝率']; // 仕様書 B: 機種名は左

@@ -1,4 +1,4 @@
-// ② 日付条件で探す: 周年(月) / Nのつく日・ゾロ目・毎月N日 / 曜日 を選び、当たる店を前回の差枚が多い順に出す
+// ② 日付条件で探す: 周年(月) / Nのつく日・ゾロ目・毎月N日 / 曜日 を選び、当たる店を並び替え3つ(直近6回平均差枚順・前回平均差枚順・勝率順)で出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';

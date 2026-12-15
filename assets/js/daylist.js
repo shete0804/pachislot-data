@@ -1,4 +1,4 @@
-// 選んだ日が周年日・特定日の店を、前回の差枚が多い順の1つのリストで出す(①今日・明日と日ページで使う)
+// 選んだ日が周年日・特定日の店を、並び替え3つ(直近6回平均差枚順・前回平均差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { barHtml, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
@@ -154,7 +154,7 @@ function extraLine(t, key) {
   return `勝率 <b class="recent-num">${t.winText || ((t.recent || []).length ? '未取得' : '該当なし')}</b>`;
 }
 
-// 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
+// 選んだ並び順の値を、カード右上に大きく1つだけ出す(直近6回平均差枚・前回平均差枚・勝率)
 export function figureFor(t, key) {
   if (key === 'win') {
     if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
@@ -243,7 +243,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       const hint = list.querySelector('.sort-hint');
       if (hint) {
         const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)) || 6; // 並び替えの根拠にした回数
-        hint.textContent = key === 'recent' ? '(前回の差枚)' : `(直近${n}回の${key === 'win' ? '勝率' : '平均差枚'})`;
+        hint.textContent = key === 'recent' ? '(前回の平均差枚)' : `(直近${n}回の${key === 'win' ? '勝率' : '平均差枚'})`;
       }
     };
     if (sortable) {
