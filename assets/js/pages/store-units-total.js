@@ -105,8 +105,10 @@ export function tailByDay(days, cond, eventDays = '') {
     ? new Date(`${d}T00:00:00Z`).getUTCDay() === Number(cond.slice(1))
     : Number(d.slice(8, 10)) % 10 === Number(cond)));
   const tails = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0, dayN: 0, dayWins: 0 }));
+  let usedDays = 0; // 差枚が入っていない日は数えない(見出しの「N日分」を、表に入った日数と合わせる)
   for (const date of dates) {
     if (hasNoDiff(days[date].units)) continue;
+    usedDays += 1;
     const daySum = Array.from({ length: 10 }, () => null); // その日の末尾ごとの差枚合計(仕様書 A-2: 勝率は日数ベースの「n%(n勝/n日)」)
     for (const u of days[date].units) {
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
@@ -120,7 +122,7 @@ export function tailByDay(days, cond, eventDays = '') {
     }
     daySum.forEach((v, k) => { if (v != null) { tails[k].dayN += 1; if (v > 0) tails[k].dayWins += 1; } });
   }
-  return { dates: dates.length, tails };
+  return { dates: usedDays, tails };
 }
 
 function tailDayBlock(days, cond, eventDays = '') {
