@@ -54,7 +54,7 @@ export function termLinks(query) {
   }
   if ((m = key.match(/^([日月火水木金土])曜日?$/))) add(`week/w${WEEK.indexOf(m[1])}`, `${m[1]}曜日`);
   if ((m = key.match(/^(\d{1,2})月ノ?周年$/)) && m[1] >= 1 && m[1] <= 12) add(`anniv/${Number(m[1])}`, `${Number(m[1])}月の周年`);
-  else if (key === '周年') add('anniv', '周年');
+  else if (key === '周年' || key === '周年日') add('anniv', '周年');
   if ((m = key.match(/^(\d{1,2})[/月](\d{1,2})日?$/))) {
     const [month, day] = [Number(m[1]), Number(m[2])];
     if (month >= 1 && month <= 12 && day >= 1 && day <= new Date(2024, month, 0).getDate()) {
@@ -125,10 +125,11 @@ export function resultItem({ store, machines, total }) {
   const machine = machines.length
     ? `<span class="result__machine">${escapeHtml(machines[0].name)}${machines.length > 1 ? ` ほか${machines.length - 1}機種` : ''} <b>${total}台</b></span>`
     : '';
-  return `<a class="result" href="${storeUrl(store.no)}">
+  const tag = store.no ? 'a' : 'div'; // 店番号が無い店は「s/undefined/」へ飛ばさず、押せない見た目で出す
+  return `<${tag} class="result${store.no ? '' : ' result--off'}"${store.no ? ` href="${storeUrl(store.no)}"` : ''}>
     <span class="result__name">${nameText(store.name)}</span>
     ${area ? `<span class="result__area">${escapeHtml(area)}</span>` : ''}${machine}
-  </a>`;
+  </${tag}>`;
 }
 
 function attach(form) {
@@ -193,7 +194,7 @@ function attach(form) {
     } catch (error) {
       console.error(error);
     }
-    if (hits?.length === 1) {
+    if (hits?.length === 1 && hits[0].store.no) {
       location.assign(storeUrl(hits[0].store.no));
       return;
     }

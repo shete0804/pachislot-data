@@ -40,7 +40,8 @@ const name = (label) => (label === ANNIV ? '周年日' : label);
 
 // 次に来る順(日付が読めない対象は後ろ)。同じ日なら周年を先に
 function ordered(items, store) {
-  return items.map((item) => ({ item, next: nextDate(item.label ?? item[0], store) }))
+  return items.filter((item) => item != null && typeof item === 'object') // null・不正な行で落ちない
+    .map((item) => { const l = item.label ?? item[0]; return { item, next: nextDate(l == null ? '' : String(l), store) }; })
     .sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity));
 }
 

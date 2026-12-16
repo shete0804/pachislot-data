@@ -14,7 +14,8 @@ export function kishuMonthlyTotals(rows) {
   const months = new Set();
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || !r.machine || !/^\d{4}-\d{1,2}/.test(String(r.month ?? ''))) continue;
-    const month = String(r.month).slice(0, 7).replace(/-(\d)$/, '-0$1');
+    const mh = /^(\d{4})-(\d{1,2})/.exec(String(r.month));
+    const month = `${mh[1]}-${mh[2].padStart(2, '0')}`; // 2026-1-5 のような形でも月を2桁にそろえる
     const v = num(r.diff);
     months.add(month);
     if (!byMachine.has(r.machine)) byMachine.set(r.machine, new Map());
@@ -31,7 +32,7 @@ export function renderKishuMonthly(rows) {
   const list = [...byMachine].map(([machine, m]) => ({
     machine, m, total: [...m.values()].some((v) => v !== null && v !== undefined) // 全部の月が数なしの機種は合計を「±0枚」にせず「該当なし」にする
       ? [...m.values()].reduce((a, v) => a + (v ?? 0), 0) : null,
-  })).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity) || String(a.machine).localeCompare(String(b.machine), 'ja')); // 合計なしは最後(-Infinity 同士の引き算 NaN も避ける)
+  })).sort((a, b) => ((a.total === null) - (b.total === null)) || (a.total !== null && b.total !== null && b.total - a.total) || String(a.machine).localeCompare(String(b.machine), 'ja')); // 合計なしは最後(-Infinity 同士の引き算 NaN も避ける)
   const cell = (v) => {
     if (v === null || v === undefined) return `<td class="num">${NO_DATA}</td>`;
     const cls = v > 0 ? ' plus' : v < 0 ? ' minus' : '';
