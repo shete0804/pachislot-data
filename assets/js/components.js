@@ -108,13 +108,13 @@ export function barHtml(kind, v, max = BAR_MAX.day) {
 const gaugeNum = (v) => `<b class="gauge__num ${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(Math.round(Number(v)))}</b>`;
 // 名前の横に、日付・回数などの補足を置く(縦を伸ばさない)
 export const gaugeHead = (label, sub) => `<span class="gauge__head"><span class="gauge__label">${label}</span>${sub ? `<small class="gauge__sub">(${sub})</small>` : ''}</span>`;
-export function gaugeDiff(label, v, sub, none = '未取得', max = BAR_MAX.day) { // none: 記録の行が無いときは「該当なし」(行はあるが値が空のときだけ「未取得」。daylist.js と同じ使い分け)
+export function gaugeDiff(label, v, sub, none = '該当なし', max = BAR_MAX.day) { // none: 記録の行が無いときは「該当なし」(行はあるが値が空のときだけ「該当なし」。daylist.js と同じ使い分け)
   if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge">${gaugeHead(label, sub)}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const n = Number(v);
   const w = halfWidth(n, max);
   return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w}%"></i></span></div>`;
 }
-export function gaugeRate(valued, wins, none = '未取得', per = '日') {
+export function gaugeRate(valued, wins, none = '該当なし', per = '日') {
   if (!valued || !Number.isFinite(Number(wins))) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const rate = Math.round((wins / valued) * 100);
   return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}${per}`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
@@ -135,14 +135,14 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', last ? '未取得' : '該当なし', max.day));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', max.avg));
-  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '未取得' : '該当なし'));
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', last ? '該当なし' : '該当なし', max.day));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '該当なし' : '該当なし', max.avg));
+  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '該当なし' : '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
-  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '未取得' : '該当なし')}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
+  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '該当なし' : '該当なし')}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
   return lastLine + recentBody(recs, unit);
 }
 function recentBody(recs, unit) {
@@ -151,7 +151,7 @@ function recentBody(recs, unit) {
   // 見出しの回数も、勝率の分母(差枚が取れた日)と同じ数え方にそろえる。1日も取れていなければ全件の数
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).length;
   // 記録の行はあるが差枚が1日も取れていない店(マイナスの日は非公開で空): 「該当なし」でなく、日数と理由を出す
-  if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 該当なし</div>`; // 「未取得」を減らす(ユーザー指示)・分母に「日分」を付けると周年(年)で「3年…(3日分)」と単位が食い違う(T904)。 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 日数だけ残す
+  if (!valued) return `<div class="card__recent card__recent--none">直近${recs.length}${unit} 差枚 該当なし</div>`; // 「該当なし」を減らす(ユーザー指示)・分母に「日分」を付けると周年(年)で「3年…(3日分)」と単位が食い違う(T904)。 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 日数だけ残す
   // 一部の日だけ空のときは、取れた日数との差を小さく添える
   const gap = recs.length - valued;
   return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}${unit}は差枚なし)</small>` : ''}</div>`; // 6回ぶんの棒グラフは出さない(前回・平均・勝率の3つの数字で足りる)
@@ -169,7 +169,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml([card.lastLabel, card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)].filter(Boolean).join(' '))}</span>`
+      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 該当なし</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml([card.lastLabel, card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)].filter(Boolean).join(' '))}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
@@ -201,7 +201,7 @@ export function storeCard(card) {
   </article>`;
 }
 
-// 値が無い店(差枚を公開しない・未取得・記録なし)は、カードを並べず店名だけ折りたたんで下にまとめる。要素の配列(0店なら空)
+// 値が無い店(差枚を公開しない・該当なし・記録なし)は、カードを並べず店名だけ折りたたんで下にまとめる。要素の配列(0店なら空)
 export function noDataBox(names) {
   if (!names.length) return [];
   const box = document.createElement('details');
