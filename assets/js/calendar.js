@@ -1,6 +1,6 @@
 // 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
-import { fetchStores } from './api.js';
-import { isAnniversary, matchingPatterns } from './events.js';
+import { fetchDays, fetchStores } from './api.js';
+import { isAnniversary, matchingPatterns, pastAnniversaryDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate, toMMDD } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
@@ -52,6 +52,25 @@ function counts(stores, date) {
   return { anniv, special };
 }
 
+// 周年の店の前回の数字('slug|月日' → 平均差枚)。直近分だけの表(calendar_best)には前の年が無い店が多いので、店のカードと同じ公開データから読む
+const annivPrev = new Map();
+const annivLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
+function loadAnnivPrev(stores, dates) {
+  return Promise.all(dates.map((date) => {
+    const hit = stores.filter((store) => isAnniversary(store, date)).map((store) => store.slug);
+    if (!hit.length) return null;
+    const key = `${toISODate(date)}|${hit.join(',')}`;
+    if (!annivLoads.has(key)) {
+      annivLoads.set(key, fetchDays(hit, pastAnniversaryDates(date)).then((rows) => {
+        const latest = new Map();
+        for (const row of rows) if (!latest.has(row.slug) || row.date > latest.get(row.slug).date) latest.set(row.slug, row);
+        for (const [slug, row] of latest) annivPrev.set(`${slug}|${toMMDD(date)}`, row.avg_diff);
+      }).catch((error) => { annivLoads.delete(key); console.error(error); }));
+    }
+    return annivLoads.get(key);
+  }));
+}
+
 // その日に当たる店ごとに「前回」の値(周年は前回の同じ月日、特定日は前回の当たった日)を出し、一番高いものを返す
 function topValue(stores, date, best) {
   const key = toMMDD(date);
@@ -61,9 +80,8 @@ function topValue(stores, date, best) {
   };
   for (const store of stores) {
     const data = best[store.slug];
-    if (!data) continue;
-    if (isAnniversary(store, date)) take(data.m?.[key]);
-    if (matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
+    if (isAnniversary(store, date)) take(annivPrev.has(`${store.slug}|${key}`) ? annivPrev.get(`${store.slug}|${key}`) : data?.m?.[key]);
+    if (data && matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
   }
   return top;
 }
@@ -173,6 +191,12 @@ export function calendarView(box, onMonth, onWeek) {
     try {
       const [stores, table] = await Promise.all([storesOf(pref), loadBest()]);
       best = table;
+      if (mine !== seq) return;
+      draw(pref, month, stores, false, week);
+      const shown = week
+        ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i))
+        : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
+      await loadAnnivPrev(stores, shown);
       if (mine === seq) draw(pref, month, stores, false, week);
     } catch (error) {
       console.error(error);
