@@ -41,11 +41,11 @@ const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
-const rateOf = (r) => (r.total_days && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
+const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(0・50%の目印つき)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`, barHtml('rate', rateOf(r))); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
-const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), BAR_MAX.avg)); // 日数が欠けても「undefined日」を出さない
+const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number(r.total_days) > 0 && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), BAR_MAX.avg)); // 日数が欠けても「undefined日」を出さない
 // 左に出していない方の数字を札にする
 const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) == null ? '該当なし' : `${rateOf(r)}%(${r.win_days}勝/${r.total_days}日)`}</span>`;
 const avgPill = (r) => `<span class="pill">平均差枚 ${maiHtml(maiOf(r.avg_diff))}</span>`;
