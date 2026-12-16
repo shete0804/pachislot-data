@@ -124,15 +124,15 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
 // 周年日・特定日1つ分。recs は新しい順
 function patternCard(entry, count) {
   const { label, recs, anniv, id } = entry;
-  const unit = '回';
+  const unit = anniv ? '年' : '回'; // 周年は日付でなく年数(ユーザー決定)
   const free = anniv ? 1 : 3;
   const shown = recs.slice(0, count);
   const freeRecs = recs.slice(0, free);
   // 勝率の日数は、差枚が取れた日だけ(店の成績・今日明日のカードと同じ数え方。取れていない日を負けに数えない)
   const rateOf = (recs) => plusOf(recs.filter((r) => value(r) > 0).length, recs.filter((r) => value(r) !== null).length);
-  const summaryRows = [[`直近${freeRecs.length}${unit}`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)]];
+  const summaryRows = [[`${freeRecs.length}${unit}平均`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)]];
   // 記録が少なく2行が同じ範囲(例: 直近2回と直近2回)になるときは、同じ行を2つ並べない
-  if (shown.length !== freeRecs.length) summaryRows.push([`直近${shown.length}${unit}`, plusAvg(shown), avgHtml(shown), rateOf(shown)]);
+  if (shown.length !== freeRecs.length) summaryRows.push([`${shown.length}${unit}平均`, plusAvg(shown), avgHtml(shown), rateOf(shown)]);
   const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], summaryRows);
   const thisYear = new Date().getFullYear();
   const list = shown.map((r) => {
@@ -143,7 +143,7 @@ function patternCard(entry, count) {
     return `<li><span>${when}</span> ${dayValue(r)}</li>`;
   }).join('');
   const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
-    .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>直近${n}回分</option>`).join('')}</select>`;
+    .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>${n}${unit}分</option>`).join('')}</select>`;
   const compare = `<button type="button" class="more-button" data-compare="${id}">${anniv
     ? '周年日が近い(前後7日)店と比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
@@ -166,7 +166,7 @@ function patternEntries(store, days, annivValues) {
   if (store.anniversary_date) {
     const [m, d] = store.anniversary_date.split('-').map(Number);
     const recs = all.filter((r) => String(r.date ?? '').slice(5) === store.anniversary_date); // 日付の欠けた行で落ちない
-    if (recs.length) entries.unshift({ label: Number.isFinite(m) && Number.isFinite(d) ? `周年日(${m}/${d})の履歴` : '周年日の履歴', recs, anniv: true }); // 形が崩れた日付で「NaN/NaN」を出さない
+    if (recs.length) entries.unshift({ label: '周年日の履歴', recs, anniv: true }); // 周年カードに月日は書かない(ユーザー決定。NaN/NaN も出ない)
   }
   return entries.map((e, id) => ({ ...e, id }));
 }

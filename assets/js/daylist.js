@@ -250,7 +250,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       if (hint) {
         const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)); // 並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
         const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので、ここも「回」でなく「年」にそろえる
-        hint.textContent = key === 'recent' ? '(前回の差枚)' : n ? `(直近${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})` : '';
+        hint.textContent = key === 'recent' ? '(前回の差枚)' : n ? `(${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})` : '';
       }
     };
     if (sortable) {
