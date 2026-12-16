@@ -339,7 +339,7 @@ async function renderDay(mine, chosen, bySlug, place) {
 }
 
 // 機種別・シリーズ別の表示は machine-rank.js(機種ページ k/ と共通)
-// 機種・シリーズの選択肢(あいうえお順)。入力した語がすべて含まれるものだけ。選択中のものは常に残す
+// 機種・シリーズの選択肢(あいうえお順=localeCompare 'ja' は machine-rank.js の filterMachineNames)。入力欄で絞り込み: 入力した語がすべて含まれるものだけ。選択中のものは常に残す
 let pickOptions = [];
 let pickName = '';
 const pickOptionsHtml = (text) => filterMachineNames(pickOptions, text, pickName)
@@ -600,6 +600,7 @@ conditionsBox.addEventListener('click', (event) => {
   const { tab, date } = readHash();
   go([tab.key, button.dataset.key, date].filter(Boolean).join('/'));
 });
+// 機種名の絞り込み入力(input)
 conditionsBox.addEventListener('input', (event) => {
   if (event.target.id !== 'pick-filter') return;
   const select = conditionsBox.querySelector('#pick');

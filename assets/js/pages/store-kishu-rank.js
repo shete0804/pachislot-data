@@ -1,0 +1,44 @@
+// 店の分析(F-20): 半年(直近180日)で強い機種の番号付きランキング。描くだけで、ここではデータを読まない(配線は別作業)。
+// rows = [{machine: 機種名, date: 'YYYY-MM-DD', diff: その日のその機種の平均差枚}] を受け取る。
+// 機種ごとに 平均差枚(日ごとの平均の平均)・勝ち日数(平均差枚>0 の日)・日数 を出し、平均差枚の高い順に 1位・2位… と並べる。
+import { escapeHtml, signedMai, NO_DATA } from '../format.js';
+
+const DAYS = 180;
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+// 集計だけ(描画と分けてある)。today を渡すとその日から180日さかのぼる。日付が読めない行・差枚が数でない行は数えない。
+export function kishuRankRows(rows, today = new Date()) {
+  const end = today instanceof Date && !Number.isNaN(today.getTime()) ? today : new Date();
+  const from = new Date(end.getFullYear(), end.getMonth(), end.getDate() - DAYS + 1).getTime();
+  const to = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).getTime();
+  const by = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const hit = r && r.machine ? /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(r.date ?? '')) : null;
+    const v = r ? num(r.diff) : null;
+    if (!hit || v === null) continue;
+    const t = new Date(Number(hit[1]), Number(hit[2]) - 1, Number(hit[3])).getTime();
+    if (t < from || t >= to) continue;
+    const a = by.get(r.machine) || { machine: r.machine, sum: 0, days: 0, wins: 0 };
+    a.sum += v; a.days += 1; if (v > 0) a.wins += 1;
+    by.set(r.machine, a);
+  }
+  return [...by.values()]
+    .map((a) => ({ machine: a.machine, avg: a.sum / a.days, wins: a.wins, days: a.days, rate: Math.round((a.wins / a.days) * 100) }))
+    .sort((a, b) => b.avg - a.avg || b.days - a.days);
+}
+
+export function renderKishuRank(el, rows, today) {
+  const list = kishuRankRows(rows, today);
+  const html = !list.length
+    ? `<p class="muted">${NO_DATA}</p>`
+    : `<ol class="kishu-rank" style="list-style:none;margin:0;padding:0">${list.map((x, i) => {
+      const cls = x.avg > 0 ? ' plus' : x.avg < 0 ? ' minus' : '';
+      return `<li style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid #e5e5e5">`
+        + `<span class="rank-no" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
+        + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
+        + `<span class="num${cls}">平均${escapeHtml(signedMai(Math.round(x.avg)))}</span>`
+        + `<span class="muted">${x.rate}%(${x.wins}勝/${x.days}日)</span></li>`;
+    }).join('')}</ol>`;
+  if (el) el.innerHTML = html;
+  return html;
+}

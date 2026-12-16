@@ -39,6 +39,18 @@ function body(dist, period) {
     <p class="data-note">${(() => { const d = Number.isFinite(Number(dist.days)) ? Number(dist.days) : 0; return period === 'all' ? `全期間の${d}日分` : (d < period ? `${d}日分` : `直近${period}日`); })()}・延べ${(Number(dist.units) || 0).toLocaleString('ja-JP')}台</p>`;
 }
 
+// 日別の差枚の配列から、1000枚刻み(両端はまとめる)の件数を数え、横棒のHTMLを返す。数でない値は数えない
+export function renderDiffDist(diffs) {
+  const values = (Array.isArray(diffs) ? diffs : [])
+    .filter((v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))).map(Number);
+  if (!values.length) return '<p class="state">差枚のデータがありません</p>';
+  const counts = BINS.map(() => 0);
+  values.forEach((v) => { counts[Math.min(BINS.length - 1, Math.max(0, Math.floor(v / 1000) + 6))] += 1; });
+  const max = Math.max(1, ...counts);
+  return list(counts.map((n, i) => row(BINS[i], i < 6, (100 * n) / max,
+    `${percent(n, values.length)}<small>${n.toLocaleString('ja-JP')}日</small>`)).join(''));
+}
+
 export function distCard(dist, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-dist="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
   const shown = dist?.[period];

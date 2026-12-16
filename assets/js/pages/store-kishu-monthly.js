@@ -1,0 +1,45 @@
+// 店の分析: 機種別の月間累計(差枚の月ごと合計)。描くだけで、ここではデータを読まない(配線は別作業)。
+// rows = [{machine: 機種名, month: 'YYYY-MM', diff: 差枚}] を受け取り、機種×月の差枚合計の表HTMLを返す。
+import { escapeHtml, signedMai, NO_DATA } from '../format.js';
+
+const monthLabel = (m) => {
+  const hit = /^(\d{4})-(\d{1,2})/.exec(String(m ?? ''));
+  return hit ? `${hit[1]}/${Number(hit[2])}` : NO_DATA;
+};
+const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+// 機種ごと・月ごとに差枚を足す。数でない差枚は足さない(NaN を出さない)。
+export function kishuMonthlyTotals(rows) {
+  const byMachine = new Map();
+  const months = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || !r.machine || !/^\d{4}-\d{1,2}/.test(String(r.month ?? ''))) continue;
+    const month = String(r.month).slice(0, 7).replace(/-(\d)$/, '-0$1');
+    const v = num(r.diff);
+    months.add(month);
+    if (!byMachine.has(r.machine)) byMachine.set(r.machine, new Map());
+    const m = byMachine.get(r.machine);
+    if (v !== null) m.set(month, (m.get(month) ?? 0) + v);
+    else if (!m.has(month)) m.set(month, null);
+  }
+  return { months: [...months].sort(), byMachine };
+}
+
+export function renderKishuMonthly(rows) {
+  const { months, byMachine } = kishuMonthlyTotals(rows);
+  if (!byMachine.size) return `<p class="muted">${NO_DATA}</p>`;
+  const list = [...byMachine].map(([machine, m]) => ({
+    machine, m, total: [...m.values()].reduce((a, v) => a + (v ?? 0), 0),
+  })).sort((a, b) => b.total - a.total);
+  const cell = (v) => {
+    if (v === null || v === undefined) return `<td class="num">${NO_DATA}</td>`;
+    const cls = v > 0 ? ' plus' : v < 0 ? ' minus' : '';
+    return `<td class="num${cls}">${escapeHtml(signedMai(v))}</td>`;
+  };
+  const head = months.map((mo) => `<th scope="col">${escapeHtml(monthLabel(mo))}</th>`).join('');
+  const body = list.map(({ machine, m, total }) => (
+    `<tr><th scope="row">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
+  )).join('');
+  return `<div class="table-scroll" style="overflow-x:auto"><table class="kishu-monthly">`
+    + `<thead><tr><th scope="col">機種</th>${head}<th scope="col">合計</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
