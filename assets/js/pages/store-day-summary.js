@@ -45,9 +45,12 @@ export function summaryCard(units) {
   const even = byMachine(units)
     .filter((m) => m.units >= MIN_UNITS)
     .map((m) => {
-      const diffs = withDiff.filter((u) => u.machine === m.machine).map((u) => u.diff);
+      // 機種名が null・空文字の台は byMachine で '' にまとめてあるので、同じ見方で拾う(拾えないと 0台 なのに「全台プラス」になる)
+      const diffs = withDiff.filter((u) => (u.machine == null || u.machine === '' ? '' : u.machine) === m.machine).map((u) => u.diff);
+      if (!diffs.length) return '';
       return `<li>${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}(${diffs.length}台): ${evenness(diffs)}</li>`;
-    });
+    })
+    .filter(Boolean);
   const evenHtml = even.length
     ? `<h3 class="data-sub">同じ機種の揃い方(${MIN_UNITS}台以上)</h3><ul class="day-chips day-chips--wrap">${even.join('')}</ul>` : '';
 
