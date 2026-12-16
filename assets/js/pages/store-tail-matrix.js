@@ -120,7 +120,8 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const all = tailMatrix(days, eventDays, period);
   const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番末尾は従来どおり
   const cols = eventDays ? [...DATE_CONDS, 's'] : DATE_CONDS;
-  if (cond === 'z') cond = DATE_CONDS[0];
+  if (cond === 'z' || !cols.includes(String(cond))) cond = DATE_CONDS[0]; // 範囲外・特定日なしで 's' が来ても all[cond] が undefined で落ちない
+  cond = String(cond);
   const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
   const graph = tailHeatmap(all, cols, cond);
   const chips = `<select class="tail-cond-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${cols
