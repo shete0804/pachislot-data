@@ -57,19 +57,27 @@ const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFini
 const tailRate = (t) => (t.rate == null || t.rate === '' || !Number.isFinite(Number(t.rate)) ? '該当なし'
   : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `<small>(${Math.round(Number(t.rate) * t.n / 100)}勝/${t.n}台)</small>` : ''}`); // 他の表と同じ <small> 書き
 
+// 仕様書 A-6: 平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ。長さは表の中の最大絶対値が100%)
+const barCell = (v, list) => {
+  const n = Number(v);
+  if (v == null || v === '' || !Number.isFinite(n)) return colored(v);
+  const max = Math.max(1, ...list.map((x) => (Number.isFinite(Number(x.avg)) ? Math.abs(Number(x.avg)) : 0)));
+  return `${colored(v)}<i class="unit-bar${n < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(n)) / max}%"></b></i>`;
+};
+
 function section(item, next) {
   const parts = [];
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
-      nameText(m.name), colored(m.avg), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
+      nameText(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
-      t.t === 'z' ? 'ゾロ目' : nameText(t.t), colored(t.avg), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
+      t.t === 'z' ? 'ゾロ目' : nameText(t.t), barCell(t.avg, item.tails), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
   }
   if (item.units.length) {
     parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${table(UNIT_HEAD, item.units.map((u) => [
-      nameText(u.unit), nameText(u.machine),colored(u.avg), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
+      nameText(u.unit), nameText(u.machine), barCell(u.avg, item.units), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
   }
   return heading(item.label, next) + parts.join('');
 }
