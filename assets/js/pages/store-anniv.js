@@ -1,7 +1,7 @@
 // 店ページの狙い目タブ: 周年日の機種と台番末尾の成績(会員向け)。
 // annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
-import { escapeHtml, nameText } from '../format.js';
+import { escapeHtml, nameText, slashDate } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { unitTails } from './store-tail-matrix.js';
@@ -68,9 +68,9 @@ export function lastYearAnniv(days, year = new Date().getFullYear() - 1) {
 function lastYearPart(days) {
   const t = `<h3 class="data-sub">昨年の周年日</h3>`;
   const y = lastYearAnniv(days);
-  if (!y) return `${t}<p class="state">昨年の周年日のデータなし</p>`;
+  if (!y) return `${t}<p class="state">昨年の周年日のデータがありません</p>`; // 他の「〜のデータがありません」と言い方をそろえる
   const g = y.g == null ? '該当なし' : `${y.g.toLocaleString('ja-JP')}G`;
-  return `${t}${table(['日付', '平均G', '平均差枚', '勝率'], [[escapeHtml(y.date), g, colored(y.avg), rateText(y)]])}`;
+  return `${t}${table(['日付', '平均G', '平均差枚', '勝率'], [[escapeHtml(slashDate(y.date)), g, colored(y.avg), rateText(y)]])}`;
 }
 
 export function annivCard(days) {
