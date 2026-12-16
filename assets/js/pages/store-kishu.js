@@ -134,7 +134,7 @@ const digitOk = (iso) => rateDigit === '' || (rateDigit === 'z' ? ['11', '22'].i
 const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
   WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
   <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}<option value="z"${rateDigit === 'z' ? ' selected' : ''}>ゾロ目(11・22日)</option></select></label>`;
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</select></label>`; // 「ゾロ目」はNのつく日の選択に出さない(ユーザー決定)
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, daysIn], period) {

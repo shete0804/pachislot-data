@@ -49,7 +49,6 @@ export function termLinks(query) {
   const add = (hash, label) => links.push({ label, href: `${DATE_URL.href}#${hash}` });
   let m;
   if ((m = key.match(/^(\d)ノ?ツク[日ヒビ]?$/)) || (m = key.match(/^(\d)ノ日$/))) add(`nday/d${m[1]}`, `${m[1]}のつく日`);
-  if (/^(?:月ト日ガ)?ゾロ目(?:ノ日)?$/.test(key)) add('nday/zoro', 'ゾロ目の日');
   if ((m = key.match(/^毎月(\d{1,2})日?$/)) || (m = key.match(/^(\d{1,2})日$/))) {
     if (m[1] >= 1 && m[1] <= 31) add(`nday/m${Number(m[1])}`, `毎月${Number(m[1])}日`);
   }

@@ -165,10 +165,9 @@ const TABS = [
     groups: [
       {
         title: 'Nのつく日',
-        select: true, // ボタンの並びでなくプルダウン(ゾロ目も選択肢)
+        select: true, // ボタンの並びでなくプルダウン(「ゾロ目」はNのつく日の選択から外した)
         conditions: [
           ...range(0, 9).map((n) => patternCondition(`d${n}`, `${n}の日`, `${n}のつく日`, exact(`${n}のつく日`))),
-          patternCondition('zoro', 'ゾロ目', 'ゾロ目の日', exact('月と日がゾロ目の日')),
         ],
       },
       {
