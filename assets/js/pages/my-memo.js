@@ -93,11 +93,20 @@ function setup(box) {
     const typed = form.elements.store.value.trim();
     const hit = options.get(typed) || [...options.values()].find((s) => fold(s.name) === fold(typed));
     const diff = parseDiff(form.elements.diff.value);
+    if (!typed) {
+      message.textContent = '店名を入れてください'; // 空白だけの店名を「保存できない」と誤って知らせない
+      return;
+    }
     if (diff == null) {
       message.textContent = '差枚は数字で入れてください(マイナスは -800)';
       return;
     }
-    const ok = addEntry({ date: form.elements.date.value, name: hit ? hit.name : typed, no: hit ? hit.no : null, diff });
+    const date = form.elements.date.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > toISODate(new Date())) {
+      message.textContent = '行った日を今日までの日付で入れてください'; // 日付が空・未来のとき「保存できない」と誤って知らせない
+      return;
+    }
+    const ok = addEntry({ date, name: hit ? hit.name : typed, no: hit ? hit.no : null, diff });
     message.textContent = ok ? '記録しました' : '記録できませんでした(この端末では保存できません)';
     if (ok) {
       form.elements.store.value = '';

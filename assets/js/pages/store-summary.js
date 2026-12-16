@@ -222,7 +222,7 @@ const tailRankCell = (n, days) => (!(days >= 3) || !Number.isFinite(Number(n)) ?
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
   dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)
   + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="aim">周年日・特定日の狙い目を見る</button></div>'
-  + paywallBox('台番ごとの成績を見る'));
+  + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="daiban">台番別の累計を見る</button></div>');
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);

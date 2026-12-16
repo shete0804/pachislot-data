@@ -69,7 +69,7 @@ async function renderSearch() {
     return;
   }
   box.innerHTML = `${back}<h2 class="list-title">「${escapeHtml(query)}」の店</h2>
-    <p class="list-sub">${hits.length}店・${escapeHtml(pref)}が先${byMachine ? '・台数が多い順' : '・店名順'}</p>`;
+    <p class="list-sub">${hits.length}店${pref ? `・${escapeHtml(pref)}が先` : ''}${byMachine ? '・台数が多い順' : '・店名順'}</p>`;
   moreList(box, hits, resultItem, LIST_STEP);
 }
 
@@ -260,8 +260,7 @@ function setupGeo(root, all, stores, pref) {
   }
 
   async function locate() {
-    if (here) return here;
-    const c = await currentPosition();
+    const c = await currentPosition(); // 押すたびに取り直す(移動後に古い位置で近い順を出さない)。失敗時は前の位置を残す
     here = { lat: c.latitude, lng: c.longitude };
     return here;
   }
@@ -297,7 +296,7 @@ function setupGeo(root, all, stores, pref) {
     try {
       await locate();
     } catch (error) {
-      out.innerHTML = `<p class="state">現在地を取得できません${error?.code === 1 ? '(端末の位置情報の許可をご確認ください)' : error?.message === 'unsupported' ? '(この端末では使えません)' : '(もう一度押してください)'}</p>`;
+      out.innerHTML = `<p class="state">現在地を取得できません${error?.code === 1 ? '(端末の位置情報の許可をご確認ください)' : error?.message === 'unsupported' ? '(この端末では使えません)' : error?.code === 3 ? '(時間内に取れませんでした。もう一度押してください)' : '(もう一度押してください)'}</p>`;
       return;
     }
     drawHere(true);
@@ -353,7 +352,7 @@ const regionOf = (pref) => (REGIONS.find(([, list]) => list.includes(pref)) || [
 // 選んでいる県(複数)。URL の p(カンマ区切り)→ 無ければヘッダーの県
 function selectedPrefs(options) {
   const asked = param('p').split(',').filter((p) => options.includes(p));
-  return asked.length ? asked : [prefSelect.value];
+  return asked.length ? asked : [prefSelect.value || options.find(Boolean) || '']; // 県の選択が空でも「の店名で…」にならないよう先頭の県にする
 }
 
 async function renderBrowse() {
@@ -377,7 +376,7 @@ async function renderBrowse() {
   const region = regions.some(([name]) => name === param('r')) ? param('r') : (regions.some(([name]) => name === guess) ? guess : (regions[0]?.[0] || ''));
   const regionPrefs = (regions.find(([name]) => name === region) || [, []])[1];
   const stores = all.filter((s) => prefs.includes(s.pref));
-  const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
+  const picks = (name) => prefs.filter((p) => (regions.find(([r]) => r === name) || [, []])[1].includes(p)).length; // 地方が見つからなくても落ちない
 
   const mapBlock = `<section class="geo-panel" aria-labelledby="map-heading"><h2 class="geo-panel__title" id="map-heading">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${stores.filter(hasPos).length}店 / 全${stores.length}店</small></h2>
     <div class="geo-map"></div>

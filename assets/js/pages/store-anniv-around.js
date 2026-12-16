@@ -39,10 +39,11 @@ export function annivAroundCard(full) {
   if (!full?.rows?.length) return '';
   // 年数・配列が欠けても「undefined年」「NaN%」にせず「該当なし」(仕様書 A-3)
   const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
-  const plus = Array.isArray(full.plus) ? full.plus : [null, null, null];
-  const avg = Array.isArray(full.avg) ? full.avg : [null, null, null];
+  const three = (a) => LABELS.map((_, i) => (Array.isArray(a) ? a[i] : null)); // 配列が3つ未満でも列がずれない・空欄にならない
+  const plus = three(full.plus);
+  const avg = three(full.avg);
   const summary = [
-    ['プラスだった年', ...plus.map((n) => (ok(n) && Number(full.years) > 0 ?`${n}/${full.years}年` : '該当なし'))],
+    ['プラスだった年', ...plus.map((n) => (ok(n) && Number(full.years) > 0 ? `${Number(n)}/${Number(full.years)}年` : '該当なし'))],
     ['勝率', ...plus.map((n) => (ok(n) && Number(full.years) > 0 ? `${pct(n / full.years)}<small>(${Number(n)}勝/${Number(full.years)}日)</small>` : '該当なし'))], // 仕様書 A-2: 勝率は他の表と同じ「n%(n勝/n日)」(周年当日は1年に1日)
     ['店の普通の日', pct(full.base), pct(full.base), pct(full.base)],
     ['プラス日の平均', ...avg.map((a) => (!ok(a) ? '該当なし' : colored(a)))],

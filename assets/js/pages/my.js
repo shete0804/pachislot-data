@@ -65,7 +65,7 @@ function daysUntil(store) {
 function favoriteRow(store, number) {
   const left = daysUntil(store);
   const when = left !== null
-    ? `<b>${left === 0 ? '今日が周年' : `次の周年まであと${left}日`}</b>`
+    ? `<b>${left === 0 ? '今日が周年' : `次の周年まで<br>あと${left}日`}</b>` // 375px: 右の「ページを開く」ボタンと並ぶので2行にして店名の幅を残す
     : '';
   const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml([store.pref, store.ward].filter(Boolean).join(' '))}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
@@ -79,7 +79,14 @@ async function fillNextTargets(box, stores) {
   const cells = box.querySelectorAll('.fav-list__next');
   await Promise.all(stores.map(async (store, i) => {
     const cell = cells[i];
-    const target = nextTarget(store, today);
+    let target = null;
+    try {
+      target = nextTarget(store, today);
+    } catch (error) {
+      console.error(error); // 1店の計算失敗で「調べています…」のまま固まらせない
+      cell.textContent = '次の狙い目を調べられませんでした';
+      return;
+    }
     if (!target) {
       cell.textContent = '次の狙い目 該当なし';
       return;
@@ -92,7 +99,7 @@ async function fillNextTargets(box, stores) {
         cell.innerHTML = `${escapeHtml(head)} / ${lockedRecordHtml()}`;
         return;
       }
-      cell.textContent = record.total
+      cell.textContent = record.total && Number.isFinite(Number(record.rate))
         ? `${head} / 過去の勝率 ${record.rate}%(${record.plus}勝/${record.total}日)`
         : `${head} / 過去の勝率 該当なし`;
     } catch (error) {
@@ -107,8 +114,8 @@ async function showFavorites(box) {
   try {
     const slugs = await fetchFavorites({ strict: true });
     const [stores, numbers] = await Promise.all([fetchStoresBySlugs(slugs), fetchStoreNumbers()]);
-    const left = (s) => daysUntil(s) ?? 999;
-    stores.sort((a, b) => left(a) - left(b));
+    const lefts = new Map(stores.map((s) => [s, daysUntil(s) ?? 999])); // 比較のたびに最大366日分を数え直さない
+    stores.sort((a, b) => lefts.get(a) - lefts.get(b));
     box.innerHTML = stores.length
       ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>
         <button type="button" class="more-button" id="ics-button">📅 狙い目をカレンダーに登録(前日9時に通知)</button>`
@@ -217,7 +224,7 @@ initMemo();
 
 // 閲覧履歴(この端末だけ。新しい順)
 function showHistory(box) {
-  const list = readHistory().filter((h) => h && h.no !== null && h.no !== '' && Number.isInteger(Number(h.no)) && h.name); // 店番号か店名が欠けた履歴は出さない(../s/undefined/ を作らない)
+  const list = readHistory().filter((h) => h && h.no !== null && h.no !== '' && Number.isInteger(Number(h.no)) && h.name); // 店番号か店名が無い履歴は出さない(../s/undefined/ を作らない)
   if (!list.length) {
     box.innerHTML = '<p class="state">店ページを開くとここに残ります</p>';
     return;

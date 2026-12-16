@@ -3,7 +3,7 @@
 // 有料なのは他の日と混ぜた分析(店ページ側)。
 import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, NO_DATA, slashDate } from '../format.js';
-import { machineCard } from './store-day-machines.js';
+import { hasNoDiff, machineCard } from './store-day-machines.js';
 import { chartCard } from './store-day-chart.js';
 import { summaryCard } from './store-day-summary.js';
 import { tailCard, unitCard } from './store-day-units.js';
@@ -17,12 +17,17 @@ const SAME_DAY_LINKS = 12;
 const href = (number, date) => `?s=${number}&d=${date}`;
 const label = (date) => dayLabel(toDate(date));
 
-function dayNav(number, prev, next) {
+// 隣の記録が本当に1日違いのときだけ「前日・翌日」と言う。間が空くときは「前の記録日・次の記録日」(日付を見ても食い違わない)
+const isAdjacent = (a, b) => a && b && Math.round((toDate(a) - toDate(b)) / 86400000) === 1;
+
+function dayNav(number, prev, next, date = '') {
+  const prevName = !prev || isAdjacent(date, prev.date) ? '前日' : '前の記録日';
+  const nextName = !next || isAdjacent(next.date, date) ? '翌日' : '次の記録日';
   const link = (row, id, rel, text) => (row
     ? `<a id="${id}" rel="${rel}" href="${href(number, row.date)}">${text}</a>` : '<span></span>');
   return `<nav class="day-nav" aria-label="日の移動">
-    ${link(prev, 'prev-day', 'prev', `← 前日 ${prev && label(prev.date) !== NO_DATA ? label(prev.date) : ''}`)}
-    ${link(next, 'next-day', 'next', `翌日 ${next && label(next.date) !== NO_DATA ? label(next.date) : ''} →`)}
+    ${link(prev, 'prev-day', 'prev', `← ${prevName} ${prev && label(prev.date) !== NO_DATA ? label(prev.date) : ''}`)}
+    ${link(next, 'next-day', 'next', `${nextName} ${next && label(next.date) !== NO_DATA ? label(next.date) : ''} →`)}
   </nav>`;
 }
 
@@ -76,7 +81,7 @@ async function load(app, number) {
     app.innerHTML = '<h1 class="page-title">店が見つかりません</h1><a class="day-link" href="../stores/">店を探す</a>';
     return;
   }
-  const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number)]);
+  const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number).catch(() => null)]); // 強かった機種・勝率の取得に失敗しても、ページ全体を「読み込めませんでした」にしない(その部分だけ「該当なし」)
   const asked = new URLSearchParams(location.search).get('d') || '';
   // 形が日付でない値(d=abc など)は、文字の大小比較で前日・翌日が狂うので、いちばん新しい日として扱う。2026-13-45 のような形だけ正しい日は従来どおり「データがありません」
   const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : days[0]?.date || '';
@@ -92,17 +97,28 @@ async function load(app, number) {
   const parts = [
     `<h1 class="page-title">${escapeHtml(name)}${title ? `<small class="page-title__sub">${title}</small>` : ''}</h1>`, // 日付が読めないとき空の見出し部品を出さない
     `<a class="day-link" href="../s/${number}/">この店のページ</a>`,
-    dayNav(number, prev, next),
+    dayNav(number, prev, next, date),
   ];
   if (!day) {
     parts.push('<p class="state">データなし(この日は取得も補完もできていません。分母にも入れていません)</p>'); // 利用者の決まり: 埋められない日だけ「データなし」と表示する
   } else {
     const recent = date >= daysAgo(FREE_DAYS);
-    const [wins, units, best, total] = report?.[date] || [];
+    let [wins, units, best, total] = report?.[date] || [];
+    // 台番の取得に失敗しても、上の全体の数字は残す(下は「データなし」)
+    const rows = recent ? await fetchDayUnits(slug, date).catch(() => null) : null;
+    // 日別の報告が取れなかった日は、台番のデータから勝ち台数・台数・総差枚を数える(「該当なし」のままにしない)
+    if (rows?.length && !hasNoDiff(rows) && (wins == null || wins === '' || units == null || units === '')) {
+      const ds = rows.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))).map((u) => Number(u.diff));
+      if (ds.length) {
+        wins = ds.filter((v) => v > 0).length;
+        units = ds.length;
+        if (total == null || total === '') total = ds.reduce((s, v) => s + v, 0);
+      }
+    }
     parts.push(totalCard(day, wins, units, total, prev), bestCard(best));
     // 台番号のデータは直近60日分(FREE_DAYS)
     if (recent) {
-      const units = await fetchDayUnits(slug, date);
+      const units = rows;
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
       else parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表', '<p class="state">機種別の表・台番別の表: データなし</p>'));
     } else {
@@ -110,7 +126,7 @@ async function load(app, number) {
       parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表',
         `<p class="state">台番別のデータは直近${FREE_DAYS}日分(${slashDate(daysAgo(FREE_DAYS))}以降)だけ残っています。この日は全体の数字までです。</p>`));
     }
-    parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
+    parts.push(sameDayCard(number, days, date), dayNav(number, prev, next, date));
   }
   app.innerHTML = parts.join('');
 }

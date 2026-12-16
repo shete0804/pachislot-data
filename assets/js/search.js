@@ -58,7 +58,7 @@ export function termLinks(query) {
   if ((m = key.match(/^(\d{1,2})[/月](\d{1,2})日?$/))) {
     const [month, day] = [Number(m[1]), Number(m[2])];
     if (month >= 1 && month <= 12 && day >= 1 && day <= new Date(2024, month, 0).getDate()) {
-      add(`date/${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}/0/0`, `${month}/${day}の周年`);
+      add(`date/${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}/0/0`, `${month}/${day}`); // 周年は月日を書かない決まりなので「の周年」を付けない
     }
   }
   return links;

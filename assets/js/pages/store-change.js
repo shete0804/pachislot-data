@@ -18,7 +18,7 @@ const nDays = (v) => (num(v) === null ? '' : `<small>(${num(v)}日)</small>`);
 // 勝率は「60%(3勝/5日)」の形(仕様書 A-2)。日数が無いときは % だけ。勝日数 = 勝率×日数
 const rateDays = (rate, n) => (num(rate) === null || num(n) === null || num(n) <= 0 ? pct(rate)
   : `${pct(rate)}<small>(${Math.round(num(rate) * num(n))}勝/${num(n)}日)</small>`);
-const fraction = (a, b) => (num(a) === null || num(b) === null || num(b) <= 0 ?'該当なし' : `${num(a)}/${num(b)}年プラス`);
+const fraction = (a, b) => (num(a) === null || num(b) === null || num(b) <= 0 ? '該当なし' : `${num(a)}/${num(b)}年プラス`);
 
 export async function fetchChangeCount(number) {
   try {
@@ -64,7 +64,7 @@ export function changeCard(full) {
   if (full.weekday) {
     const w = full.weekday;
     const row = (day, recent, before, n1, n2) => [day == null || day === '' ? '該当なし' : `${escapeHtml(String(day))}曜日`, rateDays(recent, n1 || null), rateDays(before, n2 || null)]; // 日数が文字・非数でも「(NaN日)」にしない
-    parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(勝率)','直近90日', 'その前9か月'], [
+    parts.push(`<h3 class="data-sub">強い曜日が変わった</h3>${table(['曜日(勝率)', '直近90日', 'その前9か月'], [
       row(w.now, w.now_recent, w.now_before, w.recent_n, w.before_n),
       row(w.was, w.was_recent, w.was_before, 0, 0),
     ])}`);
