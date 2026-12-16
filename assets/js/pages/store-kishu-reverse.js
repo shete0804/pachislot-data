@@ -28,7 +28,7 @@ const stat = (arr) => (arr.length ? {
   win: arr.filter((v) => v > 0).length / arr.length,
 } : null);
 
-function table(title, labels, groups) {
+function table(title, head, labels, groups) {
   const stats = groups.map(stat);
   const best = stats.reduce((b, s, i) => (s && (b < 0 || s.avg > stats[b].avg) ? i : b), -1);
   const body = labels.map((label, i) => {
@@ -41,7 +41,7 @@ function table(title, labels, groups) {
   }).join('');
   return `<section class="kishu-reverse-block"><h4>${escapeHtml(title)}</h4>`
     + `<div class="table-scroll" style="overflow-x:auto"><table class="kishu-reverse">`
-    + `<thead><tr><th scope="col"></th><th scope="col">平均差枚</th><th scope="col">勝率</th><th scope="col">日数</th></tr></thead>`
+    + `<thead><tr><th scope="col">${escapeHtml(head)}</th><th scope="col">平均差枚</th><th scope="col">勝率</th><th scope="col">日数</th></tr></thead>`
     + `<tbody>${body}</tbody></table></div></section>`;
 }
 
@@ -49,8 +49,8 @@ export function renderKishuReverse(el, rows) {
   const { week, tail } = kishuReverseGroups(rows);
   const html = week.every((a) => !a.length)
     ? `<p class="muted">${NONE}</p>`
-    : table('曜日別', WEEK.map((w) => `${w}曜`), week)
-      + table('末尾別(Nのつく日)', tail.map((_, i) => `${i}のつく日`), tail);
+    : table('曜日別', '曜日', WEEK.map((w) => `${w}曜日`), week)
+      + table('末尾別(Nのつく日)', '日', tail.map((_, i) => `${i}のつく日`), tail);
   if (el) el.innerHTML = html;
   return html;
 }
