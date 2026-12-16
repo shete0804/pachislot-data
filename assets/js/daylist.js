@@ -47,7 +47,11 @@ async function loadDay(pref, date) {
 
   // 周年の店は前回の周年日、特定日だけの店は直近の同じ特定日を見る
   const annivDates = pastAnniversaryDates(date);
-  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, date); });
+  // 先の日付を見る時は今日(0時)を起点に、今日より前の直近の同じ特定日を探す
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const baseDate = date > today ? today : date;
+  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate); });
   return rankByLast(targets);
 }
 

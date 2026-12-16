@@ -1,9 +1,10 @@
 // ③ 店を探す: 地方 → 県(複数) → 市区町村(県が1つの時だけ・複数)の順に絞る一覧と、キーワードの絞り込み。
 // 上部の検索窓で決定したとき(?q=)は、検索結果の全件を出す。
 // 店と県は今のサイト(index.html)と同じ DB の stores。市区は店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。
-import { fetchAllStores, fetchStoreNumbers } from '../api.js';
-import { moreList } from '../components.js';
-import { escapeHtml, nameText } from '../format.js';
+import { fetchAllStores, fetchDays, fetchStoreNumbers } from '../api.js';
+import { moreList, recentGrade } from '../components.js';
+import { pastAnniversaryDates, pastPatternDates } from '../events.js';
+import { escapeHtml, gradeBadge, nameText } from '../format.js';
 import { tier } from '../tier.js';
 import { currentPosition, distanceKm, kmText } from '../geo.js';
 import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
@@ -210,14 +211,42 @@ let activeMap = null;
 function setupGeo(root, all, stores, pref) {
   const out = root.querySelector('.geo-box');
   const mapEl = root.querySelector('.geo-map');
-  const status = root.querySelector('.geo-status');
   let here = null;
   let hereLayer = null;
   let map = null;
   let Lf = null;
-  let nearOpen = false;
   if (activeMap) { activeMap.remove(); activeMap = null; }
-  const nearRow = (item) => `${storeRow(item.store).replace(/<\/(a|div)>$/, `<span class="result__area">${kmText(item.km)}</span></$1>`)}`;
+  let pendingView = false; // 地図の読み込み前に押された時、読み込み後に現在地へ合わせる
+  let nearSeq = 0;
+  const grades = new Map(); // slug → 強さ札(空は判定不能)
+  const nearRow = (item) => {
+    const s = item.store;
+    const tag = s.no ? 'a' : 'div';
+    return `<${tag} class="result result--near${s.no ? '' : ' result--off'}"${s.no ? ` href="${storeUrl(s.no)}"` : ''}>
+      <span class="near__head"><span class="result__name">${nameText(s.name)}</span>${gradeBadge(grades.get(s.slug))}<span class="near__km">${kmText(item.km)}</span></span>
+      ${s.ward ? `<span class="result__area">${escapeHtml(s.ward)}</span>` : ''}${daysHtml(s)}
+    </${tag}>`;
+  };
+
+  // 強さ札の元記録は daylist.js と同じ(周年は過去の周年日、特定日は直近6回)。取れない・3回未満は札なし
+  async function loadGrades(items) {
+    const today = new Date();
+    const plans = items.filter((i) => !grades.has(i.store.slug)).map(({ store }) => {
+      const [m, d] = String(store.anniversary_date || '').split('-').map(Number);
+      const anniv = m > 0 && d > 0 ? pastAnniversaryDates(new Date(today.getFullYear(), m - 1, d)) : [];
+      const patterns = (store.event_days || '').split(/[、,]/).map((x) => x.trim()).filter((x) => x && x !== '情報募集中');
+      return { slug: store.slug, dates: anniv.length ? anniv : pastPatternDates(patterns, today, 6) };
+    });
+    const dates = [...new Set(plans.flatMap((p) => p.dates))];
+    if (!plans.length || !dates.length) return false;
+    const rows = await fetchDays(plans.map((p) => p.slug), dates);
+    for (const p of plans) {
+      const mine = new Set(p.dates);
+      const recs = rows.filter((r) => r.slug === p.slug && mine.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+      grades.set(p.slug, recentGrade(recs));
+    }
+    return true;
+  }
 
   async function locate() {
     if (here) return here;
@@ -227,7 +256,7 @@ function setupGeo(root, all, stores, pref) {
   }
 
   function drawHere(zoom) {
-    if (!map || !here) return;
+    if (!map || !here) { if (zoom) pendingView = true; return; }
     if (hereLayer) hereLayer.remove();
     hereLayer = Lf.circleMarker([here.lat, here.lng], { radius: 8, color: '#1a73e8', fillOpacity: 0.8 }).addTo(map).bindPopup('現在地');
     if (zoom) map.setView([here.lat, here.lng], 14);
@@ -241,9 +270,14 @@ function setupGeo(root, all, stores, pref) {
     const items = all.filter(hasPos).map((store) => ({ store, km: distanceKm(here.lat, here.lng, store.lat, store.lng) }))
       .filter((item) => Number.isFinite(item.km) && item.km <= radius)
       .sort((a, b) => a.km - b.km);
-    list.innerHTML = items.length ? `<p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`
-      : `<p class="state" data-count="0">${radius}km以内の店はありません</p>`;
-    if (items.length) moreList(list, items, nearRow, LIST_STEP);
+    const mine = ++nearSeq;
+    const paint = () => {
+      list.innerHTML = items.length ? `<p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`
+        : `<p class="state" data-count="0">${radius}km以内の店はありません</p>`;
+      if (items.length) moreList(list, items, nearRow, LIST_STEP);
+    };
+    paint();
+    loadGrades(items.slice(0, 40)).then((changed) => { if (changed && mine === nearSeq) paint(); }).catch(() => {});
   }
 
   async function showNear() {
@@ -255,24 +289,14 @@ function setupGeo(root, all, stores, pref) {
       out.innerHTML = '<p class="state">現在地を取得できません</p>';
       return;
     }
-    drawHere(false);
-    out.innerHTML = `<label class="geo-radius">距離 <select aria-label="距離">${RADII.map((r) => `<option value="${r}"${r === radius ? ' selected' : ''}>${r}km</option>`).join('')}</select>以内</label><div class="geo-list"></div>`;
+    drawHere(true);
+    out.innerHTML = `<h2 class="list-title">📍 現在地から近い順</h2><label class="geo-radius">距離 <select aria-label="距離">${RADII.map((r) => `<option value="${r}"${r === radius ? ' selected' : ''}>${r}km</option>`).join('')}</select>以内</label><div class="geo-list"></div>`;
     out.querySelector('select').addEventListener('change', (event) => {
       radius = Number(event.target.value) || 15;
       drawNear();
     });
     drawNear();
-  }
-
-  async function goHere() {
-    status.textContent = '現在地を確認中…';
-    try {
-      await locate();
-      status.textContent = '';
-      drawHere(true);
-    } catch {
-      status.textContent = '現在地を取得できません';
-    }
+    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   loadLeaflet().then((L) => {
@@ -293,16 +317,12 @@ function setupGeo(root, all, stores, pref) {
     }
     if (points.length) map.fitBounds(points, { padding: [20, 20], maxZoom: 14 });
     else map.setView([35.68, 139.76], 10);
-    drawHere(false);
+    drawHere(pendingView);
+    pendingView = false;
   }, () => { mapEl.innerHTML = '<p class="state">地図を読み込めませんでした</p>'; });
 
   root.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-geo]');
-    if (!button) return;
-    if (button.dataset.geo === 'here') { goHere(); return; }
-    nearOpen = !nearOpen;
-    if (!nearOpen) { out.hidden = true; out.innerHTML = ''; return; }
-    showNear();
+    if (event.target.closest('button[data-geo]')) showNear();
   });
 }
 
@@ -336,9 +356,9 @@ async function renderBrowse() {
   const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
 
   const mapBlock = `<section class="geo-panel" aria-labelledby="map-heading"><h2 class="geo-panel__title" id="map-heading">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${stores.filter(hasPos).length}店 / 全${stores.length}店</small></h2>
-    <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">近い店を見る</button></div>
-    <p class="geo-status state" aria-live="polite"></p>
-    <div class="geo-map"></div><div class="geo-box" hidden></div></section>`;
+    <div class="geo-map"></div>
+    <div class="geo-tools"><button type="button" class="geo-here" data-geo="near">📍 現在地から探す</button></div>
+    <div class="geo-box" hidden aria-live="polite"></div></section>`;
   box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
     <div class="lv lv2 lv-pref"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
@@ -428,10 +448,10 @@ async function renderMachines() {
   }
 
   // 置いている店が多い順の一覧
-  const counted = items.map((item) => ({ ...item, stores: holders(index, item.ids, pref).length, key: fold(item.name) }))
+  const counted = items.map((item) => { const h = holders(index, item.ids, pref); return { ...item, stores: h.length, units: h.reduce((sum, x) => sum + x.total, 0), key: fold(item.name) }; })
     .filter((item) => item.stores)
-    .sort((a, b) => byKana(a.name, b.name));
-  box.innerHTML = `<div class="tiers">${tier('cond', `${KIND}(${escapeHtml(pref)}・あいうえお順)`, `<input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">`)}</div>
+    .sort((a, b) => b.units - a.units || b.stores - a.stores || byKana(a.name, b.name));
+  box.innerHTML = `<div class="tiers">${tier('cond', `${KIND}(${escapeHtml(pref)}・台数が多い順)`, `<input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">`)}</div>
     <div class="step"></div>`;
   const input = box.querySelector('.filter');
   const step = box.querySelector('.step');
@@ -441,7 +461,7 @@ async function renderMachines() {
     step.innerHTML = shown.length ? '' : `<p class="state">当てはまる${KIND}はありません</p>`;
     if (shown.length) {
       moreList(step, shown, (item) => `<button type="button" class="result result--pick" data-name="${escapeHtml(item.name)}">
-        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.stores}店 →</span></button>`, LIST_STEP);
+        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.units}台・${item.stores}店 →</span></button>`, LIST_STEP);
     }
   };
   input.addEventListener('input', draw);

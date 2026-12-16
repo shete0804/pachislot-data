@@ -796,7 +796,17 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .geo-panel { margin: 8px 0 16px; padding: 10px; border: 2px solid #1a73e8; border-radius: 12px; background: #eef4fe; }
 .geo-panel__title { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: #0b57d0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .geo-panel__title small { font-size: .75rem; font-weight: 500; color: #4a5568; }
-.geo-panel .geo-tools { margin: 0 0 8px; }
+.geo-panel .geo-tools { grid-template-columns: minmax(0, 1fr); margin: 8px 0 0; }
+/* 現在地から近い順のカード(他ページの店カードと同じ太枠・ランク札つき) */
+.geo-box .list-title { margin: 0 0 6px; font-size: 1rem; }
+.geo-box .geo-radius { display: block; margin: 0 0 8px; }
+.geo-box .result--near { box-sizing: border-box; min-width: 0; margin-bottom: 8px; padding: 10px 112px 10px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.geo-box .result--off { padding-right: 12px; }
+.geo-box .near__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.geo-box .near__head .grade { margin-left: 0; }
+.geo-box .near__head .near__km { margin-left: auto; color: var(--ink); font-size: 13px; font-weight: bold; }
+.geo-box .result--near .result__area { margin-top: 2px; }
+.result--pick { max-width: 100%; overflow-wrap: anywhere; }
 .geo-panel .geo-here { min-height: 44px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 700; font-size: .95rem; cursor: pointer; }
 .geo-panel .geo-status { margin: 0 0 6px; min-height: 0; font-size: .8rem; }
 .geo-panel .geo-status:empty { display: none; }
