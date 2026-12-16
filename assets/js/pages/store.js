@@ -337,7 +337,7 @@ async function load(box) {
     await showNearby(box, slug, numbers);
     return;
   }
-  const recent = days.filter((r) => r.date >= daysAgo(RECENT_DAYS) && value(r) !== null); // 差枚が取れていない日は負けに数えない(傾向タブと同じ数え方)
+  const recent = days.filter((r) => r.date >= sinceOf(RECENT_DAYS) && value(r) !== null); // 差枚が取れていない日は負けに数えない(傾向タブと同じ数え方)
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
   const badges = statusBadges(storeRate, recent.length, wins);

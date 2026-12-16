@@ -23,7 +23,7 @@ const okNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
 
 // タブに出す日付(最新日が昨日なら「昨日」、違えば「最新」と実際の日付)。取れなければ null
 export async function latestTabLabel() {
-  const date = await once('latest', fetchLatestDate);
+  const date = await once(`latest:${toISODate(new Date())}`, fetchLatestDate);
   if (!date) return null;
   const y = new Date();
   y.setDate(y.getDate() - 1);
@@ -81,7 +81,7 @@ export function latestDayList(list) {
     let stores;
     let wins;
     try {
-      date = await once('latest', fetchLatestDate);
+      date = await once(`latest:${toISODate(new Date())}`, fetchLatestDate);
       if (date) // 最新日が無いとき、日付 null で日別を読みにいかない(下の「データがありません」を出す)
       [rows, stores, wins] = await Promise.all([
         once(`day:${date}`, () => fetchDayAll(date)),

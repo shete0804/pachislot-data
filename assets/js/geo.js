@@ -17,4 +17,4 @@ export function currentPosition() {
 
 // 距離が数でない(座標が壊れている)ときは「NaNkm」にせず「該当なし」(仕様書 A-3)
 export const kmText = (km) => (km == null || km === '' || !Number.isFinite(Number(km)) ? '該当なし'
-  : `${Number(km) < 10 ? Number(km).toFixed(1) : Math.round(Number(km))}km`);
+  : `${Math.round(Number(km) * 10) / 10 < 10 ? Number(km).toFixed(1) : Math.round(Number(km))}km`); // 9.96 を「10.0km」にしない(10km と出す)

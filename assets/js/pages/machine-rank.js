@@ -53,16 +53,24 @@ export async function renderRankList(list, ctx) {
   const full = member ? (await once(`member-rank:${prefNo}`, () => fetchMemberRank(prefNo)))?.items[key] : null;
   if (!current()) return true;
   const peak = barPeak((full || top.slice(0, MACHINE_FREE)).map((r) => r[1])); // 棒の端は一覧中の最大値(マイナス含む)を100%
-  const card = ([no, avg, rate, units, days, wins], i) => storeCard({
+  // 空文字・null・数でない値は null(Number('')=0 で「0%」「0勝」と出さない)
+  const numOrNull = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  const card = ([no, avg, rate0, units0, days0, wins0], i) => {
+    const rate = numOrNull(rate0);
+    const units = numOrNull(units0);
+    const days = numOrNull(days0);
+    const wins = numOrNull(wins0);
+    return storeCard({
     href: storeHref(no),
     kind: 'data',
     title: `第${i + 1}位`,
     name: storeOf(no)?.name || '該当なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js・他の表と同じ語。仕様書 A-3)
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
-    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && Number.isFinite(Number(days)) && ((wins != null && Number.isFinite(Number(wins))) || (rate != null && units != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝/${Number(days).toLocaleString('ja-JP')}日)` : ''}</div>${barHtml('rate', rate != null && rate !== '' ? Number(rate) : null)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
+    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && (wins != null || (rate != null && units != null)) ? `(${(wins ?? Math.round(rate * units / 100)).toLocaleString('ja-JP')}勝/${days.toLocaleString('ja-JP')}日)` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
-  });
+    });
+  };
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
   const own = ctx.showPageLink ? pageHref(pages, key) : '';

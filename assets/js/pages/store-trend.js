@@ -1,7 +1,7 @@
 // 店ページの傾向タブ: 曜日・日付末尾・日付ごとの勝率(プラスの日 ÷ 日数)
 // どの期間も無料(site_structure_plan.md 22章)
 import { tier } from '../tier.js';
-import { card, daysAgo, toDate, value } from './store-parts.js';
+import { card, sinceOf, toDate, value } from './store-parts.js';
 
 const FREE_DAYS = 180; // 初期の期間(2026-12-09 ユーザー指示: 基本は180日)
 const PERIODS = [30, 90, 180, 365, 'all'];
@@ -36,7 +36,7 @@ function bars(recs) {
 
 export function trendCard(days, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
-  const since = period === 'all' ? '' : daysAgo(period);
+  const since = period === 'all' ? '' : sinceOf(period);
   // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
   const recs = days.filter((r) => r.date >= since && value(r) !== null).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
   const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}のデータがありません</p>`;

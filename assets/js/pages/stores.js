@@ -187,7 +187,10 @@ function renderStep(stores, step, input, prefs) {
 // ---- 地図と現在地から近い順(現在地は端末の中だけで使い、送らない) ----
 
 // 座標が空文字・非数の店は距離が NaN になるので、地図・近い順から外す(「NaNkm」を出さない)
-const hasPos = (s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng));
+// 日本の外・(0,0) の座標は入力ミスなので外す(地図が世界に引き伸ばされるのを防ぐ)
+const hasPos = (s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== ''
+  && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
+  && Number(s.lat) >= 20 && Number(s.lat) <= 46 && Number(s.lng) >= 122 && Number(s.lng) <= 154;
 
 let leafletLoading;
 function loadLeaflet() {
@@ -335,7 +338,10 @@ function setupGeo(root, all, stores, pref) {
     else map.setView([35.68, 139.76], 10);
     drawHere(pendingView);
     pendingView = false;
-  }, () => { mapEl.innerHTML = '<p class="state">地図を読み込めませんでした</p>'; });
+  }).catch((error) => { // 読み込み失敗も、描画中の例外も、地図枠に出す(一覧と現在地の検索は動かし続ける)
+    console.error(error);
+    if (mapEl.isConnected) mapEl.innerHTML = '<p class="state">地図を読み込めませんでした</p>';
+  });
 
   root.addEventListener('click', (event) => {
     if (event.target.closest('button[data-geo]')) showNear();

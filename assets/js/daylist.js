@@ -106,6 +106,7 @@ async function loadWeek(pref, from) {
 export const SORTS = [['avg', '平均差枚順'], ['recent', '前回の差枚順'], ['win', '勝率順']];
 export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の差枚が多い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
+const NONE_NUM = '<span class="big-num" style="font-size:16px">該当なし</span>'; // 値なしの大きい表示(右上の3か所で共通)
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const sortValue = {
   avg: (t) => {
@@ -161,7 +162,7 @@ function extraLine(t, key) {
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
 export function figureFor(t, key, max = BAR_MAX) {
   if (key === 'win') {
-    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">該当なし</span>`; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「該当なし」)
+    if (t.winRate == null) return NONE_NUM; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「該当なし」)
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
   }
   if (key === 'avg') {
@@ -174,7 +175,7 @@ export function figureFor(t, key, max = BAR_MAX) {
     // 周年日(毎年同じ月日)は月日を書かず、年だけ「2021〜2026年」
     const yearly = ds.length > 0 && (t.anniv || (ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5)))); // 周年は記録が1年分だけでも月日を書かない
     const span = !ds.length ? '' : yearly ? (ds[0].slice(0, 4) === ds[ds.length - 1].slice(0, 4) ? `${ds[0].slice(0, 4)}年` : `${ds[0].slice(0, 4)}~${ds[ds.length - 1].slice(0, 4)}年`) : ds.length === 1 ? fmt(ds[0]) : `${fmt(ds[0])}~${fmt(ds[ds.length - 1])}`; // 日付は n/n~n/n(n回平均)の形。1回だけのとき「10/5~10/5」にしない
-    const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">該当なし</span>' : '';// 記録はあるが差枚が空: 他の並び順と同じ「該当なし」(該当なしは記録なしだけ)
+    const none = v == null && (t.recent || []).length ? NONE_NUM : '';// 記録はあるが差枚が空: 他の並び順と同じ「該当なし」(該当なしは記録なしだけ)
     // 平均が出せない(v が無い)ときは「(6回平均)」と書かない・中身が空の札も出さない
     const pill = v != null && span ? `<span class="pill pill--data">${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}${yearly ? '年' : '回'}平均)</span>` : '';
     return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v, max.avg)}`;
@@ -182,7 +183,7 @@ export function figureFor(t, key, max = BAR_MAX) {
   // 前回の差枚順: 前回の差枚を右上に大きく、呼び名は「前回の差枚 日付」
   if (!t.last) return '<span class="pill">前回の差枚 該当なし</span>';
   const lv = t.last.avg_diff;
-  const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : diffNumberHtml(lv);
+  const big = finiteOrNull(lv) == null ? NONE_NUM : diffNumberHtml(lv);
   const lastDateRaw = t.anniv ? lastDateText(t.last, '年') : (String(t.last.date ?? '').startsWith(`${new Date().getFullYear()}-`) ? slashDate(t.last.date).replace(/^\d+\//, '') : slashDate(t.last.date));
   const lastDate = lastDateRaw === '該当なし' ? '' : lastDateRaw; // 日付が欠けた行で「前回 該当なし」と日付欄に出さない // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
   return `${big}<span class="pill pill--data">前回${lastDate ? ` ${lastDate}` : ''}</span>${barHtml('diff', finiteOrNull(lv), max.day)}`;

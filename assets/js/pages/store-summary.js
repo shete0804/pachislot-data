@@ -6,7 +6,7 @@ import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import {
-  avgHtml, card, daysAgo, spanName, table, value,
+  avgHtml, card, sinceOf, spanName, table, value,
 } from './store-parts.js';
 
 const TABS = [
@@ -38,7 +38,7 @@ export function markChip(item, dropTail = false) {
 
 // build_report.py の "☆機種名 ◯末尾4" を期間(日数。'all'・Infinity は全期間)ぶん数える。[[名前, 回数], …] の多い順。days は期間内の記録日数(分母)
 export function bestCounts(report, period = 180) {
-  const since = period === Infinity || period === 'all' ? '' : daysAgo(period);
+  const since = period === Infinity || period === 'all' ? '' : sinceOf(period);
   const machines = new Map();
   const tails = new Map();
   let days = 0;
@@ -69,7 +69,6 @@ const tailBaseText = (n, days) => {
   const times = Math.round(n / days * 100 / TAIL_BASE_PCT);
   return `<span class="tile__line">普段は約${Math.round(TAIL_BASE_PCT)}%・約${times}倍</span>`;
 };
-const TILE_BUTTON = '<span class="tile__btn">くわしく見る ›</span>';
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員は題『次の狙い目(有料)』+答え『有料』の鍵(伏せ字は出さない)
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
@@ -77,7 +76,7 @@ const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
 export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
   // 上から: 項目名(小さめの太字) → 値(いちばん大きく) → 内訳(小さく)。値が複数のときは、名前を大きく・数字は下に小さく
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}"${key === 'tail' ? ' data-open-cut="matrix"' : ''}>
-    <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span>${TILE_BUTTON}</button>`;
+    <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span></button>`;
   const next = nextTarget(store);
   // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少なければ「N日分」と書く(例: 180日 → 4日分)
   // T1016: 4枚の題は『直近30日』の形で統一。実際の日数は根拠行の(n勝/n日)で出す
@@ -88,7 +87,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
   const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
-  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料')}</b><span class="tile__sub">&nbsp;</span>${TILE_BUTTON}</div>`;
+  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料')}</b><span class="tile__sub">&nbsp;</span></div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   // 狙い目タイル: 先頭1件を大きい答え(名前+n%)、根拠は1行『(n勝/n日)』(他の4枚と同じ型。全件は狙い目タブ)
   const aimInfo = (a) => {

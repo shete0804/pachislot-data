@@ -77,7 +77,9 @@ async function load(app, number) {
     return;
   }
   const [days, report] = await Promise.all([fetchStoreDays(slug), fetchReport(number)]);
-  const date = new URLSearchParams(location.search).get('d') || days[0]?.date || '';
+  const asked = new URLSearchParams(location.search).get('d') || '';
+  // 形が日付でない値(d=abc など)は、文字の大小比較で前日・翌日が狂うので、いちばん新しい日として扱う。2026-13-45 のような形だけ正しい日は従来どおり「データがありません」
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : days[0]?.date || '';
   const day = days.find((r) => r.date === date);
   // days は新しい順。データが無い日を指定されても、前後の日へは移れるようにする
   const prev = days.find((r) => r.date < date);

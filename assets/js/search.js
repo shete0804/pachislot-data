@@ -164,7 +164,7 @@ function attach(form) {
       return;
     }
     if (mine !== seq) return; // 読み込み中に打ち足した
-    current = { query, hits: result.hits };
+    current = { query, pref: prefSelect.value, hits: result.hits };
     const all = new URL(STORES_URL);
     all.searchParams.set('q', query.trim());
     const terms = termLinks(query).map(termItem).join('');
@@ -186,7 +186,7 @@ function attach(form) {
     event.preventDefault();
     const query = input.value;
     if (!tokensOf(query).length) return;
-    let hits = current.query === query ? current.hits : null;
+    let hits = current.query === query && current.pref === prefSelect.value ? current.hits : null; // 県を変えた後の古い結果を使わない
     try {
       hits ||= (await search(query, prefSelect.value)).hits;
     } catch (error) {
