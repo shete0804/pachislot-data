@@ -53,7 +53,6 @@ const plusPill = (r) => `<span class="pill">プラス日の平均 ${maiHtml(maiO
 
 const PATTERNS = [
   ...Array.from({ length: 10 }, (_, n) => ({ key: `d${n}`, label: `${n}の日`, text: `${n}のつく日`, title: `${n}のつく日` })),
-  { key: 'zoro', label: 'ゾロ目', text: '月と日がゾロ目の日', title: 'ゾロ目の日' },
   { key: 'm11', label: '11日', text: '11日', title: '11日' },
   { key: 'm22', label: '22日', text: '22日', title: '22日' },
 ];
@@ -137,7 +136,7 @@ const TABS = [
       load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text), { persist: true }),
       order: byWin,
       title: `${pattern.title}の強い店`,
-      sub: '日付のパターン別(Nのつく日・ゾロ目など)・勝率が高い順(日数が少ない店は下げる)',
+      sub: '日付のパターン別(Nのつく日など)・勝率が高い順(日数が少ない店は下げる)',
       card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
     }),
   },

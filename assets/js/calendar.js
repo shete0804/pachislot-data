@@ -80,7 +80,10 @@ function topValue(stores, date, best) {
   };
   for (const store of stores) {
     const data = best[store.slug];
-    if (isAnniversary(store, date)) take(annivPrev.has(`${store.slug}|${key}`) ? annivPrev.get(`${store.slug}|${key}`) : data?.m?.[key]);
+    if (isAnniversary(store, date)) {
+      const prev = annivPrev.get(`${store.slug}|${key}`);
+      take(prev != null && Number.isFinite(Number(prev)) ? prev : data?.m?.[key]); // 前回が空(null)なら直近表へ戻る
+    }
     if (data && matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
   }
   return top;
@@ -113,7 +116,7 @@ function cell(date, today, stores, best, withMonth) {
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : '<span class="cal__anniv cal__blank" aria-hidden="true">&nbsp;</span>'}
       ${special ? `<span class="cal__all">特定${special}店</span>` : '<span class="cal__all cal__blank" aria-hidden="true">&nbsp;</span>'}
-      ${top == null ? '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>' : `<span class="cal__top ${top >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
+      ${top == null ? '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>' : `<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
     </a>`;
 }
 
@@ -171,7 +174,6 @@ export function calendarView(box, onMonth, onWeek) {
     }
     box.innerHTML = `
       ${head}
-      <p class="cal-hint">日をタップするとその日のページへ</p>
       <div class="cal${week ? ' cal--week' : ''}">${body}</div>
       ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
       ${state}`;

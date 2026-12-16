@@ -1,4 +1,4 @@
-// ② 日付条件で探す: 周年(月) / Nのつく日・ゾロ目・毎月N日 / 曜日 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
+// ② 日付条件で探す: 周年(月) / Nのつく日・毎月N日 / 曜日 / 月日指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
@@ -321,7 +321,7 @@ async function render() {
         + (tab.key === 'anniv' ? `<label class="cal-past"><input type="checkbox" id="past-anniv"${SHOW_PAST_ANNIV ? ' checked' : ''}> 今月の終わった周年も表示</label>` : '');
 
       if (!selected) {
-        list.innerHTML = `<p class="state">${escapeHtml(pref)}に${tab.key === 'week' ? '曜日が特定日の' : '当てはまる'}店はありません</p>`;
+        list.innerHTML = `<p class="state">${escapeHtml(pref)}に当てはまる店はありません</p>`;
         return;
       }
       hits = byKey.get(selected.key);

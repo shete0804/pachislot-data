@@ -233,20 +233,35 @@ function setupGeo(root, all, stores, pref) {
     if (zoom) map.setView([here.lat, here.lng], 14);
   }
 
+  let radius = 15; // 距離の初期値(km)。ボタンを押したあとにプルダウンで選ぶ
+  const RADII = [1, 3, 5, 10, 15, 20, 30, 50];
+
+  function drawNear() {
+    const list = out.querySelector('.geo-list');
+    const items = all.filter(hasPos).map((store) => ({ store, km: distanceKm(here.lat, here.lng, store.lat, store.lng) }))
+      .filter((item) => Number.isFinite(item.km) && item.km <= radius)
+      .sort((a, b) => a.km - b.km);
+    list.innerHTML = items.length ? `<p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`
+      : `<p class="state" data-count="0">${radius}km以内の店はありません</p>`;
+    if (items.length) moreList(list, items, nearRow, LIST_STEP);
+  }
+
   async function showNear() {
     out.hidden = false;
     out.innerHTML = '<p class="state">現在地を確認中…</p>';
     try {
       await locate();
     } catch {
-      out.innerHTML = '<p class="state">現在地を取得できませんでした(端末の位置情報の許可を確認してください)</p>';
+      out.innerHTML = '<p class="state">現在地を取得できません</p>';
       return;
     }
     drawHere(false);
-    const items = all.filter(hasPos).map((store) => ({ store, km: distanceKm(here.lat, here.lng, store.lat, store.lng) }))
-      .sort((a, b) => a.km - b.km);
-    out.innerHTML = `<h2 class="list-title">現在地から近い店</h2><p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`;
-    moreList(out, items, nearRow, LIST_STEP);
+    out.innerHTML = `<label class="geo-radius">距離 <select aria-label="距離">${RADII.map((r) => `<option value="${r}"${r === radius ? ' selected' : ''}>${r}km</option>`).join('')}</select>以内</label><div class="geo-list"></div>`;
+    out.querySelector('select').addEventListener('change', (event) => {
+      radius = Number(event.target.value) || 15;
+      drawNear();
+    });
+    drawNear();
   }
 
   async function goHere() {
@@ -256,7 +271,7 @@ function setupGeo(root, all, stores, pref) {
       status.textContent = '';
       drawHere(true);
     } catch {
-      status.textContent = '現在地を取得できませんでした(端末の位置情報の許可を確認してください)';
+      status.textContent = '現在地を取得できません';
     }
   }
 
@@ -321,7 +336,7 @@ async function renderBrowse() {
   const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
 
   const mapBlock = `<section class="geo-panel" aria-labelledby="map-heading"><h2 class="geo-panel__title" id="map-heading">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${stores.filter(hasPos).length}店 / 全${stores.length}店</small></h2>
-    <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">現在地から近い順</button></div>
+    <div class="geo-tools"><button type="button" class="geo-here" data-geo="here">📍 現在地を表示</button><button type="button" class="more-button" data-geo="near">近い店を見る</button></div>
     <p class="geo-status state" aria-live="polite"></p>
     <div class="geo-map"></div><div class="geo-box" hidden></div></section>`;
   box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>

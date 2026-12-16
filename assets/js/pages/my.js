@@ -2,7 +2,7 @@
 import { fetchStoreDays, fetchStoreNumbers, fetchStoresBySlugs } from '../api.js';
 import { client, email, member } from '../auth.js';
 import { fetchFavorites, loggedIn } from '../favorites.js';
-import { escapeHtml, dayLabel, slashDate } from '../format.js';
+import { escapeHtml, dayLabel } from '../format.js';
 import { isAnniversary } from '../events.js';
 import { lockedRecordHtml, nextTarget, pastRecordFor } from '../next-target.js';
 import { clearHistory, readHistory } from '../history.js';
@@ -63,12 +63,11 @@ function daysUntil(store) {
 }
 
 function favoriteRow(store, number) {
-  const anniv = store.anniversary_date;
   const left = daysUntil(store);
   const when = left !== null
-    ? `<b>${left === 0 ? '今日が周年' : `次の周年まであと${left}日`}</b><small>周年日 ${slashDate(anniv)}</small>`
+    ? `<b>${left === 0 ? '今日が周年' : `次の周年まであと${left}日`}</b>`
     : '';
-  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
+  const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml([store.pref, store.ward].filter(Boolean).join(' '))}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
   return `<li>${number ? `<a href="../s/${number}/">${inner}<span aria-hidden="true">›</span></a>` : `<div>${inner}</div>`}</li>`;
 }

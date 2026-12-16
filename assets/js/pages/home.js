@@ -46,9 +46,9 @@ function dateOf(tab) {
 
 // 昨日タブの実際の表示(最新日が昨日でないときは「最新 M/D」)
 let latestTab = null;
-latestTabLabel().then((v) => { if (v) { latestTab = v; render(); } }).catch(() => {});
+latestTabLabel().then((v) => { if (v) { latestTab = v; renderTabs(); } }).catch(() => {}); // 見出しだけ更新(一覧を読み直さない)
 
-function render() {
+function renderTabs() {
   const active = currentTab();
   for (const tab of TABS) {
     const button = app.querySelector(`.sub-tabs [data-key="${tab.key}"]`);
@@ -59,6 +59,11 @@ function render() {
       : tab.label;
     button.setAttribute('aria-selected', String(tab === active));
   }
+  return active;
+}
+
+function render() {
+  const active = renderTabs();
   pick3.hidden = active.key !== 'today'; // 候補3店は「今日」だけ
   if (active.key === 'latest') {
     list.replaceChildren(latestView.box);

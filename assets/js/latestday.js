@@ -45,7 +45,7 @@ function figureOf(item, key, peak) {
       : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">${item.winCount}勝/${item.unitCount}台</span>${barHtml('rate', item.win * 100)}`;
   }
   if (key === 'g') return `${okNum(row.avg_g) ? `<span class="big-num">${gText(row.avg_g)}</span>` : noneNum}<span class="pill pill--data">平均G</span>`;
-  return `${okNum(row.avg_diff) ? diffNumberHtml(row.avg_diff) : noneNum}<span class="pill pill--data">平均差枚</span>${barHtml('diff', row.avg_diff, peak)}`;
+  return `${okNum(row.avg_diff) ? diffNumberHtml(row.avg_diff) : noneNum}<span class="pill pill--data">差枚</span>${barHtml('diff', row.avg_diff, peak)}`;
 }
 function belowOf(item, key, peak) {
   const parts = [];
@@ -136,6 +136,7 @@ export function latestDayList(list) {
     list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml(SORTS_DAY)}`;
     const cardsBox = document.createElement('div');
     list.append(cardsBox);
+    const peak = barPeak(items.map(diff)); // 一覧の一番大きい数値(並び替えても変わらない)
     const show = (key) => {
       const get = value[key];
       const sorted = [...items].sort((a, b) => {
@@ -151,7 +152,7 @@ export function latestDayList(list) {
       // 値のある店だけカードにする。値が無い店(差枚を公開しない店・まだ取れていない店)は、カードを並べず下に店名だけまとめる
       const withValue = sorted.filter((item) => get(item) != null);
       const noValue = sorted.filter((item) => get(item) == null);
-      moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length, barPeak(items.map(diff))));
+      moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length, peak));
       cardsBox.append(...noDataBox(noValue.map((i) => i.store.name)));
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
