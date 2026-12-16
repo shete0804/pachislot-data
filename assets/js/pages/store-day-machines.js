@@ -3,7 +3,9 @@
 import { escapeHtml } from '../format.js';
 import { average, card, colored, table } from './store-parts.js';
 
-export const MACHINE_HEAD = ['機種', '台数', '平均差枚', '勝率', '平均G'];
+// 日別ページの表の共通の見た目(375px で横にはみ出さない)。機種別・台番別・末尾別で同じにする
+export const TABLE_WRAP_STYLE = 'font-size:12px;overflow-wrap:anywhere';
+export const MACHINE_HEAD =['機種', '台数', '平均差枚', '勝率', '平均G'];
 
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
 export const hasNoDiff = (units) => units.every((u) => Math.abs(Number.isFinite(Number(u.diff)) ? Number(u.diff) : 0) <= 1); // NaN・空文字の台があっても「差枚なし」の判定が崩れない
@@ -51,7 +53,7 @@ export function machineCard(units, number = '') {
     m.avgG == null || m.avgG === '' || !Number.isFinite(Number(m.avgG)) ? '該当なし' : `${Number(m.avgG).toLocaleString('ja-JP')}G`,
   ]);
   // 375px で横にはみ出さないよう、小さい文字・折り返しにする
-  const wrap = (html) => `<div style="font-size:12px;overflow-wrap:anywhere;word-break:break-all">${html}</div>`;
+  const wrap = (html) => `<div style="${TABLE_WRAP_STYLE}">${html}</div>`;
   return card('data', 'machines', '🎰 機種別の表(平均差枚が高い順)',
     rows.length ? wrap(table(MACHINE_HEAD, rows)) : '<p class="state">この日の機種別データがありません</p>');
 }

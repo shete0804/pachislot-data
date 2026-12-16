@@ -69,7 +69,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   const data = full ? full.month : free;
   // 仕様書 2026-12-15: 総差枚ではなく平均差枚。平均差枚の高い順に並べ、数でない値は最後にする
   const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
-  const rows = [...(data?.rows || [])].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
+  const rows = (data?.rows || []).filter(Array.isArray).sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
     machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline(series[machine] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
@@ -89,7 +89,7 @@ const TOTAL_HEAD = ['機種', '平均差枚', '平均G', '台数', '推移'];
 export function kishuTotalCard(data, period = 'all', full = null) {
   const rows = (full && period !== 'all' ? full.rate : data) || [];
   const since = period === 'all' ? '' : daysAgo(period);
-  const list = rows.map(([name, days]) => {
+  const list = rows.filter(Array.isArray).map(([name, days]) => { // 行そのものが欠けても(null)落ちない
     const hit = (days || []).filter(([date]) => date >= since && (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
     const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0); // 欠けた値(undefined)で NaN にしない
     const units = sum(3);
@@ -165,7 +165,7 @@ function memberMachine([name, daysIn], period) {
 // rows は [[機種, 日ごと]]。無料の分は build_report.py が台数の多い3機種だけ作る
 function rateList(rows, index, period) {
   // 順位は、出している期間の延べ台数が多い順
-  const machines = rows.map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
+  const machines = rows.filter(Array.isArray).map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
   if (!machines.length) return `${weekdayPick()}<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   const at = index < machines.length ? index : 0;
   // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める

@@ -1,7 +1,7 @@
 // 店×日の台番別の表(無料)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days[日付].units を受け取って描くだけで、ここではデータを読まない。
 import { escapeHtml } from '../format.js';
-import { hasNoDiff } from './store-day-machines.js';
+import { hasNoDiff, TABLE_WRAP_STYLE } from './store-day-machines.js';
 import { card, colored, table } from './store-parts.js';
 
 // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、差枚の下に棒を付ける(.unit-bar は store-units-total.js と同じ)
@@ -44,7 +44,7 @@ export function tailCard(units) {
     r.n && Number.isFinite(Number(r.wins)) ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
   ]);
   return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
-    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番別のデータがありません</p>');
+    body.length ? `<div style="${TABLE_WRAP_STYLE}">${table(['台番末尾', '台数', '平均差枚', '勝率'], body)}</div>` : '<p class="state">この日の台番別のデータがありません</p>');
 }
 
 // 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし
@@ -87,7 +87,7 @@ function unitBody(units, sort, machine = '') {
   const filter = machine
     ? `<p class="chart-note">${escapeHtml(machine)}の台だけ表示中(${list.length}台) <button type="button" class="tap-link" data-unit-reset="1">全機種に戻す</button></p>` : '';
   // 375px: 列幅が等分の固定レイアウトなので、長い機種名が隣の列へはみ出さないよう小さい文字・折り返しにする(機種別の表と同じ)
-  return `${buttons}${filter}<div class="unit-table" style="font-size:12px;overflow-wrap:anywhere">${table(UNIT_HEAD, rows)}</div>`;
+  return `${buttons}${filter}<div class="unit-table" style="${TABLE_WRAP_STYLE}">${table(UNIT_HEAD, rows)}</div>`;
 }
 
 // 切り替えボタンは、描き直す度に消えるので、文書全体で1回だけ受ける

@@ -1,7 +1,7 @@
 // 店ページの特定日タブ: 避けた方がいい日(有料)。他の日よりプラス率がはっきり低く、前半・後半の両方で低い日(第N曜日・N日・Nのつく日)。
 // 見つけ方は find_avoid_days.py(回数が少ない店は判定しない。無い店はファイルが無く、枠を出さない)。
 // 無料は件数だけ(avoid_count/<店番号>.json = [件数])。日の名前と数字は会員だけ。
-import { escapeHtml, nameText, pctText, ptText } from '../format.js';
+import { nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { baseNote, card, locked, table } from './store-parts.js';
 
