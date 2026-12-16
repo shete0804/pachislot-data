@@ -9,7 +9,7 @@ import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
-import { diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
+import { BAR_MAX, barHtml, diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
@@ -42,9 +42,10 @@ const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
 const rateOf = (r) => (r.total_days && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
-const lead = (label, big, sub) => `<span class="lead-label">${label}</span>${big}${sub ? `<span class="lead-sub">${sub}</span>` : ''}`;
-const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `(${r.win_days}勝/${r.total_days}日)`); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
-const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : ''); // 日数が欠けても「undefined日」を出さない
+// 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(0・50%の目印つき)
+const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
+const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`, barHtml('rate', rateOf(r))); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
+const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number.isFinite(Number(r.total_days)) && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), BAR_MAX.avg)); // 日数が欠けても「undefined日」を出さない
 // 左に出していない方の数字を札にする
 const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) == null ? '該当なし' : `${rateOf(r)}%(${r.win_days}勝/${r.total_days}日)`}</span>`;
 const avgPill = (r) => `<span class="pill">平均差枚 ${maiHtml(maiOf(r.avg_diff))}</span>`;
@@ -121,7 +122,7 @@ const TABS = [
       title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
       card: (r) => ({
-        lead: lead('30日比', diffNumberHtml(maiOf(r.diff)), '直近7日'),
+        lead: lead('30日比', diffNumberHtml(maiOf(r.diff)), '直近7日', barHtml('diff', maiOf(r.diff), BAR_MAX.avg)),
         figure: `<span class="pill">7日平均 ${maiHtml(maiOf(r.avg_short))}</span> <span class="pill">30日平均 ${maiHtml(maiOf(r.avg_long))}</span>`,
       }),
     }),
@@ -260,10 +261,10 @@ function dayCard({ row, store, rank }, option, numbers) {
   const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count === null || !Number.isFinite(Number(row.unit_count)) || row.unit_count === null ? ''
     : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;
   const figure = {
-    diff: () => `${diffNumberHtml(row.avg_diff)} <span class="pill">平均G ${g}</span>`,
+    diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, BAR_MAX.avg)}<span class="pill">平均G ${g}</span>`,
     g: () => `<span class="big-num">${g}</span> ${diffPill}`,
     total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
-    rate: () => `<span class="big-num">${rate}</span>${units} ${diffPill}`,
+    rate: () => `<span class="big-num">${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
   }[option.key]();
   // 順位が無い理由
   const none = {
@@ -399,7 +400,7 @@ const RANK_FILES = {
     title: '直近30日 プラス台の割合ランキング',
     sub: '直近30日・プラス台の割合が高い順',
     lead: ([, rate, plus, units]) => (Number.isFinite(rate) && Number.isFinite(plus) && Number.isFinite(units)
-      ? lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`)
+      ? lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`, barHtml('rate', rate))
       : lead('プラス台', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , days]) => `<span class="pill">${Number.isFinite(days) ? `${days}日分` : '該当なし'}</span>`,
   },
@@ -408,7 +409,7 @@ const RANK_FILES = {
     title: '穴場の店ランキング',
     sub: '直近30日・勝率が高く平均Gが少ない順',
     lead: ([, rate, wins, days]) => (Number.isFinite(rate) && Number.isFinite(wins) && Number.isFinite(days)
-      ? lead('勝率', `<span class="big-num">${rate}%</span>`, `(${wins}勝/${days}日)`)
+      ? lead('勝率', `<span class="big-num">${rate}%</span>`, `${wins}勝/${days}日`, barHtml('rate', rate))
       : lead('勝率', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , g]) => `<span class="pill">平均G ${Number.isFinite(g) ? `${g.toLocaleString('ja-JP')}G` : '該当なし'}</span>`,
   },

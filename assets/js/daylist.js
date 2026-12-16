@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、並び替え3つ(平均差枚順・前回の差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { BAR_MAX, barHtml, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
+import { BAR_MAX, barHtml, barPeak, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
@@ -155,7 +155,7 @@ function extraLine(t, key) {
 }
 
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
-export function figureFor(t, key) {
+export function figureFor(t, key, max = BAR_MAX) {
   if (key === 'win') {
     if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
@@ -173,16 +173,16 @@ export function figureFor(t, key) {
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
     // 平均が出せない(v が無い)ときは「(6回平均)」と書かない・中身が空の札も出さない
     const pill = v != null && span ? `<span class="pill pill--data">${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}${yearly ? '年' : '回'}平均)</span>` : '';
-    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v, BAR_MAX.avg)}`;
+    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v, max.avg)}`;
   }
   // 前回の差枚順: 前回の差枚を右上に大きく、呼び名は「前回の差枚 日付」
   if (!t.last) return '<span class="pill">前回の差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(lv);
-  return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>${barHtml('diff', finiteOrNull(lv))}`;
+  return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>${barHtml('diff', finiteOrNull(lv), max.day)}`;
 }
 
-function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
+function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax = BAR_MAX) {
   const number = numbers[t.store.slug];
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
@@ -194,7 +194,8 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg') {
     // 値が無い店には順位の札を付けない
     rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
     lastLabel: lastLabelFor(t),
-    figure: figureFor(t, sortKey) ?? undefined,
+    figure: figureFor(t, sortKey, barMax) ?? undefined,
+    barMax,
     last: t.last,
     recent: t.recent,
     summary: '', // どの並び順でも、カードの表示は同じ(前回の差枚と過去の平均・勝率はカードにすでに出ている)
@@ -238,7 +239,9 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       cardsBox.innerHTML = '';
       // 並び順の値がある店だけカードにする。値が無い店(差枚が未取得・記録なし)は下に店名だけまとめる
       const withValue = sorted.filter((t) => sortValue[key](t) != null);
-      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key)), storeCard);
+      // メーターの端は、この一覧の一番いい数値(前回・平均それぞれ)
+      const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) };
+      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax)), storeCard);
       cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => t.store.name)));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;

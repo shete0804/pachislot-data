@@ -92,6 +92,12 @@ export function miniBars(recs) {
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
 // 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(端は BAR_MAX 枚)、rate: 左端を0%にして伸びる棒
 export const BAR_MAX = { day: 2000, avg: 1000 }; // 1日の差枚は大きく振れるので、平均の2倍を端にする
+// 一覧のメーターの端: 出ている中の一番いい数値を100%にする(プラスが1件も無ければ、ふれ幅の一番大きい値)
+export function barPeak(values) {
+  const n = values.filter((v) => v != null && v !== '' && Number.isFinite(Number(v))).map(Number);
+  const top = Math.max(0, ...n);
+  return top || Math.max(1, ...n.map(Math.abs));
+}
 const halfWidth = (n, max) => (n === 0 ? 0 : Math.max((Math.min(Math.abs(n) / max, 1) * 50), 2)).toFixed(1); // 0でない値は、短くても見える長さにする
 export function barHtml(kind, v, max = BAR_MAX.day) {
   if (v == null || v === '' || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>'; // 空文字は Number('')=0 で「0の棒」になるので値なし扱い
@@ -116,12 +122,12 @@ export function gaugeRate(valued, wins, none = '未取得', per = '日') {
 
 // 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)
 // key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
-function restHtml(recs, unit, last, key) {
+function restHtml(recs, unit, last, key, max = BAR_MAX) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : '', last ? '未取得' : '該当なし'));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', BAR_MAX.avg));
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : '', last ? '未取得' : '該当なし', max.day));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', max.avg));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '未取得' : '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
@@ -165,7 +171,7 @@ export function storeCard(card) {
       </div>
       <div class="card__side">${right}</div>
     </div>
-    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit)))}
+    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey, card.barMax) : recentHtml(card.recent || [], unit)))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
@@ -181,7 +187,7 @@ export function storeCard(card) {
     ${band}
     ${body}
     ${card.extra || ''}
-    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit)))}
+    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey, card.barMax) : recentHtml(card.recent || [], unit)))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }

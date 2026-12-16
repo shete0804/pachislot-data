@@ -920,3 +920,10 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .cal-divider { height: 0; margin: 14px 0 12px; border-top: 3px solid var(--line, #ddd); }
 
 .gauge__bar--rate::after { left: 0; margin-left: 0; } /* 勝率はマイナスが無いので、黒い線は左端(0%) */
+
+/* ランキングのカード左: 補足(回数・日数)は名前の横にかっこ。棒は左の枠の幅いっぱい。375pxで横にはみ出さない */
+.card__lead { max-width: 132px; box-sizing: border-box; }
+.card__lead .lead-label { overflow-wrap: anywhere; }
+.card__lead .lead-sub { display: inline; font-size: 10px; font-weight: normal; color: var(--sub); }
+.card__lead .gauge__bar { min-width: 0; margin-top: 4px; }
+.card__figure > .gauge__bar { max-width: 220px; }

@@ -1,7 +1,7 @@
 // ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
 // 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
 import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
-import { barHtml, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, storeCard } from './components.js';
+import { barHtml, barPeak, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
 import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
@@ -38,23 +38,23 @@ const SORT_LABEL = { avg: '差枚が多い順', win: '勝率が高い順', g: '�
 const gText = (v) => `${Math.round(Number(v)).toLocaleString('ja-JP')}G`;
 const noneNum = '<span class="big-num" style="font-size:16px">未取得</span>';
 const gaugeG = (v) => `<div class="gauge">${gaugeHead('平均G', '')}<b class="gauge__num${okNum(v) ? '' : ' gauge__num--none'}">${okNum(v) ? gText(v) : '未取得'}</b></div>`;
-function figureOf(item, key) {
+function figureOf(item, key, peak) {
   const { row } = item;
   if (key === 'win') {
     return item.win == null ? noneNum
       : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">${item.winCount}勝/${item.unitCount}台</span>${barHtml('rate', item.win * 100)}`;
   }
   if (key === 'g') return `${okNum(row.avg_g) ? `<span class="big-num">${gText(row.avg_g)}</span>` : noneNum}<span class="pill pill--data">平均G</span>`;
-  return `${okNum(row.avg_diff) ? diffNumberHtml(row.avg_diff) : noneNum}<span class="pill pill--data">平均差枚</span>${barHtml('diff', row.avg_diff)}`;
+  return `${okNum(row.avg_diff) ? diffNumberHtml(row.avg_diff) : noneNum}<span class="pill pill--data">平均差枚</span>${barHtml('diff', row.avg_diff, peak)}`;
 }
-function belowOf(item, key) {
+function belowOf(item, key, peak) {
   const parts = [];
-  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, ''));
+  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, '', '未取得', peak));
   if (key !== 'win') parts.push(gaugeRate(item.win == null ? 0 : item.unitCount, item.winCount, '未取得', '台'));
   if (key !== 'g') parts.push(gaugeG(item.row.avg_g));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
-const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
+const card = (item, numbers, sortKey, pref, ranked, peak) => {
   const { store, rank } = item;
   const number = numbers[store.slug];
   return storeCard({
@@ -64,8 +64,8 @@ const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
     name: store.name,
     area: store.ward,
     compact: true,
-    figure: figureOf(item, sortKey),
-    below: belowOf(item, sortKey),
+    figure: figureOf(item, sortKey, peak),
+    below: belowOf(item, sortKey, peak),
   });
 };
 
@@ -151,7 +151,7 @@ export function latestDayList(list) {
       // 値のある店だけカードにする。値が無い店(差枚を公開しない店・まだ取れていない店)は、カードを並べず下に店名だけまとめる
       const withValue = sorted.filter((item) => get(item) != null);
       const noValue = sorted.filter((item) => get(item) == null);
-      moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length));
+      moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length, barPeak(items.map(diff))));
       cardsBox.append(...noDataBox(noValue.map((i) => i.store.name)));
     };
     list.querySelector('.chips').addEventListener('click', (event) => {

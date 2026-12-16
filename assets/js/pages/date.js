@@ -2,7 +2,7 @@
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
-import { moreList, noDataBox, storeCard } from '../components.js';
+import { barPeak, moreList, noDataBox, storeCard } from '../components.js';
 import { SORT_NOTE, figureFor, groupGrade, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
@@ -251,7 +251,7 @@ function readHash() {
   return { tab: TABS.find((t) => t.key === tabKey) || TABS[0], key };
 }
 
-function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent') {
+function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent', barMax) {
   const number = numbers[t.store.slug];
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
@@ -263,7 +263,8 @@ function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent') 
     // 値が無い店には順位の札を付けない
     rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
     lastLabel: lastLabelFor(t),
-    figure: figureFor(t, sortKey) ?? undefined,
+    figure: figureFor(t, sortKey, barMax) ?? undefined,
+    barMax,
     last: t.last,
     recent: t.recent,
     compact: true,
@@ -349,7 +350,8 @@ async function render() {
       cardsBox.innerHTML = '';
       // 並び順の値がある店だけカードにする。値が無い店(差枚が未取得・記録なし)は下に店名だけまとめる
       const withValue = sorted.filter((t) => sortValue[sortKey](t) != null);
-      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey)), storeCard);
+      const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) }; // メーターの端は一覧の一番いい数値
+      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey, barMax)), storeCard);
       cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[sortKey](t) == null).map((t) => t.store.name)));
       list.querySelector('.sort-note').textContent = `${pref} ${targets.length}店・${SORT_NOTE[sortKey]}`;
     };

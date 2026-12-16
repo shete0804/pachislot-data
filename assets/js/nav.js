@@ -61,12 +61,6 @@ login.removeAttribute('aria-current');
 login.href += '#login';
 login.innerHTML = '<span aria-hidden="true">🔑</span><span>ログイン</span>';
 menu.append(login);
-// これまでの画面(サイト直下の classic.html)。どの階層のページでも合うよう、このファイルの場所から解決する
-const classic = document.createElement('a');
-// 作業場所(…/v2/assets/js)なら3つ上、公開の場所(…/assets/js)なら2つ上がサイト直下
-classic.href = new URL(import.meta.url.includes('/v2/') ? '../../../classic.html' : '../../classic.html', import.meta.url).href;
-classic.innerHTML = '<span aria-hidden="true">↩</span><span>これまでの画面</span>';
-menu.append(classic);
 
 const opener = document.createElement('button');
 opener.type = 'button';
