@@ -1,4 +1,4 @@
-// お気に入り。classic.html と同じ Supabase の favorites 表(user_id, slug)を読み書きする。端末内には持たない。
+// お気に入り。classic.html と同じ Supabase (supabase) の favorites 表(user_id, slug)を読み書きする。端末内は読み込み失敗時のフォールバックだけ。
 import { client, email } from './auth.js';
 
 export const loggedIn = Boolean(email);
@@ -15,9 +15,28 @@ function unwrap({ data, error }) {
   return data;
 }
 
+// 端末内の控え。正本は Supabase。読み込みに失敗した時の表示用だけに使う
+const CACHE_KEY = 'favorites_cache';
+function readCache() {
+  try {
+    const list = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+function writeCache(slugs) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(slugs)); } catch { /* 保存できない環境では控えない */ }
+}
+
 export async function fetchFavorites() {
-  const { rows, userId } = await table();
-  return unwrap(await rows().select('slug').eq('user_id', userId)).map((r) => r.slug);
+  try {
+    const { rows, userId } = await table();
+    const slugs = unwrap(await rows().select('slug').eq('user_id', userId)).map((r) => r.slug);
+    writeCache(slugs);
+    return slugs;
+  } catch (error) {
+    console.error(error);
+    return readCache();
+  }
 }
 
 export async function setFavorite(slug, on) {
@@ -25,6 +44,8 @@ export async function setFavorite(slug, on) {
   unwrap(await (on
     ? rows().insert({ user_id: userId, slug })
     : rows().delete().eq('user_id', userId).eq('slug', slug)));
+  const cached = readCache().filter((s) => s !== slug);
+  writeCache(on ? [...cached, slug] : cached);
 }
 
 // 店ページの☆ボタン。ログインしていない人が押すとマイページ(ログイン)へ

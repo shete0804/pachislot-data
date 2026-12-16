@@ -66,7 +66,7 @@ function favoriteRow(store, number) {
   const anniv = store.anniversary_date;
   const left = daysUntil(store);
   const when = left !== null
-    ?`<b>${left === 0 ? '今日' : `あと${left}日`}</b><small>周年日 ${slashDate(anniv)}</small>`
+    ? `<b>${left === 0 ? '今日が周年' : `次の周年まであと${left}日`}</b><small>周年日 ${slashDate(anniv)}</small>`
     : '';
   const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml(`${store.pref || ''} ${store.ward || ''}`)}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
