@@ -336,8 +336,12 @@ async function load(box) {
   let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull;
   const real = realIndex[number];
   if (!days.length) {
-    // データが無い店は、店舗情報を上のままにする
-    app.append(box);
+    // データが無い店も、周年日・特定日と店舗情報のカードは店名の直下(メッセージより上)に置く
+    // (以前は box を末尾へ動かしていたため、カードより下に回って「要約の直後」の並びが崩れた)
+    const cardsHere = [...app.querySelectorAll(':scope > .card[data-card]')];
+    for (const c of cardsHere) {
+      try { box.before(c); } catch (error) { console.error(error); }
+    }
     box.innerHTML = '<p class="state">この店のデータがありません</p>';
     await showNearby(box, slug, numbers);
     return;
