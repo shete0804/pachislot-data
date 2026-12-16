@@ -36,8 +36,8 @@ export async function latestTabLabel() {
 const SORTS_DAY = [['avg', '差枚順'], ['win', '勝率順'], ['g', '平均G順']];
 const SORT_LABEL = { avg: '差枚が多い順', win: '勝率が高い順', g: '平均Gが多い順' };
 const gText = (v) => `${Math.round(Number(v)).toLocaleString('ja-JP')}G`;
-const noneNum = '<span class="big-num" style="font-size:16px">未取得</span>';
-const gaugeG = (v) => `<div class="gauge">${gaugeHead('平均G', '')}<b class="gauge__num${okNum(v) ? '' : ' gauge__num--none'}">${okNum(v) ? gText(v) : '未取得'}</b></div>`;
+const noneNum = '<span class="big-num" style="font-size:16px">該当なし</span>';
+const gaugeG = (v) => `<div class="gauge">${gaugeHead('平均G', '')}<b class="gauge__num${okNum(v) ? '' : ' gauge__num--none'}">${okNum(v) ? gText(v) : '該当なし'}</b></div>`;
 function figureOf(item, key, peak) {
   const { row } = item;
   if (key === 'win') {
@@ -49,8 +49,8 @@ function figureOf(item, key, peak) {
 }
 function belowOf(item, key, peak) {
   const parts = [];
-  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, '', '未取得', peak));
-  if (key !== 'win') parts.push(gaugeRate(item.win == null ? 0 : item.unitCount, item.winCount, '未取得', '台'));
+  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, '', '該当なし', peak));
+  if (key !== 'win') parts.push(gaugeRate(item.win == null ? 0 : item.unitCount, item.winCount, '該当なし', '台'));
   if (key !== 'g') parts.push(gaugeG(item.row.avg_g));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
