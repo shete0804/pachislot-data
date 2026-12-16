@@ -31,6 +31,9 @@ export function lockedNewMachineCard(counts) {
 const rate = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Math.round(Number(v))}%`);
 const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
 
+// 勝率の書き方(仕様書 A-2)「n%(n勝/n台)」。勝ち台数(w)と延べ台数(n)がデータにあるときだけ括弧を付ける(新台は台数ベースなので分母は台)
+const rateWith = (v, w, n) => (rate(v) !== '該当なし' && Number.isFinite(Number(w)) && Number(n) > 0 && w !== null && w !== '' ? `${rate(v)}<small>(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));
+
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {
   if (!full?.list?.length) return '';
@@ -39,7 +42,7 @@ export function newMachineCard(full) {
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
     `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${Number.isFinite(Number(m.days)) && m.days !== null && m.days !== '' ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
     `${mai(m.avg)}<small>店平均 ${m.storeAvg == null ? '該当なし' : signedMai(m.storeAvg)}</small>`,
-    `${rate(m.win)}<small>店平均 ${rate(m.storeWin)}</small>`,
+    `${rateWith(m.win, m.winCount, m.unitDays)}<small>店平均 ${rateWith(m.storeWin, m.storeWinCount, m.storeUnitDays)}</small>`,
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';
   const asof = md(full.asof); // 日付が読めないとき「(該当なしまで…」にしない(日付の部分だけ省く)
