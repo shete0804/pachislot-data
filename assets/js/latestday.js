@@ -56,7 +56,7 @@ const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
 
 // list の中身を描く関数 render(pref) を返す。後から呼んだ分が勝つ
 export function latestDayList(list) {
-  const numbersPromise = fetchStoreNumbers();
+  const numbersPromise = Promise.resolve().then(fetchStoreNumbers).catch(() => ({})); // 台番号は付随情報。失敗しても一覧は描く
   let seq = 0;
   return async function render(pref) {
     const mine = ++seq;
@@ -83,7 +83,7 @@ export function latestDayList(list) {
       document.getElementById('retry').addEventListener('click', () => render(pref));
       return;
     }
-    const numbers = await numbersPromise;
+    const numbers = (await numbersPromise) ?? {};
     if (mine !== seq) return; // 読み込み中に県を切り替えた
 
     if (!date) { // 最新日が取れないとき「NaN/NaN」にせず、空と同じ文言
