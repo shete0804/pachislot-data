@@ -430,7 +430,7 @@ function holders(index, ids, pref) {
   return index.stores.filter((s) => s.pref === pref).map((store) => {
     const machines = [];
     for (let i = 0; i < store.units.length; i += 2) {
-      if (wanted.has(store.units[i])) machines.push({ name: index.machines[store.units[i]].name, count: store.units[i + 1] });
+      if (wanted.has(store.units[i]) && index.machines[store.units[i]] && Number(store.units[i + 1]) > 0) machines.push({ name: index.machines[store.units[i]].name, count: store.units[i + 1] });
     }
     machines.sort((a, b) => b.count - a.count);
     return { store, machines, total: machines.reduce((sum, m) => sum + m.count, 0) };
@@ -450,7 +450,7 @@ async function renderMachines() {
     return;
   }
   if (mine !== seq) return;
-  const pref = prefSelect.value;
+  const pref = prefSelect.value || [...prefSelect.options].map((o) => o.value).find(Boolean) || ''; // 県が空でも「・0店」にしない
   const items = mode === 'series' ? index.series : index.machines.map((m, i) => ({ name: m.name, ids: [i] }));
   const chosen = items.find((item) => item.name === param('m'));
 

@@ -387,17 +387,27 @@ async function load(box) {
   });
   // 店舗情報・周年日・特定日のカードは、tiles() の直後の info-grid(タブより上)へ入れる
   // 店舗情報(アクセス・台数・朝の入場)は閉じた状態で info-grid の直後(タブの上)へ。住所と地図は見出し下に移すので表から外れる(showHoursCard)
+  // 2026-12-17 店ページ上部配置: 移す処理は box.innerHTML の直後(同期)に行い、1枚の失敗で残りが下に残らないよう
+  // カードごとに try で囲む。info-grid が無い・カードが無い場合も落とさない(周年日・特定日と店舗情報は要約の直後・タブ中身より上)
+  const grid = box.querySelector('.info-grid');
   const dataCard = infoCards.find((c) => c.dataset.card === 'data');
-  box.querySelector('.info-grid').append(...infoCards.filter((c) => c !== dataCard));
-  if (dataCard) {
-    const details = document.createElement('details');
-    details.className = 'card store-info';
-    details.innerHTML = '<summary class="store-info__summary">🏪 店舗情報</summary>';
-    details.append(dataCard.querySelector('.card__body'));
-    dataCard.remove();
-    box.querySelector('.info-grid').after(details);
+  for (const c of infoCards.filter((x) => x !== dataCard)) {
+    try { if (grid && !grid.contains(c)) grid.append(c); } catch (error) { console.error(error); }
   }
-  infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
+  try {
+    const dataBody = dataCard?.querySelector('.card__body');
+    if (grid && dataCard && dataBody) {
+      const details = document.createElement('details');
+      details.className = 'card store-info';
+      details.innerHTML = '<summary class="store-info__summary">🏪 店舗情報</summary>';
+      details.append(dataBody);
+      dataCard.remove();
+      grid.after(details);
+    }
+  } catch (error) { console.error(error); }
+  try {
+    infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
+  } catch (error) { console.error(error); }
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
   lateLoading.then((late) => {
     [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull] = late;

@@ -27,7 +27,7 @@ function write(list) {
 // 全角・マイナス記号・カンマ・+ を許して整数にする。読めなければ null
 export function parseDiff(text) {
   const s = String(text ?? '').normalize('NFKC').replace(/[−‐ー―]/g, '-').replace(/[,\s]/g, '').replace(/枚$/, '');
-  return /^[+-]?\d+$/.test(s) ? Number(s) : null;
+  return /^[+-]?\d+$/.test(s) ? Number(s) + 0 : null; // "-0" は 0 にする
 }
 
 const validDate = (iso) => {
@@ -71,7 +71,7 @@ function tally(list) {
   const wins = list.filter((e) => e.diff > 0).length; // 店ページの勝率と同じ数え方(0枚は勝ちにしない)
   const total = list.reduce((s, e) => s + e.diff, 0);
   if (!list.length) return { n: 0, wins: 0, rate: null, total: 0, avg: null }; // 0件で NaN にしない
-  return { n: list.length, wins, rate: Math.round((100 * wins) / list.length), total, avg: Math.round(total / list.length) };
+  return { n: list.length, wins, rate: Math.round((100 * wins) / list.length), total, avg: Math.round(total / list.length) + 0 }; // -0 を「-0枚」と出さない
 }
 
 // → { all, stores: [{ key, name, no, ...tally }(合計差枚の多い順)], patterns: [{ group, label, ...tally }(区分順) ] }

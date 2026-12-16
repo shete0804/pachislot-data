@@ -241,7 +241,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
       + paywallBox('90日以上の台番の詳細を見る')
     : null;
   // 台番号の生データは直近30日ほどしか無い。選んだ期間より少ない時は、実際の日数を書く(仕様書 A-7)
-  const actual = Math.min(period, Object.keys(days).length);
+  const actual = Object.keys(days).sort().slice(-period).filter((d) => unitsOf(days, d).length > 0).length; // 表(unitTotals)と同じ「直近 period 日のうち台のある日」だけ数える
   // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: どの期間でも実際の日数だけを同じ形で書く
   const note = actual > 0 ? `<p class="state">${actual}日分</p>` : ''; // 0日のとき「0日分」と、下の「台番ごとのデータがありません」が食い違わない
   // グラフ: 台番ごと・末尾ごとの1台1日の平均差枚(差枚のある台だけ)

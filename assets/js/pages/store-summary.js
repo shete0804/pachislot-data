@@ -85,7 +85,8 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
-  const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
+  // 3日未満は判定しない(下の末尾表の「該当なし」と同じ。1日だけで「S 100%」と出さない)
+  const tail = tails[0] && tailDays >= 3 && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
   const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料', '')}</b><span class="tile__sub">&nbsp;</span></div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -222,7 +223,7 @@ const tailRankCell = (n, days) => (!(days >= 3) || !Number.isFinite(Number(n)) ?
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
   dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)
   + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="aim">周年日・特定日の狙い目を見る</button></div>'
-  + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="daiban">台番別の累計を見る</button></div>');
+  + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="daiban">台番の詳細を見る</button></div>');
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);
