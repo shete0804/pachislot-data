@@ -115,7 +115,7 @@ export function gaugeDiff(label, v, sub, none = '未取得', max = BAR_MAX.day) 
   return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w}%"></i></span></div>`;
 }
 export function gaugeRate(valued, wins, none = '未取得', per = '日') {
-  if (!valued) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
+  if (!valued || !Number.isFinite(Number(wins))) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const rate = Math.round((wins / valued) * 100);
   return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}${per}`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
 }
