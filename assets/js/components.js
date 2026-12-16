@@ -1,5 +1,5 @@
 // アノスロ型の店カード・順位札・もっと見る
-import { escapeHtml, gradeBadge, realTag, signedMai, slashDate } from './format.js';
+import { NO_DATA, escapeHtml, gradeBadge, realTag, signedMai, slashDate } from './format.js';
 import { strengthGrade } from './rank.js';
 
 export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
@@ -122,18 +122,27 @@ export function gaugeRate(valued, wins, none = '未取得', per = '日') {
 
 // 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)
 // key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// 前回の日付の見せ方。周年(unit='年')は月日を書かず年だけ(仕様: 周年カードに月日は書かない)。日付が読めない時は空
+export const lastDateText = (last, unit, withYear = false) => {
+  if (!last || !last.date) return '';
+  const iso = String(last.date);
+  if (unit === '年') return /^\d{4}-/.test(iso) ? `${iso.slice(0, 4)}年` : '';
+  const s = slashDate(iso);
+  if (s === NO_DATA) return '';
+  return withYear ? s : s.replace(/^\d{4}\//, '');
+};
 function restHtml(recs, unit, last, key, max = BAR_MAX) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : '', last ? '未取得' : '該当なし', max.day));
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', last ? '未取得' : '該当なし', max.day));
   if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', max.avg));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '未取得' : '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
-  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '未取得' : '該当なし')}</b>${last ? `<small class="recent-sample">(${slashDate(last.date)})</small>` : ''}</div>`;
+  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '未取得' : '該当なし')}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
   return lastLine + recentBody(recs, unit);
 }
 function recentBody(recs, unit) {
@@ -160,7 +169,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
+      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
