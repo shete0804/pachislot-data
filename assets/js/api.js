@@ -257,10 +257,10 @@ export const fetchMemberPlus = (prefNo) => memberFile(`plus/${prefNo}.json`);
 // 穴場(勝率が高く平均Gが少ない店)の全順位(形は v2_build/hole_rank.py)
 export const fetchMemberHole = (prefNo) => memberFile(`hole/${prefNo}.json`);
 
-// ランキング3位以内の有料3項目(強い機種・強い末尾・直近6回の勝ち負け。形は v2_build/top3.py)
+// ランキング3位以内の有料2項目(強い機種・強い末尾。形は v2_build/top3.py)
 export const fetchMemberTop3 = (number) => memberFile(`top3/${number}.json`);
 
-// その有料3項目がある店の番号(公開。数字は入っていない。枠を出す店かの判定だけに使う)。読めなければ空
+// その有料2項目がある店の番号(公開。数字は入っていない。枠を出す店かの判定だけに使う)。読めなければ空
 export async function fetchTop3Stores() {
   try {
     const res = await fetch(new URL('../rank/top3.json', import.meta.url));

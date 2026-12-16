@@ -92,11 +92,11 @@ export function miniBars(recs) {
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
 // 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(端は BAR_MAX 枚)、rate: 左端を0%にして伸びる棒
 export const BAR_MAX = { day: 2000, avg: 1000 }; // 1日の差枚は大きく振れるので、平均の2倍を端にする
-// 一覧のメーターの端: 出ている中の一番いい数値を100%にする(プラスが1件も無ければ、ふれ幅の一番大きい値)
+// 一覧のメーターの端: 出ている中で一番大きい数値(プラス・マイナスの大きい方)を100%にする。
+// プラスだけで決めると、最高が+20枚の一覧で -166枚も +20枚も同じ満タンになる
 export function barPeak(values) {
-  const n = values.filter((v) => v != null && v !== '' && Number.isFinite(Number(v))).map(Number);
-  const top = Math.max(0, ...n);
-  return top || Math.max(1, ...n.map(Math.abs));
+  const n = values.filter((v) => v != null && v !== '' && Number.isFinite(Number(v))).map((v) => Math.abs(Number(v)));
+  return Math.max(1, ...n);
 }
 const halfWidth = (n, max) => (n === 0 ? 0 : Math.max((Math.min(Math.abs(n) / max, 1) * 50), 2)).toFixed(1); // 0でない値は、短くても見える長さにする
 export function barHtml(kind, v, max = BAR_MAX.day) {
