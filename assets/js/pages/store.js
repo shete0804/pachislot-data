@@ -437,7 +437,13 @@ async function load(box) {
       ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
-    loadUnitTotals(box.querySelector('#unit-totals-host'), slug, days, eventPatterns(store).join('、'), tailDays(tailFull));
+    const unitHost = box.querySelector('#unit-totals-host');
+    loadUnitTotals(unitHost, slug, days, eventPatterns(store).join('、'), tailDays(tailFull)).catch((error) => { // 台番ファイルの読み込み失敗で「読み込み中…」のまま固まらない・未処理の失敗にしない
+      console.error(error);
+      if (unitHost) unitHost.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
+      const mh = document.getElementById('tail-matrix-host');
+      if (mh && mh.querySelector('.state')) mh.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
+    });
   }).catch((error) => {
     console.error(error);
     for (const key of ['aim', 'kishu', 'daiban']) {

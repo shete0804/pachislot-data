@@ -107,12 +107,16 @@ async function load(app, number) {
     // 台番の取得に失敗しても、上の全体の数字は残す(下は「データなし」)
     const rows = recent ? await fetchDayUnits(slug, date).catch(() => null) : null;
     // 日別の報告が取れなかった日は、台番のデータから勝ち台数・台数・総差枚を数える(「該当なし」のままにしない)
-    if (rows?.length && !hasNoDiff(rows) && (wins == null || wins === '' || units == null || units === '')) {
+    const missing = (v) => v == null || v === '' || !Number.isFinite(Number(v));
+    if (rows?.length && !hasNoDiff(rows) && (missing(wins) || missing(units) || missing(total))) {
       const ds = rows.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))).map((u) => Number(u.diff));
       if (ds.length) {
-        wins = ds.filter((v) => v > 0).length;
-        units = ds.length;
-        if (total == null || total === '') total = ds.reduce((s, v) => s + v, 0);
+        // 勝ち台数と台数は組で入れ替える(片方だけ置くと勝率が食い違う)。総差枚だけ欠けた日も台番の合計で埋める
+        if (missing(wins) || missing(units)) {
+          wins = ds.filter((v) => v > 0).length;
+          units = ds.length;
+        }
+        if (missing(total)) total = ds.reduce((s, v) => s + v, 0);
       }
     }
     parts.push(totalCard(day, wins, units, total, prev), bestCard(best));

@@ -43,9 +43,10 @@ export async function fetchFavorites({ strict = false } = {}) {
 
 export async function setFavorite(slug, on) {
   const { rows, userId } = await table();
-  unwrap(await (on
+  const result = await (on
     ? rows().insert({ user_id: userId, slug })
-    : rows().delete().eq('user_id', userId).eq('slug', slug)));
+    : rows().delete().eq('user_id', userId).eq('slug', slug));
+  if (!(on && result.error && result.error.code === '23505')) unwrap(result); // 別の端末で登録済み(重複)なら登録済みとして扱い、「保存できません」にしない
   const cached = readCache().filter((s) => s !== slug);
   writeCache(on ? [...cached, slug] : cached);
 }

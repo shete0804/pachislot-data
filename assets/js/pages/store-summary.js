@@ -165,7 +165,7 @@ function periodTable(head, report, key, rankOf) {
     const base = bestCounts(report, 180);
     rows.forEach((row, i) => row.push(rankOf(maps[2].get(names[i]) || 0, base.days)));
     // 仕様書 A-7(T288): 見出しは実際の日数を書く(180日に満たない店は「N日分」)
-    heads.push(base.days >= 180 ? 'ランク(180日)' : `ランク(${base.days}日分)`);
+    heads.push(!(base.days > 0 && base.days < 180) ? 'ランク(180日)' : `ランク(${base.days}日分)`);
   }
   // 仕様書 A-6(T297): 表と同じ30日の回数(無料の列)を棒グラフでも見られるようにする(上位10件)
   const top = names.slice(0, 10).map((name) => [name, at(name, 0)]);

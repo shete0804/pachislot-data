@@ -146,23 +146,10 @@ export function sortTargets(targets, key) {
   }).map(([t]) => t);
 }
 
-// 並び替えの値の1行(平均差枚順のときは出さない)。値が無い店は「該当なし」
-function extraLine(t, key) {
-  if (key === 'recent') {
-    const v = t.last?.avg_diff;
-    // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の差枚 <b class="recent-num">該当なし</b>`;
-    return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
-  }
-  // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
-  // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
-  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
-}
-
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
 export function figureFor(t, key, max = BAR_MAX) {
   if (key === 'win') {
-    if (t.winRate == null) return NONE_NUM; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「該当なし」)
+    if (t.winRate == null) return NONE_NUM; // 勝率の欄に「差枚」と書かない(値なしは「該当なし」)
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
   }
   if (key === 'avg') {
@@ -185,7 +172,7 @@ export function figureFor(t, key, max = BAR_MAX) {
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? NONE_NUM : diffNumberHtml(lv);
   const lastDateRaw = t.anniv ? lastDateText(t.last, '年') : (String(t.last.date ?? '').startsWith(`${new Date().getFullYear()}-`) ? slashDate(t.last.date).replace(/^\d+\//, '') : slashDate(t.last.date));
-  const lastDate = lastDateRaw === '該当なし' ? '' : lastDateRaw; // 日付が欠けた行で「前回 該当なし」と日付欄に出さない // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
+  const lastDate = lastDateRaw === '該当なし' ? '' : lastDateRaw; // 日付が無い行で「前回 該当なし」と日付欄に出さない // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
   return `${big}<span class="pill pill--data">前回${lastDate ? ` ${lastDate}` : ''}</span>${barHtml('diff', finiteOrNull(lv), max.day)}`;
 }
 
