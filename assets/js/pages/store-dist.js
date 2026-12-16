@@ -37,7 +37,7 @@ function body(dist, period) {
   const max = Math.max(1, ...bins); // 全部0台でも幅が NaN% にならない
   return `${tiles(RATES.map(([, key]) => percent(dist[key], dist.units)))}
     ${list(bins.slice(0, BINS.length).map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n.toLocaleString('ja-JP')}台</small>`)).join(''))}
-    <p class="data-note">${(() => { const d = Number.isFinite(Number(dist.days)) ? Number(dist.days) : 0; return period === 'all' ? `全期間の${d}日分` : (d < period ? `${d}日分` : `直近${period}日`); })()}・延べ${(Number(dist.units) || 0).toLocaleString('ja-JP')}台</p>`;
+    <p class="data-note">${(() => { const d = Number(dist.days); if (!(d > 0)) return period === 'all' ? '全期間' : `直近${period}日`; return period === 'all' ? `全期間の${d}日分` : (d < period ? `${d}日分` : `直近${period}日`); })()}・延べ${(Number(dist.units) || 0).toLocaleString('ja-JP')}台</p>`;
 }
 
 // 日別の差枚の配列から、1000枚刻み(両端はまとめる)の件数を数え、横棒のHTMLを返す。数でない値は数えない

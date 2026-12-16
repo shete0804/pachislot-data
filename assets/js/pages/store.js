@@ -60,7 +60,8 @@ function plusAvg(recs) {
 
 function recentCard(days, span = DEFAULT_SPAN) {
   const rows = days.filter((r) => r.date >= sinceOf(span));
-  const title = `📊 ${rows.length ? spanLabelActual(span, rows.length) : spanLabel(span)}の成績`; // 0日のとき「0日分の成績」と、下の「直近180日のデータがありません」が食い違わない
+  const valuedDays = rows.filter((r) => value(r) !== null).length; // 見出しの日数も勝率の分母と同じ「差枚が取れた日」で数える(見出しと(n勝/n日)がずれない)
+  const title = `📊 ${valuedDays ? spanLabelActual(span, valuedDays) : rows.length ? spanLabelActual(span, rows.length) : spanLabel(span)}の成績`; // 0日のとき「0日分の成績」と、下の「直近180日のデータがありません」が食い違わない
   if (!rows.length) return card('data', 'recent', title, `${spanTabs(span)}<p class="state">${spanLabel(span)}のデータがありません</p>`);
   const wins = rows.filter((r) => value(r) > 0).length;
   const valuedCount = rows.filter((r) => value(r) !== null).length; // 差枚が取れていない日は勝率の日数に入れない
