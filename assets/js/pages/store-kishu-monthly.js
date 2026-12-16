@@ -29,8 +29,9 @@ export function renderKishuMonthly(rows) {
   const { months, byMachine } = kishuMonthlyTotals(rows);
   if (!byMachine.size) return `<p class="muted">${NO_DATA}</p>`;
   const list = [...byMachine].map(([machine, m]) => ({
-    machine, m, total: [...m.values()].reduce((a, v) => a + (v ?? 0), 0),
-  })).sort((a, b) => b.total - a.total);
+    machine, m, total: [...m.values()].some((v) => v !== null && v !== undefined) // 全部の月が数なしの機種は合計を「±0枚」にせず「該当なし」にする
+      ? [...m.values()].reduce((a, v) => a + (v ?? 0), 0) : null,
+  })).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity) || String(a.machine).localeCompare(String(b.machine), 'ja')); // 合計なしは最後(-Infinity 同士の引き算 NaN も避ける)
   const cell = (v) => {
     if (v === null || v === undefined) return `<td class="num">${NO_DATA}</td>`;
     const cls = v > 0 ? ' plus' : v < 0 ? ' minus' : '';

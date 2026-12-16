@@ -172,7 +172,7 @@ const dayBars = (report, dates, kind) => {
   const max = Math.max(...counts, 1);
   const label = kind === 'tail' ? '強い末尾' : '優秀機種';
   return `<div class="best-bars" role="img" aria-label="日ごとの${label}の数(直近${shown.length}日分)">${counts.map((n, i) =>
-    `<span class="best-bars__col" title="${shown[i]}: ${n}件"><i style="height:${Math.round((n / max) * 100)}%"></i></span>`).join('')}</div>
+    `<span class="best-bars__col" title="${slashDate(shown[i])}: ${n}件"><i style="height:${Math.round((n / max) * 100)}%"></i></span>`).join('')}</div>
   <p class="data-note">日ごとの${label}の数(${slashDate(shown[0])}〜${slashDate(shown[shown.length - 1])}、${shown.length}日分。最大は${max}件)</p>`;
 };
 const dayPicker = (report, kind = 'machine') => {

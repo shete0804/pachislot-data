@@ -28,7 +28,9 @@ export async function latestTabLabel() {
   if (!date) return null;
   const y = new Date();
   y.setDate(y.getDate() - 1);
-  return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(parseDate(date)) };
+  const when = parseDate(date);
+  if (Number.isNaN(when.getTime())) return null; // 日付の形が崩れていてもタブに「最新 該当なし」を出さない(一覧側と同じ扱い)
+  return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(when) };
 }
 
 // 右上の大きい値: 直近6回平均差枚順・前回平均差枚順は「その日の差枚」、勝率順は「その日の勝率」
