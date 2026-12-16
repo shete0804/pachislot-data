@@ -2,7 +2,7 @@
 // rows = [{date: 'YYYY-MM-DD', diff: 差枚, units?: 台数}] (選んだ機種の1日ぶんの行)。ここではデータを読まない(配線は別作業)。
 import { escapeHtml, signedMai } from '../format.js';
 
-const NONE = 'データなし';
+const NONE = '該当なし'; // 仕様書 A-3
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -37,7 +37,7 @@ function table(title, labels, groups) {
     const cls = s.avg > 0 ? ' plus' : s.avg < 0 ? ' minus' : '';
     return `<tr${i === best ? ' class="best"' : ''}><th scope="row">${escapeHtml(label)}</th>`
       + `<td class="num${cls}">${escapeHtml(signedMai(Math.round(s.avg)))}</td>`
-      + `<td class="num">${Math.round(s.win * 100)}%</td><td class="num">${s.n}日</td></tr>`;
+      + `<td class="num">${Math.round(s.win * 100)}%<small>(${Math.round(s.win * s.n)}勝/${s.n}日)</small></td><td class="num">${s.n}日</td></tr>`; // 仕様書 A-2: 勝率は「n%(n勝/n日)」
   }).join('');
   return `<section class="kishu-reverse-block"><h4>${escapeHtml(title)}</h4>`
     + `<div class="table-scroll" style="overflow-x:auto"><table class="kishu-reverse">`
