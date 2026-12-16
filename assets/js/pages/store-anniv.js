@@ -39,7 +39,7 @@ export function annivStats(days) {
     const rows = (day.machines || []).filter((m) => !m.is_variety && Number(m.unit_count) >= MIN_UNITS && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff))); // 非数の差枚を混ぜて平均が NaN→「+0枚」にならないようにする(仕様書 A-3)
     // 全部±1以内の日は枚数が無い
     if (rows.some((m) => Math.abs(m.avg_diff) > 1)) {
-      for (const m of rows) add(machines, m.machine_name, date, Number(m.avg_diff) * Number(m.unit_count), Number(m.unit_count), Number(m.win_count) || 0); // 台数が文字("05"になる)でも・勝ち台数が文字でも足し算が文字つなぎにならない
+      for (const m of rows) add(machines, m.machine_name, date, Number(m.avg_diff) * Number(m.unit_count), Number(m.unit_count), Number.isFinite(Number(m.win_count)) && m.win_count !== null && m.win_count !== '' ? Number(m.win_count) : NaN); // 勝ち台数が無い行を「0勝」にして勝率0%と見せない(NaN→表は「該当なし」)。台数が文字("05"になる)でも・勝ち台数が文字でも足し算が文字つなぎにならない
     }
     if (!day.units || hasNoDiff(day.units)) continue;
     for (const u of day.units) {
@@ -59,7 +59,8 @@ export function lastYearAnniv(days, year = new Date().getFullYear() - 1) {
   const rows = (day.machines || []).filter((m) => !m.is_variety && Number(m.unit_count) > 0 && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff)));
   if (!rows.length || !rows.some((m) => Math.abs(m.avg_diff) > 1)) return null;
   const n = rows.reduce((t, m) => t + Number(m.unit_count), 0);
-  const wins = rows.reduce((t, m) => t + (Number(m.win_count) || 0), 0);
+  const hasWins = rows.every((m) => m.win_count != null && m.win_count !== '' && Number.isFinite(Number(m.win_count))); // 勝ち台数が無いとき0%にしない
+  const wins = hasWins ? rows.reduce((t, m) => t + Number(m.win_count), 0) : NaN;
   const sum = rows.reduce((t, m) => t + Number(m.avg_diff) * Number(m.unit_count), 0);
   const g = Number(day.avg_g);
   return { date, n, wins, avg: Math.round(sum / n) || 0, rate: Math.round((100 * wins) / n), g: day.avg_g != null && day.avg_g !== '' && Number.isFinite(g) && g > 0 ? g : null };

@@ -157,7 +157,7 @@ function extraLine(t, key) {
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
 export function figureFor(t, key, max = BAR_MAX) {
   if (key === 'win') {
-    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
+    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '未取得' : '該当なし'}</span>`; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「未取得」)
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
   }
   if (key === 'avg') {
