@@ -327,6 +327,9 @@ async function render() {
       hits = byKey.get(selected.key);
     }
     let targets = await rankByLast(hits);
+    // 特定日の「前回」は直近3回しか見ないが、直近の平均(recent)は6回見る。直近3回に記録が無い日が続く店は、
+    // 記録のあるいちばん新しい同じ条件の日を前回にする(T962: 平均は出るのに前回だけ「該当なし」になる食い違いを防ぐ)
+    targets.forEach((t) => { if (!t.last && !t.anniv && t.recent?.length) t.last = t.recent[0]; });
     const numbers = await storeNumbers;
     if (mine !== seq) return;
 

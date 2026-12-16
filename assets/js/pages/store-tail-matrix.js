@@ -80,12 +80,8 @@ export function tailMatrix(days, eventDays = '', period = PERIOD) {
 
 const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c === 's' ? '特定日' : c);
 
-export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
-  const all = tailMatrix(days, eventDays, period);
-  const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番末尾は従来どおり
-  const cols = eventDays ? [...DATE_CONDS, 's'] : DATE_CONDS;
-  if (cond === 'z') cond = DATE_CONDS[0];
-  const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
+// セルの色の濃淡で描くヒートマップ(SVG)。all=tailMatrix の結果、cols=日付末尾の列、cond=選択中の列
+export function tailHeatmap(all, cols, cond) {
   // 色の濃さのヒートマップ(SVG)。行=台番末尾、列=日付末尾。赤=プラス、青=マイナス、濃いほど絶対値が大きい
   const avgOf = (c) => (c.n ? Math.round(c.sum / c.n) || 0 : null);
   const max = Math.max(1, ...cols.flatMap((k) => CONDS.map((t) => Math.abs(avgOf(all[k][t]) ?? 0))));
@@ -113,7 +109,20 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   });
   const sel = cols.indexOf(cond);
   if (sel >= 0) g += `<rect x="${LW + sel * CW}" y="${HH - 2}" width="${CW}" height="${RH * CONDS.length + 2}" fill="none" stroke="#222" stroke-width="2"/>`;
-  const graph = `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
+  return `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
+}
+
+// 色の濃淡の凡例(青=マイナス → 白 → 赤=プラス)。background のグラデーションで描く
+export const tailHeatLegend = () => '<div class="tail-heat-legend" style="display:flex;align-items:center;gap:6px;font-size:11px;margin:4px 0"><span>マイナス</span>'
+  + '<span style="flex:1;height:10px;border-radius:5px;background:linear-gradient(to right,rgba(47,111,219,1),rgba(47,111,219,.12),rgba(217,83,79,.12),rgba(217,83,79,1))"></span><span>プラス</span></div>';
+
+export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
+  const all = tailMatrix(days, eventDays, period);
+  const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番末尾は従来どおり
+  const cols = eventDays ? [...DATE_CONDS, 's'] : DATE_CONDS;
+  if (cond === 'z') cond = DATE_CONDS[0];
+  const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
+  const graph = tailHeatmap(all, cols, cond);
   const chips = `<div class="chips chips--conds chips--tails">${cols
     .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
     .join('')}</div>`;
@@ -126,7 +135,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
     `${periodChips}<p>日付の末尾を選ぶ(縦=台番末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
-      ? graph
+      ? graph + tailHeatLegend()
       : '<p class="state">該当なし(この条件の日はありません)</p>'));
 }
 
