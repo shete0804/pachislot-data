@@ -39,12 +39,14 @@ const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(i
 // 台の入れ替え(site_structure_plan.md 17章): 機種が変わった所で区切り、またいで足さない。
 // 今の台 = 最新の日にある台番。最新の機種が続いている区間が current、それより前は past(新しい順)。
 // 期間は最新の日を含む「データのある日」の数。差枚の無い日は G 数だけ足す。
+const unitsOf = (days, date) => (Array.isArray(days?.[date]?.units) ? days[date].units : []); // units が欠けた日で落ちない(store-tail-matrix.js と同じ扱い)
+
 export function unitTotals(days, period) {
   const dates = Object.keys(days).sort().slice(-period);
   const segments = new Map();
   for (const date of dates) {
-    const noDiff = hasNoDiff(days[date].units);
-    for (const u of days[date].units) {
+    const noDiff = hasNoDiff(unitsOf(days, date));
+    for (const u of unitsOf(days, date)) {
       if (!segments.has(u.unit)) segments.set(u.unit, []);
       const list = segments.get(u.unit);
       let s = list.at(-1);
@@ -61,7 +63,7 @@ export function unitTotals(days, period) {
       }
     }
   }
-  const latest = dates.length ? days[dates.at(-1)].units : [];
+  const latest = dates.length ? unitsOf(days, dates.at(-1)) : [];
   return latest.map((u) => {
     const [current, ...past] = [...segments.get(u.unit)].reverse();
     return { unit: u.unit, current, past };
@@ -107,10 +109,10 @@ export function tailByDay(days, cond, eventDays = '') {
   const tails = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0, dayN: 0, dayWins: 0 }));
   let usedDays = 0; // 差枚が入っていない日は数えない(見出しの「N日分」を、表に入った日数と合わせる)
   for (const date of dates) {
-    if (hasNoDiff(days[date].units)) continue;
+    if (hasNoDiff(unitsOf(days, date))) continue;
     usedDays += 1;
     const daySum = Array.from({ length: 10 }, () => null); // その日の末尾ごとの差枚合計(仕様書 A-2: 勝率は日数ベースの「n%(n勝/n日)」)
-    for (const u of days[date].units) {
+    for (const u of unitsOf(days, date)) {
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
       if (!/\d$/.test(String(u.unit ?? ''))) continue; // 台番が空文字だと Number('')=0 で「末尾0」に混ざるので、末尾が数字の台だけ数える
       const t = tails[Number(String(u.unit).slice(-1))];
@@ -130,8 +132,8 @@ function tailDayBlock(days, cond, eventDays = '') {
   const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
   const chipsHtml = chips('units-tailcond', Array.from({ length: 10 }, (_, i) => [i, `${i}`]), cond)
     + chips('units-tailcond', WEEK.map((w, i) => [`w${i}`, `${w}曜`]), cond)
-    + (eventDays ? chips('units-tailcond', [['s', 'この店の特定日']], cond) : '');
-  const condLabel = cond === 's' ? `この店の特定日(${escapeHtml(eventDays)})` : typeof cond === 'string' ? `${WEEK[Number(cond.slice(1))]}曜日` : `${cond}のつく日`;
+    + (eventDays ? chips('units-tailcond', [['s', '特定日']], cond) : '');
+  const condLabel = cond === 's' ? `特定日(${escapeHtml(eventDays)})` : typeof cond === 'string' ? `${WEEK[Number(cond.slice(1))]}曜日` : `${cond}のつく日`;
   // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、平均差枚の横に棒を付ける(台番の表と同じ .unit-bar)
   const avgs = tails.map((t) => (t.n ? Math.round(t.sum / t.n) : null));
   const maxAbs = Math.max(1, ...avgs.map((v) => Math.abs(v ?? 0)));
@@ -147,8 +149,8 @@ function tailDayBlock(days, cond, eventDays = '') {
 export function unitByDateDigit(days, unitNo) {
   const digits = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0 }));
   for (const date of Object.keys(days).sort()) {
-    if (hasNoDiff(days[date].units)) continue;
-    const u = days[date].units.find((x) => String(x.unit) === String(unitNo));
+    if (hasNoDiff(unitsOf(days, date))) continue;
+    const u = unitsOf(days, date).find((x) => String(x.unit) === String(unitNo));
     if (!u || u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 空文字を 0枚 に数えない
     const t = digits[Number(date.slice(8, 10)) % 10];
     const diff = Number(u.diff);
@@ -174,8 +176,8 @@ function unitDigitBlock(days, unitNo) {
 export function unitByWeekday(days, unitNo) {
   const week = Array.from({ length: 7 }, () => ({ sum: 0, n: 0, wins: 0 }));
   for (const date of Object.keys(days).sort()) {
-    if (hasNoDiff(days[date].units)) continue;
-    const u = days[date].units.find((x) => String(x.unit) === String(unitNo));
+    if (hasNoDiff(unitsOf(days, date))) continue;
+    const u = unitsOf(days, date).find((x) => String(x.unit) === String(unitNo));
     if (!u || u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue;
     const t = week[new Date(`${date}T00:00:00Z`).getUTCDay()];
     const diff = Number(u.diff);

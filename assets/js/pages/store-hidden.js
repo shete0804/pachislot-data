@@ -36,7 +36,7 @@ export async function fetchHiddenCount(number) {
 // 会員でない人の表示。件数と「登録より強いか」だけは本当の値、日の名前と数字はダミー
 export function lockedHiddenCard(counts) {
   const [count, stronger] = counts || [0, 0];
-  if (!count) return '';
+  if (!Number.isFinite(Number(count)) || !(Number(count) > 0)) return '';
   const dummy = [locked('██████', '', ''), locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', '')];
   return card('event', 'hidden-days', TITLE,
     `<p class="state">登録された特定日のほかに、店の他の日より強い日が${count}件あります${
@@ -48,7 +48,7 @@ export function lockedHiddenCard(counts) {
 // 会員の表示。full = member_out/hidden/<店番号>.json(upload_member_report.py)
 export function hiddenCard(full) {
   if (!full?.hidden?.length) return '';
-  const registered = full.registered.length
+  const registered = full.registered?.length
     ? `<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.map(row))}` : '';
   return card('event', 'hidden-days', TITLE,
     `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.map(hiddenRow))}${registered}`

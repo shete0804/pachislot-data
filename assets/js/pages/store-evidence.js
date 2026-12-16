@@ -67,6 +67,7 @@ const barCell = (v, list) => {
 
 function section(item, next) {
   const parts = [];
+  item = { ...item, machines: item.machines || [], tails: item.tails || [], units: item.units || [] }; // 欠けた配列で落ちない
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
       nameText(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);

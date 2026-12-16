@@ -222,9 +222,17 @@ function setupGeo(root, all, stores, pref) {
   const nearRow = (item) => {
     const s = item.store;
     const tag = s.no ? 'a' : 'div';
-    return `<${tag} class="result result--near${s.no ? '' : ' result--off'}"${s.no ? ` href="${storeUrl(s.no)}"` : ''}>
-      <span class="near__head"><span class="result__name">${nameText(s.name)}</span>${gradeBadge(grades.get(s.slug))}<span class="near__km">${kmText(item.km)}</span></span>
-      ${s.ward ? `<span class="result__area">${escapeHtml(s.ward)}</span>` : ''}${daysHtml(s)}
+    const [am, ad] = String(s.anniversary_date || '').split('-').map(Number);
+    const kind = am > 0 && ad > 0 ? 'anniv' : 'event';
+    const patterns = (s.event_days || '').split(/[、,]/).map((x) => x.trim()).filter((x) => x && x !== '情報募集中');
+    const label = kind === 'anniv' ? '🎉 周年日' : '📅 特定日';
+    const chip = kind === 'event' && patterns.length ? ` <span class="pill">${escapeHtml(patterns.join('・'))}</span>` : '';
+    return `<${tag} class="card card--compact card--near${s.no ? ' card--link' : ''}"${s.no ? ` href="${storeUrl(s.no)}"` : ''}>
+      <span class="card__band card__band--${kind}"><span class="card__band-label">${label}${chip}</span>${gradeBadge(grades.get(s.slug))}</span>
+      <span class="card__body card__body--compact">
+        <span class="card__main"><span class="card__name">${nameText(s.name)}</span>${s.ward ? `<span class="card__area">${escapeHtml(s.ward)}</span>` : ''}</span>
+        <span class="card__side"><span class="big-num near__km">${kmText(item.km)}</span></span>
+      </span>
     </${tag}>`;
   };
 
@@ -296,7 +304,15 @@ function setupGeo(root, all, stores, pref) {
       drawNear();
     });
     drawNear();
-    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 地図の下半分(現在地の点)・距離の選択・一覧1枚目が同じ画面に入る位置まで送る。送り過ぎて地図を画面外に出さない
+    const mapBox = mapEl.getBoundingClientRect();
+    const first = out.querySelector('.card');
+    const bottom = (first || out.querySelector('.geo-list') || out).getBoundingClientRect().bottom;
+    const nav = parseFloat(getComputedStyle(document.body).paddingBottom) > 0 && window.innerWidth < 768 ? 70 : 0; // 下の固定ナビ分
+    const toShowFirst = bottom - (window.innerHeight - nav) + 12; // 一覧1枚目の下端が見えるまでの送り量
+    const maxKeepMap = mapBox.top + mapBox.height / 2; // これ以上送ると地図の下半分が上に消える
+    const delta = Math.max(0, Math.min(toShowFirst, maxKeepMap));
+    window.scrollTo({ top: window.scrollY + delta, behavior: 'smooth' });
   }
 
   loadLeaflet().then((L) => {

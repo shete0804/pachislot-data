@@ -35,7 +35,7 @@ export function unitChart(list) {
   const numbered = list.filter((u) => u.unit != null && u.unit !== '');
   const first = unitName(numbered[0] ?? list[0]);
   const last = unitName(numbered[numbered.length - 1] ?? list[list.length - 1]);
-  return `<div class="day-chart" role="img" aria-label="台番ごとの差枚の棒グラフ(台番順)">
+  return `<div class="day-chart" role="img" aria-label="台番別の差枚の棒グラフ(台番順)">
     <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
       <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}
     </svg></div>
@@ -67,5 +67,5 @@ export function tailChart(list) {
 export function chartCard(units) {
   const list = chartUnits(units);
   if (!list.length) return '';
-  return card('data', 'charts', '📈 台番・末尾のグラフ', `<h3 class="data-sub">台番ごとの差枚</h3>${unitChart(list)}${tailChart(list)}`);
+  return card('data', 'charts', '📈 台番・末尾のグラフ', `<h3 class="data-sub">台番別の差枚</h3>${unitChart(list)}${tailChart(list)}`);
 }

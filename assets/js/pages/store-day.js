@@ -1,5 +1,5 @@
 // 店×日: day/?s=<店番号>&d=YYYY-MM-DD(d が無いときはいちばん新しい日)
-// その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番ごと・台番末尾の表。
+// その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番別・台番末尾の表。
 // 有料なのは他の日と混ぜた分析(店ページ側)。
 import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, NO_DATA, slashDate } from '../format.js';
@@ -101,11 +101,11 @@ async function load(app, number) {
     if (recent) {
       const units = await fetchDayUnits(slug, date);
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
-      else parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表', '<p class="state">この日の機種別・台番ごとのデータがありません</p>'));
+      else parts.push(card('data', 'machines', '🎰 機種別・台番別の表', '<p class="state">この日の機種別・台番別のデータがありません</p>'));
     } else {
-      // 古い日は「記録なし」ではなく、台番ごとの表を見られる範囲を伝える(仕様書 2026-12-14)
-      parts.push(card('data', 'machines', '🎰 機種別・台番ごとの表',
-        `<p class="state">台番ごとのデータは直近${FREE_DAYS}日分(${slashDate(daysAgo(FREE_DAYS))}以降)だけ残っています。この日は全体の数字までです。</p>`));
+      // 古い日は「記録なし」ではなく、台番別の表を見られる範囲を伝える(仕様書 2026-12-14)
+      parts.push(card('data', 'machines', '🎰 機種別・台番別の表',
+        `<p class="state">台番別のデータは直近${FREE_DAYS}日分(${slashDate(daysAgo(FREE_DAYS))}以降)だけ残っています。この日は全体の数字までです。</p>`));
     }
     parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
   }

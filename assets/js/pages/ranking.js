@@ -9,7 +9,7 @@ import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
-import { BAR_MAX, barHtml, diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
+import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { enoughDays, winScore } from '../rank.js';
@@ -39,13 +39,14 @@ const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a
 
 
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
+let peak = 1000; // 棒の端: 表示中の一覧の最大値(マイナス含む)。一覧を出す前に更新する
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
 const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(0・50%の目印つき)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`, barHtml('rate', rateOf(r))); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
-const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number(r.total_days) > 0 && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), BAR_MAX.avg)); // 日数が欠けても「undefined日」を出さない
+const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number(r.total_days) > 0 && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), peak)); // 日数が欠けても「undefined日」を出さない
 // 左に出していない方の数字を札にする
 const winPill = (r) => `<span class="pill">勝率 ${rateOf(r) == null ? '該当なし' : `${rateOf(r)}%(${r.win_days}勝/${r.total_days}日)`}</span>`;
 const avgPill = (r) => `<span class="pill">平均差枚 ${maiHtml(maiOf(r.avg_diff))}</span>`;
@@ -121,7 +122,7 @@ const TABS = [
       title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
       card: (r) => ({
-        lead: lead('30日比', diffNumberHtml(maiOf(r.diff)), '直近7日', barHtml('diff', maiOf(r.diff), BAR_MAX.avg)),
+        lead: lead('30日比', diffNumberHtml(maiOf(r.diff)), '直近7日', barHtml('diff', maiOf(r.diff), peak)),
         figure: `<span class="pill">7日平均 ${maiHtml(maiOf(r.avg_short))}</span> <span class="pill">30日平均 ${maiHtml(maiOf(r.avg_long))}</span>`,
       }),
     }),
@@ -260,7 +261,7 @@ function dayCard({ row, store, rank }, option, numbers) {
   const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count === null || !Number.isFinite(Number(row.unit_count)) || row.unit_count === null ? ''
     : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;
   const figure = {
-    diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, BAR_MAX.avg)}<span class="pill">平均G ${g}</span>`,
+    diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, peak)}<span class="pill">平均G ${g}</span>`,
     g: () => `<span class="big-num">${g}</span> ${diffPill}`,
     total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
     rate: () => `<span class="big-num">${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
@@ -331,6 +332,7 @@ async function renderDay(mine, chosen, bySlug, place) {
   }
   // 値がある店を大きい順に。値が無い店(平均差枚ならマイナスの日)は後ろ。同じ値は店名順
   const value = (item) => numOf(option, item.row) ?? -Number.MAX_VALUE;
+  peak = barPeak(items.map((item) => item.row.avg_diff));
   items.sort((a, b) => value(b) - value(a) || a.store.name.localeCompare(b.store.name, 'ja'));
   items.forEach((item, i) => { item.rank = numOf(option, item.row) == null ? 0 : i + 1; });
   list.innerHTML = `<h2 class="list-title">${title}</h2>
@@ -529,6 +531,7 @@ async function render(isAuto = false) {
       list.innerHTML = `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`;
       return;
     }
+    peak = barPeak(rows.map((r) => (r.avg_diff !== undefined ? r.avg_diff : r.diff)));
     const numbers = await storeNumbers;
     // 稼働(直近30日の平均G)と台数(置いている機種の台数の合計)を札に添える。無料は3位までなので3店ぶんだけ取る
     const shownRows = member ? rows : rows.slice(0, FREE_TOP);

@@ -30,7 +30,7 @@ export function loadIndex() {
       machines: data.machines.map((name) => ({ name, key: fold(name) })),
       series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
       stores: data.stores.map(([no, name, pref, ward, units]) => (
-        { no, name, pref, ward, units, nameKey: fold(name), areaKey: fold(`${pref ?? ''}${ward ?? ''}`) })),
+        { no, name, pref, ward, units: units || [], nameKey: fold(name), areaKey: fold(`${pref ?? ''}${ward ?? ''}`) })),
     };
   })();
   loading.catch(() => { loading = undefined; }); // 失敗したら次の入力で読み直す
@@ -39,7 +39,7 @@ export function loadIndex() {
 
 export const tokensOf = (query) => query.normalize('NFKC').split(/\s+/).map(fold).filter(Boolean);
 
-// 「7のつく日」「ゾロ目」「毎月15日」「土曜日」「5月周年」「5/12」などの言葉 → 日付条件ページ(date/)の該当の条件。
+// 「7のつく日」「毎月15日」「土曜日」「5月周年」「5/12」などの言葉 → 日付条件ページ(date/)の該当の条件。
 // 言葉が全体に当てはまるときだけ(店名の一部としては探さない)。fold 済みの文字(ひらがなはカタカナ)で見る
 const DATE_URL = new URL('../../date/', import.meta.url);
 const WEEK = '日月火水木金土';

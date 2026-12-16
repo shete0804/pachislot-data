@@ -800,12 +800,228 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* 現在地から近い順のカード(他ページの店カードと同じ太枠・ランク札つき) */
 .geo-box .list-title { margin: 0 0 6px; font-size: 1rem; }
 .geo-box .geo-radius { display: block; margin: 0 0 8px; }
-.geo-box .result--near { box-sizing: border-box; min-width: 0; margin-bottom: 8px; padding: 10px 112px 10px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.geo-box .card--near { display: block; box-sizing: border-box; min-width: 0; max-width: 100%; margin-bottom: 8px; color: inherit; text-decoration: none; }
+.geo-box .card--near .card__band { flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
+.geo-box .card--near .card__band-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.geo-box .card--near .card__band .grade { flex: none; margin-left: auto; } /* ランク札は帯の右端に固定(店名の長さで動かない) */
+.geo-box .card--near .card__body { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.geo-box .card--near .card__main { display: block; flex: 1; min-width: 0; margin-right: 0; }
+.geo-box .card--near .card__name { display: block; margin: 0; font-size: 18px; line-height: 1.3; white-space: normal; overflow: hidden; overflow-wrap: anywhere; text-overflow: clip; }
+.geo-box .card--near .card__area { display: block; margin: 2px 0 0; white-space: normal; overflow-wrap: anywhere; }
+.geo-box .card--near .card__side { flex: none; max-width: 40%; }
+.geo-box .card--near .near__km { font-size: 24px; line-height: 1.1; white-space: nowrap; }
+.result--pick { box-sizing: border-box; width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.ward-pick[hidden] { display: none; }
+
+/* 低い店カード(日ページ・今日明日・日付条件): 左に店の情報、右に枚数 */
+.card--compact { margin-bottom: 8px; }
+.card--compact .card__band { padding: 3px 10px; font-size: 13px; }
+.card__body--compact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.card__main { flex: 1; min-width: 0; }
+.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card--compact .card__main { min-width: 0; }
+.card--compact .card__area { margin-left: 4px; font-size: 11px; font-weight: normal; }
+.card--compact .pill--rank { margin-top: 2px; font-size: 10px; }
+.card__side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.2; }
+.card--compact .big-num { font-size: 22px; }
+.card--compact .card__recent { padding: 3px 10px 6px; font-size: 12px; text-align: left; }
+.card--compact .card__main { margin-right: 8px; }
+.card--compact .pill--rank { white-space: nowrap; }
+.card--compact .card__side .pill--data { align-self: flex-end; margin-left: 12px; white-space: nowrap; }
+.recent-num { font-size: 1.4em; }
+.card--compact .card__recent { font-size: 13px; }
+.card--compact .recent-num { font-size: 1.6em; } /* 下の行の数字を少し大きく(約21px) */
+.card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
+.card--compact .card__go::after { content: none; }
+.card--compact .card__area { display: inline-block; white-space: nowrap; }
+
+
+/* 店ページ上部(2026-12-09): 要約タイルに色、小タブを大きく色付き、押せる所はボタンらしく */
+.summary-tiles .tile[data-tile="next"] { background: var(--anniv-bg); color: var(--anniv-ink); border-color: var(--anniv-ink); }
+.summary-tiles .tile[data-tile="rate"] { background: var(--data-bg); color: var(--data-ink); border-color: var(--data-ink); }
+.summary-tiles .tile[data-tile="weekday"] { background: var(--event-bg); color: var(--event-ink); border-color: var(--event-ink); }
+.summary-tiles .tile[data-tile="tail"] { background: var(--rank-bg); color: var(--rank-ink); border-color: var(--rank-ink); }
+.summary-tiles .tile small { color: inherit; }
+.store-tabs:not(.cuts) button { min-height: 52px; font-size: 15px; border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
+.store-tabs:not(.cuts) button[aria-selected="true"] { background: var(--event-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+@media (max-width: 359px) {
+  .store-tabs:not(.cuts) button { font-size: 12px; }
+}
+.store-tabs.cuts button { min-height: 44px; border-color: var(--data-ink); background: var(--data-bg); color: var(--data-ink); }
+.store-tabs.cuts button[aria-selected="true"] { background: var(--data-ink); color: #fff; }
+.chips--two button[data-tab] { min-height: 44px; border: 2px solid var(--link); background: var(--link); color: #fff; font-weight: bold; box-shadow: 0 3px 0 #0b4fa8; }
+/* T303 仕様書 A-5: 青い遷移ボタンも「›」だけでなく「ページを開く ›」の札を付ける */
+.chips--two button[data-tab] { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; line-height: 1.35; }
+.chips--two button[data-tab]::after { content: "ページを開く ›"; flex: none; padding: 0 8px; border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* T288 仕様書 A-5: 別ページへ飛ぶタイルは、ラベル横の「›」をやめ、下に「ページを開く」ボタン風の札を出す */
+.summary-tiles .tile[data-tab] small:first-child::after { content: none; }
+.summary-tiles .tile[data-tab]::after { content: "ページを開く ›"; display: block; margin: 4px auto 0; padding: 2px 6px; max-width: 100%; border: 1px solid currentColor; border-radius: 999px; background: #fff; font-size: 11px; line-height: 1.4; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.info-grid:empty { display: none; }
+
+/* T187: 店ページ上部の見た目(4つの四角・小タブ・押せるリンク) */
+.summary-tiles .tile { border-width: 2px; border-style: solid; font-weight: bold; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.summary-tiles .tile[data-tile="next"] { background: var(--anniv-bg); border-color: var(--anniv-ink); color: var(--anniv-ink); }
+.summary-tiles .tile[data-tile="rate"] { background: var(--data-bg); border-color: var(--data-ink); color: var(--data-ink); }
+.summary-tiles .tile[data-tile="weekday"] { background: var(--event-bg); border-color: var(--event-ink); color: var(--event-ink); }
+.summary-tiles .tile[data-tile="tail"] { background: var(--rank-bg); border-color: var(--rank-ink); color: var(--rank-ink); }
+.store-tabs[role="tablist"] { display: flex; flex-wrap: wrap; gap: 6px; }
+.store-tabs[role="tablist"] button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px; font-size: 14px; font-weight: bold; line-height: 1.25; border: 2px solid var(--tab-ink, var(--event-ink)); background: var(--tab-bg, var(--event-bg)); color: var(--tab-ink, var(--event-ink)); cursor: pointer; }
+.store-tabs[role="tablist"] button:nth-child(4n+1) { --tab-ink: var(--anniv-ink); --tab-bg: var(--anniv-bg); }
+.store-tabs[role="tablist"] button:nth-child(4n+2) { --tab-ink: var(--data-ink); --tab-bg: var(--data-bg); }
+.store-tabs[role="tablist"] button:nth-child(4n+3) { --tab-ink: var(--event-ink); --tab-bg: var(--event-bg); }
+.store-tabs[role="tablist"] button:nth-child(4n) { --tab-ink: var(--rank-ink); --tab-bg: var(--rank-bg); }
+.store-tabs[role="tablist"] button[aria-selected="true"] { background: var(--tab-ink); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+.tap-link { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 14px; border: 2px solid var(--link); border-radius: 6px; background: #eef4ff; color: var(--link); font-weight: bold; text-decoration: none; line-height: 1.35; overflow-wrap: anywhere; box-shadow: 0 3px 0 #0b4fa8; cursor: pointer; }
+.tap-link::after { content: "›"; flex: none; font-size: 1.3em; line-height: 1; }
+/* T331 仕様書 A-5: 別ページへ飛ぶリンク(a.tap-link)は「›」だけでなく「ページを開く ›」の札にする(同じ画面で動くボタンは対象外) */
+a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-height: 1.6; padding: 0 8px; border-radius: 999px; background: #fff; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+/* T373 仕様書 A-5: マイページの履歴・お気に入りの行リンクも「›」だけでなく「ページを開く ›」の札にする */
+.fav-list a > span[aria-hidden="true"] { font-size: 0; flex: none; }
+.fav-list a > span[aria-hidden="true"]::after { content: "ページを開く ›"; display: inline-block; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+.tap-link:active { transform: translateY(2px); box-shadow: 0 1px 0 #0b4fa8; }
+
+/* 店を探す: 地図と現在地から近い順 */
+.geo-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.geo-tools .more-button { margin: 0; }
+.geo-tools .more-button::after { content: none; }
+.geo-box { margin-bottom: 12px; }
+.geo-map { width: 100%; }
+
+/* 順位の根拠の数字(勝率など)を左に大きく出すカード。375px幅でも左右が折り返さない */
+.card__body--lead { display: flex; align-items: center; gap: 12px; }
+.card__lead { flex: none; min-width: 84px; padding: 4px 8px; border-radius: 8px; background: var(--soft); text-align: center; line-height: 1.2; }
+.card__lead .big-num { display: block; font-size: 32px; }
+.card__lead .lead-label { display: block; font-size: 11px; font-weight: bold; color: var(--sub); }
+.card__lead .lead-sub { display: block; font-size: 11px; color: var(--sub); }
+.card__body--lead .card__name { margin-top: 0; }
+.card__body--lead .card__figure .pill { margin-bottom: 2px; }
+.sub-tabs--three button { padding: 2px 4px; line-height: 1.25; }
+
+/* 強さランク S〜D と、マイナスの日の実差枚の札 */
+.grade { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: bold; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.grade--S { background: #c62828; }
+.grade--A { background: #ef6c00; }
+.grade--B { background: #f9a825; color: #3b2a00; }
+.grade--C { background: #546e7a; }
+.grade--D { background: #9e9e9e; }
+.day-summary dd .grade { margin: 0; padding: 0 12px; font-size: 18px; }
+.list-title .grade { font-size: 12px; }
+.real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+.card__side .real-tag { margin: 2px 0 0; }
+
+/* 今週の周年ランキングの共有画像 */
+.share { margin: 16px 0 0; }
+.share__title { margin: 0 0 8px; font-size: 16px; }
+.share__img { display: block; width: 100%; max-width: 720px; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.share__actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; max-width: 720px; margin: 10px 0 0; }
+.share__btn { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: bold; text-decoration: none; cursor: pointer; }
+.sub-tabs--three button[data-key="week"] { grid-column: 1 / -1; }
+
+/* 機種ページ k/ */
+.kishu-lead, .kishu-prefs { margin: 0 0 12px; max-width: 720px; line-height: 1.6; }
+.kishu-prefs a { display: inline-block; padding: 4px 0; margin-right: 2px; }
+.kishu-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; max-width: 720px; }
+.kishu-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.kishu-list a { flex: 1; display: flex; align-items: center; min-height: 44px; font-weight: bold; overflow-wrap: anywhere; }
+.kishu-list span { flex: none; color: var(--muted, #666); font-size: 13px; }
+.kishu-members { max-width: 720px; margin-top: 20px; }
+.guide-steps { margin: 6px 0 16px; padding-left: 22px; max-width: 720px; line-height: 1.7; }
+.guide-steps li { margin-bottom: 8px; overflow-wrap: anywhere; }
+.guide-steps a { text-decoration: underline; }
+
+/* 特定日の本物度(判定は無料) */
+.real-badge { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: bold; line-height: 1.6; vertical-align: middle; white-space: nowrap; }
+.real-badge--2 { background: #2e7d32; }
+.real-badge--1 { background: #f9a825; color: #3b2a00; }
+.real-badge--0 { background: #9e9e9e; }
+
+/* 熱い日の根拠(次の周年・特定日ごとの区切り) */
+#evidence h3.data-sub { margin: 16px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+#evidence h3.data-sub:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#evidence h4.data-sub { margin: 8px 0 2px; font-size: 13px; color: var(--sub); }
+#evidence .data-table { margin-bottom: 4px; }
+
+/* 朝の抽選まとめ(今日の狙い店の抽選時間) */
+.lottery { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.lottery-title { margin: 0 0 6px; font-size: 15px; }
+.lottery-title small { margin-left: 4px; color: var(--sub); font-size: 12px; font-weight: 400; }
+.lottery-list { margin: 0; padding: 0; list-style: none; }
+.lottery-item { padding: 8px 0; border-top: 1px solid var(--line); }
+.lottery-item:first-child { border-top: 0; }
+.lottery-name { font-weight: 700; overflow-wrap: anywhere; }
+.lottery-name small { color: var(--sub); font-weight: 400; }
+.lottery-steps { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; padding: 0; list-style: none; color: var(--sub); font-size: 13px; }
+.lottery-steps li { overflow-wrap: anywhere; }
+
+/* マイページの2店比較。行見出しの列は狭く、店名の列を広く取る */
+#compare .ward-pick + .ward-pick { margin-top: -4px; }
+#compare .cmp-result { margin-top: 4px; }
+.cmp-table th:first-child { width: 22%; }
+.cmp-table thead th { overflow-wrap: anywhere; color: var(--ink); font-weight: bold; }
+.cmp-table tbody th { color: var(--sub); font-size: 11px; font-weight: normal; }
+.cmp-table td { overflow-wrap: anywhere; }
+.cmp-table td.cmp-best { background: var(--event-bg); font-weight: bold; }
+#compare .paywall { margin: 8px 0 0; }
+@media (min-width: 768px) { .cmp-table { max-width: 720px; } }
+
+/* 一覧の見出し帯(計画書7章: 色付きの帯+一言の見出し) */
+.list-band { background: #1e3a8a; color: #fff; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.list-band .list-title, .list-band .list-sub { color: #fff; }
+.list-band--small { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+.list-band--small .list-title { font-size: 14px; white-space: nowrap; }
+.list-band--small .list-sub { margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.recent-sample { font-size: 11px; font-weight: normal; color: #555; margin-left: 4px; }
+/* 機種・シリーズの順位カード: 勝率が先、その下に小さく「◯勝 / ◯台」 */
+.rank-rate { font-size: 15px; }
+.rank-rate-sample { font-size: 11px; color: #555; margin-bottom: 2px; }
+
+/* 階層の見分け方(2026-12-10): 期間=紺 / 種類=赤 / 並び=グレー / 条件=緑。同じ階層は同じ行、階層の間に区切り線、行の前に小さい見出し。選んだものは段の色で塗る */
+.tiers { margin: 0 0 12px; }
+.tier { --tier: var(--ink); padding: 6px 0 8px; border-bottom: 1px solid var(--line); }
+.tier--period { --tier: #1e3a8a; }
+.tier--kind { --tier: #c62828; }
+.tier--sort { --tier: #616161; }
+.tier--cond { --tier: #0f766e; }
+.tier--area { --tier: #b45309; }
+.tier .all-button { margin-top: 0; }
+.tier__label { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; color: var(--tier); font-size: 11px; font-weight: bold; line-height: 1.2; }
+.tier__label::before { content: ""; width: 4px; height: 12px; border-radius: 2px; background: var(--tier); }
+.tier :is(.chips, .sub-tabs) { margin: 0; }
+.tier :is(.chips, .sub-tabs) :is(button, a) { min-height: 40px; border-color: var(--tier); background: #fff; color: var(--tier); box-shadow: none; }
+.tier :is(.chips, .sub-tabs) :is(button, a):is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) { background: var(--tier); color: #fff; box-shadow: none; }
+.tier :is(.chips, .sub-tabs) button:disabled { border: 1px dashed var(--line); background: #fff; color: #aaa; }
+.tier :is(.chips, .sub-tabs) small { color: inherit; }
+.tier .chips--flex, .tier .sub-tabs--flex { display: flex; flex-wrap: wrap; }
+.tier :is(.chips--flex, .sub-tabs--flex) :is(button, a) { flex: 1 1 auto; padding: 2px 8px; }
+.tier .sub-tabs--flex :is(button, a) { padding: 2px 4px; font-size: 12px; white-space: nowrap; }
+@media (min-width: 768px) { .tiers { max-width: 720px; } }
+
+/* 店を探す: 地方(大・紺)→県(中・緑)→市区町村(小・橙)。下の階層ほど字が小さく、左の縦線で入れ子を示す(2026-12-10) */
+.tier--region { --tier: #1e3a8a; }
+.lv2 { margin-left: 10px; padding-left: 8px; border-left: 3px solid #0f766e; }
+.lv3 { margin-left: 20px; padding-left: 8px; border-left: 3px solid #b45309; }
+.lv1 .tier__label { font-size: 14px; }
+.lv1 .tier .chips button { min-height: 52px; font-size: 17px; }
+.lv1 .chips--region { grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+.lv2 .tier__label { font-size: 12px; }
+.lv2 .tier .chips button { min-height: 44px; font-size: 14px; }
+.lv3 .tier__label { font-size: 11px; }
+.lv3 .tier .chips button { min-height: 38px; font-size: 12px; }
+.lv3 .tier .all-button { font-size: 12px; border: 2px solid var(--tier); background: #fff; color: var(--tier); }
+.lv3 .tier .all-button[aria-pressed="true"] { background: var(--tier); color: #fff; }
+.lv1 .tier, .lv2 .tier, .lv3 .tier { border-bottom: 0; }
+
+.cal-past { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #555; margin: 4px 0 8px; }
+
+/* 店を探す: 地図を最初から出す(T019) */
+.geo-panel { margin: 8px 0 16px; padding: 10px; border: 2px solid #1a73e8; border-radius: 12px; background: #eef4fe; }
+.geo-panel__title { margin: 0 0 8px; font-size: 1.15rem; font-weight: 800; color: #0b57d0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.geo-panel__title small { font-size: .75rem; font-weight: 500; color: #4a5568; }
+.geo-panel .geo-tools { grid-template-columns: minmax(0, 1fr); margin: 8px 0 0; }
+/* 現在地から近い順のカード(他ページの店カードと同じ太枠・ランク札つき) */
+.geo-box .list-title { margin: 0 0 6px; font-size: 1rem; }
+.geo-box .geo-radius { display: block; margin: 0 0 8px; }
 .geo-box .result--off { padding-right: 12px; }
-.geo-box .near__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
-.geo-box .near__head .grade { margin-left: 0; }
-.geo-box .near__head .near__km { margin-left: auto; color: var(--ink); font-size: 13px; font-weight: bold; }
-.geo-box .result--near .result__area { margin-top: 2px; }
 .result--pick { max-width: 100%; overflow-wrap: anywhere; }
 .geo-panel .geo-here { min-height: 44px; border: 0; border-radius: 8px; background: #1a73e8; color: #fff; font-weight: 700; font-size: .95rem; cursor: pointer; }
 .geo-panel .geo-status { margin: 0 0 6px; min-height: 0; font-size: .8rem; }

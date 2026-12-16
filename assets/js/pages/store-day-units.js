@@ -1,4 +1,4 @@
-// 店×日の台番ごとの表(無料)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
+// 店×日の台番別の表(無料)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days[日付].units を受け取って描くだけで、ここではデータを読まない。
 import { escapeHtml } from '../format.js';
 import { hasNoDiff } from './store-day-machines.js';
@@ -44,7 +44,7 @@ export function tailCard(units) {
     r.n && Number.isFinite(Number(r.wins)) ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
   ]);
   return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
-    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番ごとのデータがありません</p>');
+    body.length ? table(['台番末尾', '台数', '平均差枚', '勝率'], body) : '<p class="state">この日の台番別のデータがありません</p>');
 }
 
 // 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし
@@ -78,7 +78,7 @@ function unitBody(units, sort, machine = '') {
   // 機種別の表で機種名をタップすると、その機種の台だけに絞る(「全機種に戻す」で解除)
   const list = machine ? all.filter((u) => u.machine === machine) : all;
   const rows = unitRows(list);
-  if (!rows.length) return '<p class="state">この日の台番ごとのデータがありません</p>';
+  if (!rows.length) return '<p class="state">この日の台番別のデータがありません</p>';
   const hasDiff = list.some((u) => u.diff != null);
   const buttons = hasDiff
     ? `<div class="chips" role="group" aria-label="並び替え">${Object.entries(SORTS)
@@ -112,7 +112,7 @@ function bindSort() {
     current.sort = btn.dataset.unitSort;
     box.querySelector('.card__body').innerHTML = unitBody(current.units, current.sort, current.machine);
     const title = box.querySelector('.card__band');
-    if (title) title.textContent = `🔢 台番ごとの表(${SORTS[current.sort]})`;
+    if (title) title.textContent = `🔢 台番別の表(${SORTS[current.sort]})`;
   });
 }
 
@@ -120,5 +120,5 @@ export function unitCard(units) {
   const hasDiff = byUnit(units).some((u) => u.diff != null);
   current = { units, sort: hasDiff ? 'diff' : 'no', machine: '' };
   bindSort();
-  return card('data', 'units', `🔢 台番ごとの表(${SORTS[current.sort]})`, unitBody(units, current.sort));
+  return card('data', 'units', `🔢 台番別の表(${SORTS[current.sort]})`, unitBody(units, current.sort));
 }

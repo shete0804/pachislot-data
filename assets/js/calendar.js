@@ -11,7 +11,11 @@ const pad = (n) => String(n).padStart(2, '0');
 const BEST_URL = new URL('../calendar_best.json', import.meta.url);
 let bestPromise = null;
 const loadBest = () => {
-  bestPromise ??= fetch(BEST_URL).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  // 失敗した空の結果を覚えない(「もう一度読み込む」で取り直せるように)
+  bestPromise ??= fetch(BEST_URL).then((r) => (r.ok ? r.json() : {})).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
+    bestPromise = null;
+    return {};
+  });
   return bestPromise;
 };
 

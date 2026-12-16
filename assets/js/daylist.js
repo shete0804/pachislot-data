@@ -174,7 +174,7 @@ export function figureFor(t, key, max = BAR_MAX) {
     // 周年日(毎年同じ月日)は月日を書かず、年だけ「2021〜2026年」
     const yearly = ds.length > 0 && (t.anniv || (ds.length > 1 && ds.every((d) => d.slice(5) === ds[0].slice(5)))); // 周年は記録が1年分だけでも月日を書かない
     const span = !ds.length ? '' : yearly ? (ds[0].slice(0, 4) === ds[ds.length - 1].slice(0, 4) ? `${ds[0].slice(0, 4)}年` : `${ds[0].slice(0, 4)}~${ds[ds.length - 1].slice(0, 4)}年`) : ds.length === 1 ? fmt(ds[0]) : `${fmt(ds[0])}~${fmt(ds[ds.length - 1])}`; // 日付は n/n~n/n(n回平均)の形。1回だけのとき「10/5~10/5」にしない
-    const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 該当なし</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「該当なし」(該当なしは記録なしだけ)
+    const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">該当なし</span>' : '';// 記録はあるが差枚が空: 他の並び順と同じ「該当なし」(該当なしは記録なしだけ)
     // 平均が出せない(v が無い)ときは「(6回平均)」と書かない・中身が空の札も出さない
     const pill = v != null && span ? `<span class="pill pill--data">${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}${yearly ? '年' : '回'}平均)</span>` : '';
     return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v, max.avg)}`;
@@ -182,7 +182,7 @@ export function figureFor(t, key, max = BAR_MAX) {
   // 前回の差枚順: 前回の差枚を右上に大きく、呼び名は「前回の差枚 日付」
   if (!t.last) return '<span class="pill">前回の差枚 該当なし</span>';
   const lv = t.last.avg_diff;
-  const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 該当なし</span>' : diffNumberHtml(lv);
+  const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : diffNumberHtml(lv);
   const lastDate = t.anniv ? lastDateText(t.last, '年') : (String(t.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(t.last.date).replace(/^\d+\//, '') : slashDate(t.last.date)); // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
   return `${big}<span class="pill pill--data">前回${lastDate ? ` ${lastDate}` : ''}</span>${barHtml('diff', finiteOrNull(lv), max.day)}`;
 }
@@ -311,7 +311,7 @@ export const dayList = (list) => storeList(list, {
 export const weekList = (list) => storeList(list, {
   load: loadWeek,
   heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>
-      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の差枚が高い順</p>
+      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の差枚が多い順</p>
       <div class="share"></div>`,
   empty: (pref) => `${pref}の今週に周年日の店はありません`,
   after: (box, targets, pref, from) => {
