@@ -12,7 +12,7 @@ import { matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
 import { strengthGrade } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, lockedMai, plusOf, round1, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, locked, lockedMai, plusOf, round1, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 import {
   bestAims, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
@@ -26,6 +26,7 @@ import {
   fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, kishuTotalCard, rateOptions, setRateDigit, setRateWeekday,
 } from './store-kishu.js';
 import { fetchUnitsTotal, mountUnitTotals } from './store-units-total.js';
+import { paywallBox } from '../paywall.js';
 import { dentCard, fetchDentCount, lockedDentCard } from './store-dent.js';
 import { fetchNewMachineCount, lockedNewMachineCard, newMachineCard } from './store-new-machine.js';
 import { mountTailMatrix, lockedTailMatrixCard, tailDays } from './store-tail-matrix.js';
@@ -95,8 +96,14 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const self = rows.find((r) => r.slug === slug);
   // 直近180日の日が無い店には比較を出さない
   if (!total || storeRate == null) return '';
-  const prefRate = Math.round((sum('win_days') / total) * 100);
   const name = pref.replace(/[都府県]$/, '');
+  // 比較は有料。未課金はカード全体を黄色枠にし、本物の数字は画面に出さない(ダミーだけ)
+  if (!member) {
+    const dummy = [['勝率', locked('██%', '', ''), locked('██%', '', ''), locked('±██', 'pt', '')], ['平均差枚', lockedMai(), lockedMai(), lockedMai()]];
+    return card('data', 'pref-compare', `⚖️ ${escapeHtml(name)}平均との比較`,
+      paywallBox(`${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], dummy)}<p class="data-note">${escapeHtml(name)}平均との比較を見る</p>`));
+  }
+  const prefRate = Math.round((sum('win_days') / total) * 100);
   const d = storeRate - prefRate;
   const cls = d >= 0 ? 'plus' : 'minus';
   const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d === 0 ? '±' : d > 0 ? '+' : ''}${d === 0 ? 0 : d}pt</span>`]; // 差が0のとき「+0pt」でなく「±0pt」(ptText・±0枚と同じ)
@@ -111,12 +118,9 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   // 平均以上は緑、未満は赤(勝率の行と同じ。自店の数字の色は県平均との大小で決める)
   const ad = selfAvg == null || prefAvg == null ? null : round1(selfAvg - prefAvg);
   const acls = ad == null ? '' : ad >= 0 ? 'plus' : 'minus';
-  // 平均差枚は有料。未課金はぼかし、会員は実数
   const avg = ['平均差枚',
-    ...(member
-      ? [selfAvg == null ? '該当なし' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '該当なし' : signedMai(prefAvg),
-        ad == null ? '該当なし' :`<span class="${acls}">${signedMai(ad)}</span>`]
-      : [lockedMai(), lockedMai(), lockedMai()])];
+    selfAvg == null ? '該当なし' : `<b class="${acls}">${signedMai(selfAvg)}</b>`, prefAvg == null ? '該当なし' : signedMai(prefAvg),
+    ad == null ? '該当なし' : `<span class="${acls}">${signedMai(ad)}</span>`];
   return card('data', 'pref-compare',`⚖️ ${escapeHtml(name)}平均との比較`,
     `${table(['', 'この店', `${escapeHtml(name)}平均`, '差'], [rate, avg])}
      <p class="data-note">${escapeHtml(name)}平均 ${rows.length}店${total}日分 / この店 ${recent.length}日分</p>`); // 仕様書 A-7: 日数は実際の日数を書く

@@ -341,7 +341,14 @@ async function render() {
     let targets = await rankByLast(hits);
     // 特定日の「前回」は直近3回しか見ないが、直近の平均(recent)は6回見る。直近3回に記録が無い日が続く店は、
     // 記録のあるいちばん新しい同じ条件の日を前回にする(T962: 平均は出るのに前回だけ「該当なし」になる食い違いを防ぐ)
-    targets.forEach((t) => { if (!t.last && !t.anniv && t.recent?.length) t.last = t.recent[0]; });
+    // 前回の行はあるが差枚が空(非公開・未反映)の店も同じ。差枚のある直近の日に置き換える(ガイア大泉学園店: 12/13 が空)
+    const hasDiff = (r) => r && r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff));
+    targets.forEach((t) => {
+      if (t.anniv || hasDiff(t.last)) return;
+      const valued = (t.recent || []).find(hasDiff);
+      if (valued) t.last = valued;
+      else if (!t.last && t.recent?.length) t.last = t.recent[0];
+    });
     const numbers = await storeNumbers;
     if (mine !== seq) return;
 
