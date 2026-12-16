@@ -37,7 +37,7 @@ export function renderKishuRank(el, rows, today) {
         + `<span class="rank-no" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
         + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
         + `<span class="num${cls}">平均${escapeHtml(signedMai(Math.round(x.avg)))}</span>`
-        + `<span class="muted">${x.rate}%(${x.wins}勝/${x.days}日)</span></li>`;
+        + `<span class="muted">${x.rate}%<small>(${x.wins}勝/${x.days}日)</small></span></li>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」の書き方
     }).join('')}</ol>`;
   if (el) el.innerHTML = html;
   return html;

@@ -342,7 +342,7 @@ async function load(box) {
   const badges = statusBadges(storeRate, recent.length, wins);
   if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
   const entries = patternEntries(store, days, annivValues);
-  for (const e of entries) if (!e.anniv) e.real = real?.p[e.label];
+  for (const e of entries) if (!e.anniv) e.real = real?.p?.[e.label]; // p が無い行でも落ちない
   let weeksBack = 0;
   let kishuCond;
   let kishuPeriod;
