@@ -21,7 +21,7 @@ export function lockedRealCard(real) {
   const labels = Object.keys(real?.p || {});
   if (!labels.length) return '';
   const rows = labels.map((label) => [escapeHtml(label), realBadge(real.p[label]),
-    locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', '')]);
+    locked('██%(██勝/██日)', '', ''), locked('+██pt', '', ''), locked('██', '日', '')]); // 勝率は会員表示と同じ「n%(n勝/n日)」の形(仕様書 A-2)
   return card('event', 'real-days', TITLE, table(HEAD, rows) + paywallBox('根拠の数字を見る'));
 }
 

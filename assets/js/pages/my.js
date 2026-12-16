@@ -66,7 +66,7 @@ function favoriteRow(store, number) {
   const left = daysUntil(store);
   const when = left !== null
     ? `<b>${left === 0 ? '今日が周年' : `次の周年まで<br>あと${left}日`}</b>` // 375px: 右の「ページを開く」ボタンと並ぶので2行にして店名の幅を残す
-    : '';
+    : '<small>周年日 該当なし</small>'; // 周年日が無い店を空欄にしない
   const inner = `<span class="fav-list__name">${escapeHtml(store.name)}<small>${escapeHtml([store.pref, store.ward].filter(Boolean).join(' '))}</small><small class="fav-list__next">次の狙い目を調べています…</small></span>
     <span class="fav-list__when">${when}</span>`;
   return `<li>${number ? `<a href="../s/${number}/">${inner}<span aria-hidden="true">›</span></a>` : `<div>${inner}</div>`}</li>`;
@@ -217,8 +217,10 @@ document.getElementById('favorites').insertAdjacentHTML('afterend', `<section cl
   </section>`);
 const compareBox = document.querySelector('#compare .card__body');
 const favorites = document.querySelector('#favorites .card__body');
-if (loggedIn) showFavorites(favorites);
-else {
+if (loggedIn) {
+  compareBox.innerHTML = '<p class="state">読み込み中…</p>'; // お気に入りを読むまで2店比較の枠を空欄にしない
+  showFavorites(favorites);
+} else {
   favorites.innerHTML = '<p class="state">ログインすると表示されます</p>';
   showCompare(compareBox, null);
 }

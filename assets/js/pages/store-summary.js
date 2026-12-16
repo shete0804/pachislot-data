@@ -193,11 +193,12 @@ const dayBars = (report, dates, kind) => {
   const shown = dates.slice(0, 30).reverse();
   if (!shown.length) return '<p class="state">該当なし</p>'; // 日が無いとき「undefined〜undefined」「0日分」を出さない
   const counts = shown.map((d) => countOfDay(report, d, kind));
-  const max = Math.max(...counts, 1);
+  const top = Math.max(...counts); // 注記の「最大」は実際の最大(全日0件のとき「最大は1件」と嘘を書かない)
+  const max = Math.max(top, 1); // 棒の高さの分母だけ 0 割りを避ける
   const label = kind === 'tail' ? '強い末尾' : '優秀機種';
   return `<div class="best-bars" role="img" aria-label="日ごとの${label}の数(直近${shown.length}日分)">${counts.map((n, i) =>
     `<span class="best-bars__col" title="${slashDate(shown[i])}: ${n}件"><i style="height:${Math.round((n / max) * 100)}%"></i></span>`).join('')}</div>
-  <p class="data-note">日ごとの${label}の数(${slashDate(shown[0])}〜${slashDate(shown[shown.length - 1])}、${shown.length}日分。最大は${max}件)</p>`;
+  <p class="data-note">日ごとの${label}の数(${slashDate(shown[0])}〜${slashDate(shown[shown.length - 1])}、${shown.length}日分。最大は${top}件)</p>`;
 };
 const dayPicker = (report, kind = 'machine') => {
   const dates = Object.keys(report || {}).sort().reverse();
