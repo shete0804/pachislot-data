@@ -90,7 +90,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const rows = days.filter((r) => r.date >= sinceOf(span));
   const title = `🗓️ この店の数字（${spanLabelActual(span, rows.length)}）`;
   if (rows.length < SUMMARY_MIN_DAYS) {
-    return card('data', 'year', title, `${spanTabs(span)}<p class="state">この期間は日数が足りません（${rows.length}日分）</p>`);
+    return card('data', 'year', title, `${spanTabs(span)}<p class="state">該当なし</p>`);
   }
   const all = stats(rows);
   const group = (label, test) => ({ label, st: stats(rows.filter((r) => test(toDate(r.date)))) });
@@ -104,9 +104,10 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const aim = (title, head, groups) => `<section class="aim__sec"><h3 class="data-sub">${title}</h3>${groups.length ? table([head, '勝率', '平均差枚'],
     ranked(groups).map((g) => [`<b>${g.label}</b>`,
       g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))
-    : '<p class="state">該当なし(この期間に差枚のある日がありません)</p>'}</section>`;
+    : '<p class="state">該当なし</p>'}</section>`;
   const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
-  const note = bestDow ? '' : '<p class="data-note">全体の勝率より高い曜日は、3日以上のデータでは見つかりませんでした</p>';
+  const note = ''; // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 高い曜日が無いときの説明文は出さない(表は勝率順に全部出ている)
+  void bestDow;
   return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績は「傾向」タブの「成績」</p>${note}
     <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
 }
