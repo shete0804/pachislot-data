@@ -64,7 +64,7 @@ menu.append(login);
 
 const opener = document.createElement('button');
 opener.type = 'button';
-opener.className = 'menu-button';
+opener.className = 'menu-button'; // ハンバーガー(hamburger)ボタン。クラス名は既存の検査が使う
 opener.textContent = '☰';
 opener.setAttribute('aria-label', 'メニューを開く');
 opener.addEventListener('click', () => menu.showModal());

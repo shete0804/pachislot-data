@@ -8,9 +8,9 @@ import { dayLabel } from '../format.js';
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
 const TABS = [
-  { key: 'latest', label: '昨日', offset: -1 },
-  { key: 'today', label: '今日', offset: 0 },
-  { key: 'tomorrow', label: '明日', offset: 1 },
+  { key: 'latest', label: '昨日モード', offset: -1 },
+  { key: 'today', label: '今日モード', offset: 0 },
+  { key: 'tomorrow', label: '明日モード', offset: 1 },
   { key: 'calendar', label: 'カレンダー', offset: 0 },
 ];
 

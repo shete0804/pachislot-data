@@ -39,7 +39,7 @@ export const filterMachineNames = (names, text = '', selected = '') => {
 // 機種・シリーズを選ぶ一覧の上に置く絞り込み入力欄(class kishu-filter)。label は「機種」「シリーズ」
 export const kishuFilterHtml = (label, id = 'pick-filter') => `<input type="search" class="filter kishu-filter" id="${id}" aria-label="${label}名で絞り込む" placeholder="${label}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">`;
 
-export const pageHref =(pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');
+export const pageHref = (pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`, V2_URL).href : '');
 
 /**
  * list に、その県のその機種(シリーズ)の順位を出す。
@@ -61,7 +61,7 @@ export async function renderRankList(list, ctx) {
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
     figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null && Number.isFinite(Number(rate)) ? `${Math.round(Number(rate))}%` : '該当なし'}</b></div><div class="rank-rate-sample">${days != null && Number.isFinite(Number(days)) && ((wins != null && Number.isFinite(Number(wins))) || (rate != null && units != null && Number.isFinite(Number(rate)))) ? `(${(Number(wins ?? Math.round(rate * units / 100)) || 0).toLocaleString('ja-JP')}勝/${Number(days).toLocaleString('ja-JP')}日)` : ''}</div>${barHtml('rate', rate != null && rate !== '' ? Number(rate) : null)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
-    extra: i < 3 ? top3Slot(no) : '',
+    extra: i < FREE_TOP ? top3Slot(no) : '',
   });
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });

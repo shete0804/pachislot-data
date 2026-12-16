@@ -8,9 +8,10 @@ import { chartCard } from './store-day-chart.js';
 import { summaryCard } from './store-day-summary.js';
 import { tailCard, unitCard } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
+import { markChip } from './store-summary.js';
 import { card, colored, daysAgo, dayValue, round1, toDate, value } from './store-parts.js';
 
-const FREE_DAYS = 30;
+const FREE_DAYS = 60; // 直近60日は台・機種ごとも全部取る決まり(docs/data_sources.md)。以前の30日は古い値
 const SAME_DAY_LINKS = 12;
 
 const href = (number, date) => `?s=${number}&d=${date}`;
@@ -55,7 +56,7 @@ function bestCard(best) {
   const items = (best || '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean);
   const isTail = (item) => item.slice(1).startsWith('末尾');
   const group = (name, list) => (list.length
-    ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>` : '');
+    ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${markChip(i)}</li>`).join('')}</ul>` : '');
   const body = group('機種', items.filter((i) => !isTail(i))) + group('末尾', items.filter(isTail));
   return card('data', 'best', title, body || '<p class="state">この日の強かった機種・末尾のデータがありません</p>');
 }
@@ -97,7 +98,7 @@ async function load(app, number) {
     const recent = date >= daysAgo(FREE_DAYS);
     const [wins, units, best, total] = report?.[date] || [];
     parts.push(totalCard(day, wins, units, total, prev), bestCard(best));
-    // 台番号のデータが残っているのは直近30日だけ
+    // 台番号のデータは直近60日分(FREE_DAYS)
     if (recent) {
       const units = await fetchDayUnits(slug, date);
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));

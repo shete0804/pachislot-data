@@ -62,7 +62,7 @@ async function renderSearch() {
   }
   if (mine !== seq) return;
   const { hits, byMachine } = result;
-  const back = `<a class="day-link" href="./">県・市区から探す</a>${termLinks(query).map(termItem).join('')}`;
+  const back = `<a class="day-link" href="./">県・市区町村から探す</a>${termLinks(query).map(termItem).join('')}`;
   if (!hits.length) {
     box.innerHTML = termLinks(query).length ? back
       : `${back}<p class="state">「${escapeHtml(query)}」に当てはまる店はありません</p>`;
@@ -97,14 +97,14 @@ function loadStores() {
       const no = numbers[row.slug];
       const ward = wards.get(no) || row.ward || '';
       return { ...row, no, ward, nameKey: fold(row.name), areaKey: fold(`${row.pref || ''}${ward}`) };
-    }).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ja')); // 店名が空でも落ちない
   })();
   loading.catch(() => { loading = undefined; });
   return loading;
 }
 
 const wardKey = (store) => store.ward || NONE;
-const wardLabel = (key) => (key === NONE ? '市区の登録なし' : key);
+const wardLabel = (key) => (key === NONE ? '市区町村の登録なし' : key);
 
 // [市区, 店数] を店が多い順に。市区が分からない店は最後
 function wardCounts(stores) {
@@ -117,8 +117,8 @@ function wardCounts(stores) {
 // 周年日と特定日(無料の固定情報だけ)
 function daysHtml({ anniversary_date: anniv, event_days: events }) {
   const parts = [];
-  const annivText = anniv ? anniv.split('-').map(Number).join('/') : '';
-  if (annivText && !annivText.includes('NaN')) parts.push(`🎉 周年日 ${annivText}`); // 形が崩れた日付で「NaN」を出さない
+  const [am, ad] = String(anniv || '').split('-').map(Number);
+  if (am > 0 && ad > 0) parts.push('🎉 周年日あり'); // 周年は月日を書かない(決まり)。形が崩れた日付は出さない
   const patterns = (events || '').split(/[、,]/).map((s) => s.trim()).filter((s) => s && s !== '情報募集中');
   if (patterns.length) parts.push(`📅 ${patterns.join('・')}`);
   return parts.length ? `<span class="result__area">${escapeHtml(parts.join(' / '))}</span>` : '';
@@ -225,7 +225,7 @@ function setupGeo(root, all, stores, pref) {
     const [am, ad] = String(s.anniversary_date || '').split('-').map(Number);
     const kind = am > 0 && ad > 0 ? 'anniv' : 'event';
     const patterns = (s.event_days || '').split(/[、,]/).map((x) => x.trim()).filter((x) => x && x !== '情報募集中');
-    const label = kind === 'anniv' ? '🎉 周年日' : '📅 特定日';
+    const label = kind === 'anniv' ? '🎉 周年日' : patterns.length ? '📅 特定日' : '店'; // 周年も特定日も無い店に「特定日」と出さない
     const chip = kind === 'event' && patterns.length ? ` <span class="pill">${escapeHtml(patterns.join('・'))}</span>` : '';
     return `<${tag} class="card card--compact card--near${s.no ? ' card--link' : ''}"${s.no ? ` href="${storeUrl(s.no)}"` : ''}>
       <span class="card__band card__band--${kind}"><span class="card__band-label">${label}${chip}</span>${gradeBadge(grades.get(s.slug))}</span>
@@ -236,7 +236,7 @@ function setupGeo(root, all, stores, pref) {
     </${tag}>`;
   };
 
-  // 強さ札の元記録は daylist.js と同じ(周年は過去の周年日、特定日は直近6回)。取れない・3回未満は札なし
+  // 強さ札の元記録は daylist.js と同じ(周年は過去の周年日、特定日は新しい順に6回分)。取れない・3回未満は札なし
   async function loadGrades(items) {
     const today = new Date();
     const plans = items.filter((i) => !grades.has(i.store.slug)).map(({ store }) => {
@@ -293,8 +293,8 @@ function setupGeo(root, all, stores, pref) {
     out.innerHTML = '<p class="state">現在地を確認中…</p>';
     try {
       await locate();
-    } catch {
-      out.innerHTML = '<p class="state">現在地を取得できません</p>';
+    } catch (error) {
+      out.innerHTML = `<p class="state">現在地を取得できません${error?.code === 1 ? '(端末の位置情報の許可をご確認ください)' : error?.message === 'unsupported' ? '(この端末では使えません)' : '(もう一度押してください)'}</p>`;
       return;
     }
     drawHere(true);
@@ -327,7 +327,7 @@ function setupGeo(root, all, stores, pref) {
         icon: L.divIcon({ className: 'geo-pin', html: '<span></span>', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -11] }),
         keyboard: false,
       }).addTo(map);
-      const name = escapeHtml(st.name);
+      const name = nameText(st.name);
       marker.bindPopup(`${st.no ? `<a href="${storeUrl(st.no)}">${name}</a>` : name}<br>${escapeHtml(st.ward || '')}`);
       points.push([st.lat, st.lng]);
     }
@@ -366,7 +366,9 @@ async function renderBrowse() {
   const prefs = selectedPrefs(options);
   const regions = REGIONS.map(([name, list]) => [name, list.filter((p) => options.includes(p))]).filter(([, list]) => list.length);
   const count = (list) => all.filter((s) => list.includes(s.pref)).length;
-  const region = regions.some(([name]) => name === param('r')) ? param('r') : regionOf(prefs[0]);
+  const guess = regionOf(prefs[0]);
+  // 地方が決まらない県(表に無い県)でも「県(・複数選べる)」と空欄にならないよう、先頭の地方に寄せる
+  const region = regions.some(([name]) => name === param('r')) ? param('r') : (regions.some(([name]) => name === guess) ? guess : (regions[0]?.[0] || ''));
   const regionPrefs = (regions.find(([name]) => name === region) || [, []])[1];
   const stores = all.filter((s) => prefs.includes(s.pref));
   const picks = (name) => prefs.filter((p) => regions.find(([r]) => r === name)[1].includes(p)).length;
@@ -428,7 +430,7 @@ function holders(index, ids, pref) {
     machines.sort((a, b) => b.count - a.count);
     return { store, machines, total: machines.reduce((sum, m) => sum + m.count, 0) };
   }).filter((h) => h.machines.length)
-    .sort((a, b) => b.total - a.total || a.store.name.localeCompare(b.store.name, 'ja'));
+    .sort((a, b) => b.total - a.total || String(a.store.name || '').localeCompare(String(b.store.name || ''), 'ja'));
 }
 
 async function renderMachines() {

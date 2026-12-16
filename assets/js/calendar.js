@@ -12,7 +12,7 @@ const BEST_URL = new URL('../calendar_best.json', import.meta.url);
 let bestPromise = null;
 const loadBest = () => {
   // 失敗した空の結果を覚えない(「もう一度読み込む」で取り直せるように)
-  bestPromise ??= fetch(BEST_URL).then((r) => (r.ok ? r.json() : {})).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
+  bestPromise ??= fetch(BEST_URL).then((r) => { if (!r.ok) throw new Error(`calendar_best ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
     bestPromise = null;
     return {};
   });
@@ -93,7 +93,7 @@ function topValue(stores, date, best) {
   return top;
 }
 
-// 店の直近の記録(新しい順)から、その日より前で特定日に当たった一番新しい日の値
+// 店の直近の記録(古い順に並んでいる。後ろ=新しい方から探す)から、その日より前で特定日に当たった一番新しい日の値
 function lastPatternValue(store, rows, date) {
   if (!Array.isArray(rows)) return null; // r(直近の記録)が無い店のデータで、カレンダー全体が落ちない
   for (let i = rows.length - 1; i >= 0; i--) {
@@ -159,7 +159,7 @@ export function calendarView(box, onMonth, onWeek) {
       head = `
       <div class="date-nav cal-nav cal-nav--week">
         <button type="button" data-week="${toISODate(prev)}"${addDays(week, -1) < FIRST_MONTH ? ' disabled' : ''}>← 前の週</button>
-        <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}〜${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
+        <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}~${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
         <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
       </div>`;
       body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1)).join('')}`;

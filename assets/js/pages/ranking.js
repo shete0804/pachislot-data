@@ -54,22 +54,28 @@ const plusPill = (r) => `<span class="pill">プラス日の平均 ${maiHtml(maiO
 
 const PATTERNS = [
   ...Array.from({ length: 10 }, (_, n) => ({ key: `d${n}`, label: `${n}の日`, text: `${n}のつく日`, title: `${n}のつく日` })),
-  { key: 'm11', label: '11日', text: '11日', title: '11日' },
-  { key: 'm22', label: '22日', text: '22日', title: '22日' },
+  // 毎月何日(5日なら5日だけ)。サーバーの matches_event_day は「N日」(1〜31)をそのまま受ける(server/schema.sql:113)
+  ...Array.from({ length: 31 }, (_, i) => ({ key: `m${i + 1}`, label: `${i + 1}日`, text: `${i + 1}日`, title: `${i + 1}日` })),
 ];
-
-// パターン別は90日が時間切れになることがあるので、返らなければ30日で出す
-async function loadPattern(text) {
-  const load = async (days) => ({
-    days,
-    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: days, top_n: 5000, target_pref: pref() }, COLUMNS),
-  });
-  try {
-    return await load(90);
-  } catch (error) {
-    console.warn(error);
-    return load(30);
+// 日付表示「n/n~n/n(n回平均)」: 集計した期間(今日から days 日前まで)に、そのパターンの日が何回あるか
+const patternRange = (pattern, days) => {
+  const today = toISODate(new Date());
+  const want = Number(pattern.key.slice(1));
+  let n = 0;
+  for (let i = 0; i <= days; i += 1) {
+    const day = parseDate(shiftDay(today, -i)).getDate();
+    if (pattern.key.startsWith('m') ? day === want : day % 10 === want) n += 1;
   }
+  const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+  return `${md(shiftDay(today, -days))}~${md(today)}(${n}回平均)`;
+};
+
+// パターン別は直近30日で出す(他の並びと同じ期間。90日に区切る根拠が無いので外した)
+async function loadPattern(text) {
+  return {
+    days: 30,
+    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: 30, top_n: 5000, target_pref: pref() }, COLUMNS),
+  };
 }
 
 // 県で絞って取る(全県いっぺんだと時間切れになる)
@@ -133,9 +139,9 @@ const TABS = [
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
-      days: 90, // 30日を超える期間。未課金は全体を黄色枠にする(本物の値は取りに行かない)
       load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text), { persist: true }),
       order: byWin,
+      range: (days) => patternRange(pattern, days),
       title: `${pattern.title}の強い店`,
       sub: '日付のパターン別(Nのつく日など)・勝率が高い順(日数が少ない店は下げる)',
       card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
@@ -147,10 +153,9 @@ const TABS = [
     group: 'period',
     className: 'chips--flex',
     options: [
-      { key: 'diff', label: '平均差枚順', text: '平均差枚が高い順', value: (r) => r.avg_diff },
-      { key: 'g', label: '平均G順', text: '平均Gが多い順', value: (r) => r.avg_g },
-      { key: 'total', label: '総差枚順', text: '総差枚が多い順', value: (r) => r.total_diff, optional: true },
+      { key: 'diff', label: '差枚順', text: '差枚が高い順', value: (r) => r.avg_diff },
       { key: 'rate', label: '勝率順', text: '勝率が高い順', value: (r) => r.win_rate, optional: true },
+      { key: 'g', label: '平均G順', text: '平均Gが多い順', value: (r) => r.avg_g },
     ],
     preferred: () => 'diff',
     daily: true,
@@ -314,7 +319,7 @@ async function renderDay(mine, chosen, bySlug, place) {
     };
     return { row, store: bySlug.get(r.slug) };
   });
-  // この日・この地域に値が無い並び順は押せない。選ばれていたら平均差枚順で出す(URLの選択は残す)
+  // この日・この地域に値が無い並び順は押せない。選ばれていたら既定の差枚順で出す(URLの選択は残す)
   const { options } = TABS.find((t) => t.daily);
   // 数でない値(NaN・文字)は「値なし」として扱う。並べ替えが NaN で崩れない
   const numOf = (o, row) => { const v = o.value(row); return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); };
@@ -360,7 +365,7 @@ async function renderPick(mine, tab) {
   try {
     asked = decodeURIComponent(location.hash.split('/')[1] || '');
   } catch { /* 壊れたURLは先頭を出す */ }
-  const known = tab.key === 'series' ? index.series : index.machines;
+  const known = (tab.key === 'series' ? index.series : index.machines) || []; // 辞書に項目が無くても落とさない
   const name = known.some((k) => k.name === asked) ? asked : names[0] || '';
   pickOptions = (name && !names.includes(name) ? [name, ...names] : names); // 並びは filterMachineNames(machine-rank.js)の1か所だけで決める
   pickName = name;
@@ -378,7 +383,7 @@ async function renderPick(mine, tab) {
   const shown = await renderRankList(list, {
     data: freeData, prefNo, pref, key: head + name, name, current: () => mine === seq, pages: await loadPages(), showPageLink: true,
     storeOf: (no) => ({
-      name: byNumber.get(no)?.name || index.stores.find((s) => s.no === no)?.name || '',
+      name: byNumber.get(no)?.name || (index.stores || []).find((s) => s.no === no)?.name || '',
       ward: byNumber.get(no)?.ward || '',
     }),
   });
@@ -481,7 +486,9 @@ async function render(isAuto = false) {
   // 並び順の段(パターン別だけは選ぶものが日付なので「日付」の段)
   conditionsBox.innerHTML = tab.options
     ? tier(tab.key === 'pattern' ? 'cond' : 'sort', tab.key === 'pattern' ? '日付' : '並び',
-      `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}</button>`).join('')}</div>`)
+      tab.key === 'pattern'
+        ? `<select id="pattern-select" class="pattern-select" aria-label="日付のパターン"><optgroup label="Nのつく日">${tab.options.filter((o) => !o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${o.text}</option>`).join('')}</optgroup><optgroup label="毎月何日">${tab.options.filter((o) => o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${o.text}</option>`).join('')}</optgroup></select>`
+        : `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}</button>`).join('')}</div>`)
     : '';
   dayNav.hidden = !tab.daily;
   list.innerHTML = '<p class="state">読み込み中…</p>';
@@ -540,7 +547,7 @@ async function render(isAuto = false) {
       loadIndex().catch(() => ({ stores: [] })),
     ]);
     if (mine !== seq) return;
-    const unitsOf = new Map(index.stores.map((s) => [s.no, s.units.reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
+    const unitsOf = new Map(index.stores.map((s) => [s.no, (Array.isArray(s.units) ? s.units : []).reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
@@ -561,7 +568,7 @@ async function render(isAuto = false) {
         extra: i < FREE_TOP && tab.key !== 'overall' ? top3Slot(numbers[r.slug]) : '', // 直近30日(勝率順・平均差枚順)は黄色枠を出さない
       });
     };
-    const sub = [place, data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');
+    const sub = [place, data.days && (view.range ? view.range(data.days) : `過去${data.days}日`), view.sub].filter(Boolean).join('・');
     const shown = member ? rows : rows.slice(0, FREE_TOP);
     list.innerHTML = `<h2 class="list-title">${view.title}${member ? '' : ` TOP${shown.length}`}</h2>
       <p class="list-sub">${escapeHtml(sub)}</p>`;
@@ -616,6 +623,7 @@ conditionsBox.addEventListener('keydown', (event) => {
   if (event.target.id === 'pick-filter' && event.key === 'Enter') event.target.blur();
 });
 conditionsBox.addEventListener('change', (event) => {
+  if (event.target.id === 'pattern-select') go(`pattern/${event.target.value}`);
   if (event.target.id === 'pick') go(`${readHash().tab.key}/${encodeURIComponent(event.target.value)}`);
 });
 const goDate = (date) => go(`day/${readHash().option.key}/${date}`);

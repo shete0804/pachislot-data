@@ -382,7 +382,7 @@ async function load(box) {
     ], 'trend-cuts'),
   });
   // 店舗情報・周年日・特定日のカードは、tiles() の直後の info-grid(タブより上)へ入れる
-  // 店舗情報(アクセス・台数・朝の入場)は閉じた状態でタブの下へ。住所と地図は見出し下に移すので表から外れる(showHoursCard)
+  // 店舗情報(アクセス・台数・朝の入場)は閉じた状態で info-grid の直後(タブの上)へ。住所と地図は見出し下に移すので表から外れる(showHoursCard)
   const dataCard = infoCards.find((c) => c.dataset.card === 'data');
   box.querySelector('.info-grid').append(...infoCards.filter((c) => c !== dataCard));
   if (dataCard) {
@@ -494,6 +494,11 @@ async function load(box) {
     if (event.target.matches('.rate-filter') && event.key === 'Enter') event.target.blur();
   };
   box.onchange = (event) => {
+    if (event.target.matches('.kishu-cond-select')) { // Nのつく日のプルダウン(T1027)
+      kishuCond = event.target.value;
+      box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod, full);
+      return;
+    }
     if (event.target.matches('.rate-weekday, .rate-digit')) {
       if (event.target.matches('.rate-digit')) setRateDigit(event.target.value);
       else setRateWeekday(event.target.value);

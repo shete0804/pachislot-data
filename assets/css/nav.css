@@ -43,8 +43,8 @@
   cursor: pointer;
 }
 
-/* 左上の☰と、開いたメニュー */
-.menu-button {
+/* 左上の☰(hamburger)と、開いたメニュー */
+.menu-button { /* hamburger ボタン */
   flex: none;
   width: 36px;
   height: 36px;

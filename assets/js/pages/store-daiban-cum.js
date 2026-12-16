@@ -24,7 +24,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
       + paywallBox(`${p}日の台番別累計を見る`));
   }
   const list = days && Object.keys(days).length ? unitTotals(days, p) : [];
-  const actual = Math.min(p, Object.keys(days || {}).length);
+  const actual = Math.min(p, Object.values(days || {}).filter((d) => Array.isArray(d?.units) && d.units.length > 0).length); // units の無い日は数えない(表の日数と合わせる)
   const rows = list.map(({ unit, current }) => [
     escapeHtml(String(unit)),
     current.diffDays
@@ -33,6 +33,6 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
     nameText(current.machine),
   ]);
   return card('data', 'daiban-cum', `${TITLE}(${p}日)`, chips(p, isMember)
-    + `<p class="state">${actual}日分</p>`
+    + (actual > 0 ? `<p class="state">${actual}日分</p>` : '') // 0日のとき「0日分」と下の「データがありません」が食い違わない
     + (rows.length ? table(head, rows) : '<p class="state">台番ごとのデータがありません</p>'));
 }

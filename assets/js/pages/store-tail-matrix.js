@@ -123,9 +123,9 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   if (cond === 'z') cond = DATE_CONDS[0];
   const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
   const graph = tailHeatmap(all, cols, cond);
-  const chips = `<div class="chips chips--conds chips--tails">${cols
-    .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
-    .join('')}</div>`;
+  const chips = `<select class="tail-cond-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${cols
+    .map((c) => `<option value="${c}"${c === cond ? ' selected' : ''}>${c === 's' ? '★ 特定日' : `${c}のつく日`}</option>`)
+    .join('')}</select>`;
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
   // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
   const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.tails) || (Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units))).length; // 集計側と同じ数え方(units が欠けた日は数えない)
@@ -144,9 +144,12 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
 export function mountTailMatrix(host, days, cond = String(new Date().getDate() % 10), eventDays = '') {
   const state = { cond, period: 'all' };
   const draw = () => { host.innerHTML = tailMatrixCard(days, state.cond, eventDays, state.period); };
+  host.addEventListener('change', (e) => {
+    if (e.target.matches('.tail-cond-select')) { state.cond = e.target.value; draw(); }
+  });
   host.addEventListener('click', (e) => {
-    const button = e.target.closest('[data-tail-cond]');
-    if (button) { state.cond = button.dataset.tailCond; draw(); return; }
+    const svgCond = e.target.closest('text[data-tail-cond]'); // ヒートマップ見出しの数字を押しても切り替わる
+    if (svgCond) { state.cond = svgCond.dataset.tailCond; draw(); return; }
     const pb = e.target.closest('[data-tail-period]');
     if (pb) { state.period = pb.dataset.tailPeriod === 'all' ? 'all' : Number(pb.dataset.tailPeriod); draw(); }
   });

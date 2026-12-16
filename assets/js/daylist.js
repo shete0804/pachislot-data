@@ -150,18 +150,18 @@ function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
     // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の差枚 <b class="recent-num">${t.last ? '該当なし' : '該当なし'}</b>`;
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の差枚 <b class="recent-num">該当なし</b>`;
     return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
   // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
-  return `勝率 <b class="recent-num">${t.winText || ((t.recent || []).length ? '該当なし' : '該当なし')}</b>`;
+  return `勝率 <b class="recent-num">${t.winText || '該当なし'}</b>`;
 }
 
 // 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
 export function figureFor(t, key, max = BAR_MAX) {
   if (key === 'win') {
-    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '該当なし' : '該当なし'}</span>`; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「該当なし」)
+    if (t.winRate == null) return `<span class="big-num" style="font-size:16px">該当なし</span>`; // 勝率の欄に「差枚」と書かない(下の extraLine と同じ「該当なし」)
     return `<span class="big-num">${Math.round(t.winRate * 100)}%</span><span class="pill pill--data">${escapeHtml(t.winText.replace(/^\d+%/, ''))}</span>${barHtml('rate', t.winRate * 100)}`;
   }
   if (key === 'avg') {
@@ -278,24 +278,6 @@ function storeList(list, { load, heading, empty, after, sortable }) {
 
 // その日の強さランク: 対象の店の直近の記録(card の recent と同じ)をまとめて、プラスだった割合で決める
 export const groupGrade = (targets) => recentGrade(targets.flatMap((t) => t.recent || []));
-
-// 一覧の上に出す要約: 周年の店数・特定日の店数・その日のランク(判定できる時だけ)
-function daySummary(targets) {
-  const grade = groupGrade(targets);
-  const items = [
-    ['周年日', `${targets.filter((t) => t.anniv).length}<small>店</small>`],
-    ['特定日', `${targets.filter((t) => (t.patterns || []).length).length}<small>店</small>`], // patterns が欠けた店で落ちない(他の所と同じ書き方)
-    ...(grade ? [['強さランク', `<span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>`]] : []),
-  ];
-  return `<dl class="day-summary" style="--cols:${items.length}">${items.map(([label, html]) => `<div><dt>${label}</dt><dd>${html}</dd></div>`).join('')}</dl>`;
-}
-
-// 特定日の中身(0のつく日・10日など)ごとの店数。多い順
-function patternBreakdown(targets) {
-  const counts = new Map();
-  targets.forEach((t) => (t.patterns || []).forEach((p) => counts.set(p, (counts.get(p) || 0) + 1)));
-  return [...counts].sort((a, b) => b[1] - a[1]).map(([p, n]) => `${escapeHtml(p)} ${n}店`).join('・');
-}
 
 export const dayList = (list) => storeList(list, {
   load: loadDay,

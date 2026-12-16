@@ -64,7 +64,6 @@ export function patternsOf(iso) {
   if (Number.isNaN(date.getTime())) return []; // 日付が読めないとき「undefined曜日」「NaNのつく日」を出さない(T515)
   const out = [{ group: '曜日', label: `${DOW[date.getDay()]}曜日`, order: date.getDay() || 7 }];
   out.push({ group: 'Nのつく日', label: `${d % 10}のつく日`, order: d % 10 });
-  if (m === d) out.push({ group: 'ゾロ目', label: '月と日がゾロ目の日', order: 0 });
   return out;
 }
 
@@ -89,7 +88,7 @@ export function summarize(entries) {
       byPattern.get(p.label).list.push(e);
     }
   }
-  const GROUPS = ['曜日', 'Nのつく日', 'ゾロ目'];
+  const GROUPS = ['曜日', 'Nのつく日'];
   return {
     all: tally(entries),
     stores: [...byStore.values()].map(({ list, ...s }) => ({ ...s, ...tally(list) })).sort((a, b) => b.total - a.total || b.n - a.n),

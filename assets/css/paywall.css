@@ -74,3 +74,12 @@
 }
 .paywall__head { font-size: 18px; color: #7a5600; }
 .paywall__sub { font-size: 13px; color: #7a5600; }
+
+/* T1017 4枚カードの中の有料の札: 二重の箱にしない(枠・背景・余白・影を打ち消す) */
+.summary-tiles .tile .paywall,
+.summary-tiles .tile .paywall:has(.paywall__head) {
+  display: inline; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; color: inherit; font-size: inherit; min-width: 0; overflow-wrap: anywhere;
+}
+.summary-tiles .tile .paywall::after,
+.summary-tiles .tile .paywall:has(.paywall__head)::after { content: none; }

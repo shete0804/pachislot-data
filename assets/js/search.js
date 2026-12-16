@@ -1,13 +1,13 @@
 // 上部の検索窓。店名・市区・機種名で探して店ページへ移る。
 // 辞書は build_v2.py が作る assets/search_index.json(最初に検索窓へ触れたときだけ読む)。
-import { escapeHtml } from './format.js';
+import { escapeHtml, nameText } from './format.js';
 
 const INDEX_URL = new URL('../search_index.json', import.meta.url);
 const STORES_URL = new URL('../../stores/', import.meta.url);
 const SUGGEST_ROWS = 8;
 
 // 全角半角・大文字小文字・ひらがなカタカナ・空白と中点の違いを無視する
-export const fold = (text) => String(text).normalize('NFKC').toLowerCase()
+export const fold = (text) => String(text ?? '').normalize('NFKC').toLowerCase()
   .replace(/[\s・]/g, '')
   .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 
@@ -113,7 +113,7 @@ export async function search(query, pref) {
   }
   const other = (h) => Number(h.store.pref !== pref);
   hits.sort((a, b) => other(a) - other(b) || a.level - b.level || b.total - a.total
-    || a.store.name.localeCompare(b.store.name, 'ja'));
+    || String(a.store.name || '').localeCompare(String(b.store.name || ''), 'ja'));
   return { hits, byMachine: hits.some((h) => h.level === 2) };
 }
 
@@ -125,7 +125,7 @@ export function resultItem({ store, machines, total }) {
     ? `<span class="result__machine">${escapeHtml(machines[0].name)}${machines.length > 1 ? ` ほか${machines.length - 1}機種` : ''} <b>${total}台</b></span>`
     : '';
   return `<a class="result" href="${storeUrl(store.no)}">
-    <span class="result__name">${escapeHtml(store.name)}</span>
+    <span class="result__name">${nameText(store.name)}</span>
     ${area ? `<span class="result__area">${escapeHtml(area)}</span>` : ''}${machine}
   </a>`;
 }

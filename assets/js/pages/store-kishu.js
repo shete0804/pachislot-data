@@ -1,4 +1,4 @@
-// 店ページの機種タブ: 日付の末尾・ゾロ目ごとの強い機種など。集計は build_report.py が上位3機種だけ作る
+// 店ページの機種タブ: 日付の末尾ごとの強い機種など。集計は build_report.py が上位3機種だけ作る
 // 全機種は有料(site_structure_plan.md 22章)。期間では区切らない。
 // 会員は置き場の中身(full。upload_member_report.py)があれば全機種を出す。
 import { escapeHtml, nameText } from '../format.js';
@@ -186,7 +186,7 @@ export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) 
 }
 
 function body(top, cond, period, all) {
-  const name = cond === 'z' ? 'ゾロ目(11・22日)' : `${cond}のつく日`;
+  const name = `${cond}のつく日`; // 「ゾロ目」は決まりで外した
   const hit = top && top[cond];
   if (!hit || !Array.isArray(hit.rows)) return `<p class="state">${spanName(period)}の${name}の台ごとのデータがありません</p>`;
   // 仕様書 A-6: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(総合の表と同じ .unit-bar。長さは最大絶対値との割合)
@@ -203,11 +203,11 @@ function body(top, cond, period, all) {
 
 // 日付パターンの既定は180日(2026-12-09 ユーザー指示: 基本は180日)
 export function kishuDayCard(top, cond = String(new Date().getDate() % 10), period = 180, full = null) {
-  const conds = CONDS.map(([key, label]) => `<button type="button" data-kishu-cond="${key}" aria-pressed="${
-    key === cond}">${label}</button>`).join('');
+  const conds = `<select class="kishu-cond-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
+    CONDS.map(([key]) => `<option value="${key}"${key === cond ? ' selected' : ''}>${key}のつく日</option>`).join('')}</select>`;
   const all = Boolean(full) && period !== 'all';
   const cta = full ? '' : paywallBox('<span class="paywall__head">全機種の強い日を見る</span><span class="paywall__sub">4機種目以降・全期間の数字が会員で見られます</span>');
   const content = cta + body(all ? full.top?.[period] : top?.[period], cond, period, all);
   return card('data', 'kishu-days', '🎯 日付の末尾ごとの強い機種',
-    `${tier('period', '期間', `<div class="chips chips--period">${periodChips('kishu-period', period)}</div>`)}${tier('cond', '日付の末尾', `<div class="chips chips--conds">${conds}</div>`)}${content}`);
+    `${tier('period', '期間', `<div class="chips chips--period">${periodChips('kishu-period', period)}</div>`)}${tier('cond', '日付の末尾', conds)}${content}`);
 }

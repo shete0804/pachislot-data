@@ -24,6 +24,18 @@ function nextTarget(store) {
   return null;
 }
 
+// 印の札: ☆=赤 ◎=緑 ◯=黄 ▲=青(○は◯、△は▲と同じ)。item は "☆機種名" の形。tail=true なら「末尾」を外す
+const MARK_CLASS = { '☆': 'red', '◎': 'green', '◯': 'yellow', '○': 'yellow', '▲': 'blue', '△': 'blue' };
+export const MARK_SPLIT = /\s+(?=[☆◎◯○▲△])/;
+export function markChip(item, dropTail = false) {
+  const s = String(item ?? '');
+  const cls = MARK_CLASS[s[0]];
+  if (!cls) return escapeHtml(s);
+  const mark = s[0] === '○' ? '◯' : s[0] === '△' ? '▲' : s[0];
+  const name = dropTail ? s.slice(1).replace(/^末尾/, '') : s.slice(1);
+  return `<span class="mark-chip mark-chip--${cls}" aria-label="印${mark}">${mark}</span>${escapeHtml(name)}`;
+}
+
 // build_report.py の "☆機種名 ◯末尾4" を期間(日数。'all'・Infinity は全期間)ぶん数える。[[名前, 回数], …] の多い順。days は期間内の記録日数(分母)
 export function bestCounts(report, period = 180) {
   const since = period === Infinity || period === 'all' ? '' : daysAgo(period);
@@ -50,9 +62,16 @@ const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n)))
 const timesText = (n, w, rate) => `${rate}%(${w}勝/${n}日)`;
 // タイルの根拠1行は『(n勝/n日)』のみ。大きい答えの%をもう一度書かない(T1016)
 const evidenceText = (n, w) => `(${w}勝/${n}日)`;
+// 普段(ある末尾が偶然に強い末尾へ入る割合)。全店の実測で約1.1%。ここを変えると倍率も変わる(根拠: team/out/card_rank_1216.md)
+const TAIL_BASE_PCT = 1.1;
+const tailBaseText = (n, days) => {
+  if (!(days > 0) || !Number.isFinite(Number(n))) return '';
+  const times = Math.round(n / days * 100 / TAIL_BASE_PCT);
+  return `<span class="tile__line">普段は約${Math.round(TAIL_BASE_PCT)}%・約${times}倍</span>`;
+};
 const TILE_BUTTON = '<span class="tile__btn">くわしく見る ›</span>';
 
-// 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員の鍵のダミーは同じ形の『あと██日』
+// 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員は題『次の狙い目(有料)』+答え『有料』の鍵(伏せ字は出さない)
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
 
 export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
@@ -71,19 +90,22 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
   const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料')}</b><span class="tile__sub">&nbsp;</span>${TILE_BUTTON}</div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-  const aimRow = (a) => {
-    const has = okNum(a.st.win_days) && okNum(a.st.total_days) && Number(a.st.total_days) > 0;
-    const text = has ? timesText(a.st.total_days, a.st.win_days, okNum(a.st.rate) ? Math.round(a.st.rate * 100) : Math.round(100 * a.st.win_days / a.st.total_days)) : '該当なし';
-    return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate"><small>${text}</small></span></span>`;
+  // 狙い目タイル: 先頭1件を大きい答え(名前+n%)、根拠は1行『(n勝/n日)』(他の4枚と同じ型。全件は狙い目タブ)
+  const aimInfo = (a) => {
+    const st = a.st || {};
+    if (!(okNum(st.win_days) && okNum(st.total_days) && Number(st.total_days) > 0)) return null;
+    const rate = okNum(st.rate) ? Math.round(st.rate * 100) : Math.round(100 * st.win_days / st.total_days);
+    return { name: escapeHtml(a.label), rate, ev: evidenceText(st.total_days, st.win_days) };
   };
+  const topAim = aims.length ? aimInfo(aims[0]) : null;
   return `<div class="summary-tiles">
     ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
-    ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
+    ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
     ${next && !member ? lockedNext : next
-    ? tile('next', 'aim', '次の狙い目(有料)', aheadText(next.ahead),
+    ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
-    : tile('next', 'aim', '次の狙い目(有料)', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${evidenceText(tailDays, tail[1])}</span>` : '')}
+    : tile('next', 'aim', '次の狙い目', '該当なし')}
+    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${evidenceText(tailDays, tail[1])}</span>${tailGrade(tail[1], tailDays) ? tailBaseText(tail[1], tailDays) : ''}` : '')}
   </div>`;
 }
 
@@ -160,7 +182,7 @@ function periodTable(head, report, key, rankOf) {
 const bestOfDay = (report, date, kind = 'machine') => {
   const isTail = (s) => s.slice(1).startsWith('末尾');
   const items = String((report || {})[date]?.[2] ?? '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean).filter((s) => (kind === 'tail' ? isTail(s) : !isTail(s))); // 文字でない値でも落ちない(bestCounts と同じ String 化)
-  return items.length ? `<ul class="best-day-list">${items.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '<p class="state">該当なし</p>';
+  return items.length ? `<ul class="best-day-list">${items.map((s) => `<li>${markChip(s)}</li>`).join('')}</ul>` : '<p class="state">該当なし</p>';
 };
 // 仕様書 B(T365): 優秀回数をグラフでも見る。日ごとの優秀機種(末尾)の数を、古い日→新しい日の順に棒で出す(最大30日分。実際の日数を書く)
 const countOfDay = (report, date, kind) => {

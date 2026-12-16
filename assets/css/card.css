@@ -460,6 +460,7 @@ h2.chip-title { font-size: 12px; }
 .near-list a::after { content: "ページを開く ›"; flex: none; padding: 0 8px; border: 1px solid var(--link); border-radius: 999px; background: #fff; color: var(--link); font-size: 11px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.18); }
 .history-rows .year-row th { padding: 6px 4px; border-top: 0; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; text-align: left; }
 .history-rows .row-plus { background: #f1faf3; }
+.history-rows .row-missing td { color: #888; font-size: 13px; }
 .history-rows .dow-sat { color: #1a62c9; }
 .history-rows .dow-sun { color: #d33; }
 .history-rows a span { font-size: 12px; font-weight: 400; }
@@ -1153,3 +1154,41 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .card__lead .lead-sub { display: inline; font-size: 10px; font-weight: normal; color: var(--sub); }
 .card__lead .gauge__bar { min-width: 0; margin-top: 4px; }
 .card__figure > .gauge__bar { max-width: 220px; }
+
+/* T1017 上の4枚: 色は青の1系統(赤=悪く見える・橙の濃い塗り=選択中に見える、をやめる)。題・答え・根拠・ボタンを同じ高さに揃え、ボタンは下端 */
+.summary-tiles { align-items: stretch; }
+.summary-tiles .tile,
+.summary-tiles .tile[data-tile="next"],
+.summary-tiles .tile[data-tile="rate"],
+.summary-tiles .tile[data-tile="weekday"],
+.summary-tiles .tile[data-tile="tail"] {
+  background: var(--event-bg); color: var(--event-ink); border: 2px solid var(--event-ink);
+  box-shadow: none; min-width: 0; height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+}
+.summary-tiles .tile .tile__label { min-height: 2.6em; display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; }
+.summary-tiles .tile .tile__value { min-height: 1.15em; max-width: 100%; overflow-wrap: anywhere; }
+.summary-tiles .tile .tile__sub { min-height: 2.6em; max-width: 100%; overflow-wrap: anywhere; }
+.summary-tiles .tile[data-tab]::after,
+.summary-tiles .tile::after { margin-top:auto; align-self: stretch; }
+.summary-tiles .tile .aim-list { min-width: 0; }
+.summary-tiles .aim-row,
+.summary-tiles .aim-row__name,
+.summary-tiles .aim-row__rate { min-width: 0; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+@media (max-width: 480px) {
+  .summary-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .summary-tiles .tile { padding: 6px 4px; }
+  .summary-tiles .tile .tile__value { font-size: 22px; }
+  .summary-tiles .tile .tile__label { font-size: 12px; }
+  .summary-tiles .tile .tile__sub { font-size: 11px; }
+  .summary-tiles .aim-row__name { font-size: 15px; }
+  .summary-tiles .aim-row__rate { font-size: 13px; }
+  .summary-tiles .tile[data-tab]::after { font-size: 10px; padding: 2px 4px; white-space: normal; }
+}
+
+/* 印の札(T1033): ☆=赤 ◎=緑 ◯=黄 ▲=青。黄は白地で読めるよう背景色にして文字は濃い色 */
+.mark-chip { display: inline-block; min-width: 1.5em; margin-right: 4px; padding: 0 4px; border-radius: 4px; font-size: 12px; font-weight: bold; line-height: 1.5; text-align: center; vertical-align: baseline; }
+.mark-chip--red { background: #d32f2f; color: #fff; }
+.mark-chip--green { background: #2e7d32; color: #fff; }
+.mark-chip--yellow { background: #ffd54f; color: #4a3800; }
+.mark-chip--blue { background: #1565c0; color: #fff; }

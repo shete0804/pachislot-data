@@ -35,7 +35,7 @@ function showForm() {
       message.textContent = 'メールに送ったリンクを開いてください';
     } catch (error) {
       console.error(error);
-      message.textContent = `送れませんでした: ${error.message}`;
+      message.textContent = '送れませんでした。メールアドレスを確かめて、少し待ってからもう一度お試しください';
       button.disabled = false;
     }
   });
@@ -217,7 +217,7 @@ initMemo();
 
 // 閲覧履歴(この端末だけ。新しい順)
 function showHistory(box) {
-  const list = readHistory();
+  const list = readHistory().filter((h) => h && h.no !== null && h.no !== '' && Number.isInteger(Number(h.no)) && h.name); // 店番号か店名が欠けた履歴は出さない(../s/undefined/ を作らない)
   if (!list.length) {
     box.innerHTML = '<p class="state">店ページを開くとここに残ります</p>';
     return;

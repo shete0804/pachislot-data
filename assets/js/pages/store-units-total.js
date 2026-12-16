@@ -130,9 +130,12 @@ export function tailByDay(days, cond, eventDays = '') {
 function tailDayBlock(days, cond, eventDays = '') {
   const { dates, tails } = tailByDay(days, cond, eventDays);
   const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
-  const chipsHtml = chips('units-tailcond', Array.from({ length: 10 }, (_, i) => [i, `${i}`]), cond)
-    + chips('units-tailcond', WEEK.map((w, i) => [`w${i}`, `${w}曜`]), cond)
-    + (eventDays ? chips('units-tailcond', [['s', '特定日']], cond) : '');
+  // Nのつく日はボタン列でなくプルダウン1つ(T1027)。曜日・特定日も同じ選択に入れる
+  const opt = (v, l) => `<option value="${v}"${String(v) === String(cond) ? ' selected' : ''}>${l}</option>`;
+  const chipsHtml = `<select class="units-tailcond-select" aria-label="Nのつく日・曜日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
+    (eventDays ? opt('s', '★ 特定日') : '')
+    + [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((i) => opt(i, `${i}のつく日`)).join('')
+    + WEEK.map((w, i) => opt(`w${i}`, `${w}曜日`)).join('')}</select>`;
   const condLabel = cond === 's' ? `特定日(${escapeHtml(eventDays)})` : typeof cond === 'string' ? `${WEEK[Number(cond.slice(1))]}曜日` : `${cond}のつく日`;
   // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、平均差枚の横に棒を付ける(台番の表と同じ .unit-bar)
   const avgs = tails.map((t) => (t.n ? Math.round(t.sum / t.n) : null));
@@ -303,6 +306,12 @@ export function mountUnitTotals(host, days, { isMember = false, machine = '', ev
     if (e.target.matches('.unit-machine-filter') && e.key === 'Enter') e.target.blur();
   });
   host.addEventListener('change', (e) => {
+    if (e.target.matches('.units-tailcond-select')) {
+      const v = e.target.value;
+      state.tailCond = (v.startsWith('w') || v === 's') ? v : Number(v);
+      draw();
+      return;
+    }
     if (e.target.matches('.unit-number')) {
       state.unit = e.target.value;
       draw();

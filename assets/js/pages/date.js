@@ -1,4 +1,4 @@
-// ② 日付条件で探す: 周年(月) / Nのつく日・毎月N日 / 曜日 / 月日指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
+// ② 日付条件で探す: 周年(月) / Nのつく日 / 毎月N日 / 曜日 / 月日指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
@@ -170,15 +170,22 @@ const TABS = [
           ...range(0, 9).map((n) => patternCondition(`d${n}`, `${n}の日`, `${n}のつく日`, exact(`${n}のつく日`))),
         ],
       },
-      {
-        title: '毎月何日',
-        select: true,
-        hideEmpty: true, // 店がある日だけ並べる
-        conditions: range(1, 31).map((n) => patternCondition(`m${n}`, `${n}日`, `毎月${n}日`, exact(`${n}日`))),
-      },
     ],
     // 今日から近い順の「Nのつく日」
     preferred: () => range(0, 30).map((i) => `d${new Date(today().getTime() + i * 86400000).getDate() % 10}`),
+  },
+  {
+    key: 'monthly', // 毎月N日(5日なら5日だけ。15日・25日など5のつく日は混ぜない)
+    label: '毎月N日',
+    groups: [
+      {
+        title: '日にち',
+        select: true,
+        conditions: range(1, 31).map((n) => patternCondition(`m${n}`, `${n}日`, `毎月${n}日`, exact(`${n}日`))),
+      },
+    ],
+    // 今日の日付から近い順
+    preferred: () => range(0, 30).map((i) => `m${new Date(today().getTime() + i * 86400000).getDate()}`),
   },
   {
     key: 'week',
@@ -201,9 +208,9 @@ app.insertAdjacentHTML('beforeend', `
     <h2 class="cal-fold__title">📅 カレンダー</h2>
     <div id="calendar"></div>
   </section>
-  <h2 class="cond-heading">条件で探す</h2>
+  <h2 class="cond-heading">日付条件で探す</h2>
   <div class="tiers">
-    ${tier('kind', '種類', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
+    ${tier('kind', 'モード', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
     <div id="conditions"></div>
   </div>
   <section id="list" aria-live="polite"></section>`);
