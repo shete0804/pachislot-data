@@ -70,22 +70,6 @@ export function periodText(recs) {
   return `平均差枚 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`; // 「平均」だけでなく他の画面と同じ「平均差枚」の語にそろえる(T778)
 }
 
-// 直近6回の差枚の小さな棒グラフ(古い→新しい。プラス緑・マイナス赤。差枚が取れていない日は描かない)
-export function miniBars(recs) {
-  const v = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)))
-    .sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-6).map((r) => Number(r.avg_diff));
-  if (!v.length) return '';
-  const max = Math.max(...v.map(Math.abs), 1);
-  const w = 8; const gap = 3; const half = 11;
-  const bars = v.map((n, i) => {
-    const h = Math.max(1, Math.round((Math.abs(n) / max) * half));
-    const y = n >= 0 ? half - h : half;
-    return `<rect x="${i * (w + gap)}" y="${y}" width="${w}" height="${h}" rx="1" class="minibars__${n >= 0 ? 'up' : 'down'}"/>`;
-  }).join('');
-  const width = v.length * (w + gap) - gap;
-  return `<svg class="minibars" viewBox="0 0 ${width} ${half * 2}" width="${width}" height="${half * 2}" role="img" aria-label="直近${v.length}回の差枚">${bars}</svg>`;
-}
-
 // 直近の実績
 // 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
 // key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
@@ -135,14 +119,14 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', last ? '該当なし' : '該当なし', max.day));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '該当なし' : '該当なし', max.avg));
-  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '該当なし' : '該当なし'));
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', '該当なし', max.day));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', '該当なし', max.avg));
+  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
-  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : (last ? '該当なし' : '該当なし')}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
+  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : '該当なし'}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
   return lastLine + recentBody(recs, unit);
 }
 function recentBody(recs, unit) {
