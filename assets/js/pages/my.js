@@ -105,13 +105,13 @@ async function fillNextTargets(box, stores) {
 async function showFavorites(box) {
   box.innerHTML = '<p class="state">読み込み中…</p>';
   try {
-    const slugs = await fetchFavorites();
+    const slugs = await fetchFavorites({ strict: true });
     const [stores, numbers] = await Promise.all([fetchStoresBySlugs(slugs), fetchStoreNumbers()]);
     const left = (s) => daysUntil(s) ?? 999;
     stores.sort((a, b) => left(a) - left(b));
     box.innerHTML = stores.length
       ? `<ul class="fav-list">${stores.map((s) => favoriteRow(s, numbers[s.slug])).join('')}</ul>
-        <button type="button" class="more-button" id="ics-button">📅 狙い日をカレンダーに登録(前日9時に通知)</button>`
+        <button type="button" class="more-button" id="ics-button">📅 狙い目をカレンダーに登録(前日9時に通知)</button>`
       : '<p class="state">店ページの☆から登録できます</p>';
     showCompare(compareBox, stores);
     if (stores.length) {
@@ -121,7 +121,7 @@ async function showFavorites(box) {
         today.setHours(0, 0, 0, 0);
         const entries = targetEntries(stores, numbers, today, new URL('../', location.href));
         if (!entries.length) {
-          box.querySelector('#ics-button').textContent = '今後90日に狙い日はありません';
+          box.querySelector('#ics-button').textContent = '今後90日に狙い目はありません';
           return;
         }
         downloadIcs(buildIcs(entries));

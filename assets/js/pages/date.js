@@ -129,7 +129,12 @@ function dateCondition({ month, day, span }) {
   const base = nextAnniversary(`${pad(month)}-${pad(day)}`, today());
   const days = base ? range(-span, span).map((i) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)) : [];
   return {
-    title: `${month}/${day}${span ? `の前後${span}日` : ''}`,
+    title: (() => { // 日付表示は n/n~n/n(前後の幅があるとき)
+      if (!span) return `${month}/${day}`;
+      const a = new Date(2024, month - 1, day - span);
+      const b = new Date(2024, month - 1, day + span);
+      return `${a.getMonth() + 1}/${a.getDate()}~${b.getMonth() + 1}/${b.getDate()}`;
+    })(),
     pick(store) {
       // 周年が先。周年でなければ、その日(期間内)に当たる特定日
       if (wanted.has(store.anniversary_date)) return pickAnniversary(store);

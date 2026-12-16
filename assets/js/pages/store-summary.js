@@ -71,7 +71,7 @@ const tailBaseText = (n, days) => {
 };
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員は題『次の狙い目(有料)』+答え『有料』の鍵(伏せ字は出さない)
-const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
+const aheadText = (ahead) => (ahead === 0 ? '今日' : Number.isFinite(Number(ahead)) && ahead !== null && ahead !== '' ? `あと${ahead}日` : '該当なし');
 
 export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
   // 上から: 項目名(小さめの太字) → 値(いちばん大きく) → 内訳(小さく)。値が複数のときは、名前を大きく・数字は下に小さく
@@ -87,7 +87,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
   const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
-  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料')}</b><span class="tile__sub">&nbsp;</span></div>`;
+  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料', '')}</b><span class="tile__sub">&nbsp;</span></div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   // 狙い目タイル: 先頭1件を大きい答え(名前+n%)、根拠は1行『(n勝/n日)』(他の4枚と同じ型。全件は狙い目タブ)
   const aimInfo = (a) => {

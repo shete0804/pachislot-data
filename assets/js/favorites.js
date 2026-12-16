@@ -27,7 +27,8 @@ function writeCache(slugs) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(slugs)); } catch { /* 保存できない環境では控えない */ }
 }
 
-export async function fetchFavorites() {
+// strict: true なら読み込み失敗を投げる(「0件」と「読めなかった」を取り違えないため。マイページと☆ボタンが使う)
+export async function fetchFavorites({ strict = false } = {}) {
   try {
     const { rows, userId } = await table();
     const slugs = unwrap(await rows().select('slug').eq('user_id', userId)).map((r) => r.slug);
@@ -35,6 +36,7 @@ export async function fetchFavorites() {
     return slugs;
   } catch (error) {
     console.error(error);
+    if (strict) throw error;
     return readCache();
   }
 }
@@ -60,7 +62,7 @@ export function favoriteButton(slug, loginUrl) {
     button.setAttribute('aria-pressed', String(on));
   };
   const read = async () => {
-    on = (await fetchFavorites()).includes(slug);
+    on = (await fetchFavorites({ strict: true })).includes(slug);
     known = true;
     show();
   };

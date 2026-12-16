@@ -182,11 +182,11 @@ export function calendarView(box, onMonth, onWeek) {
       ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
       ${state}`;
     box.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {
-      onMonth(monthKey(addMonths(month, Number(button.dataset.step))));
+      onMonth?.(monthKey(addMonths(month, Number(button.dataset.step))));
     }));
-    box.querySelectorAll('[data-week]').forEach((button) => button.addEventListener('click', () => onWeek(button.dataset.week)));
-    box.querySelector('[data-more]')?.addEventListener('click', () => onMonth(monthKey(addDays(week, 3))));
-    box.querySelector('[data-back]')?.addEventListener('click', () => onMonth(null));
+    box.querySelectorAll('[data-week]').forEach((button) => button.addEventListener('click', () => onWeek?.(button.dataset.week)));
+    box.querySelector('[data-more]')?.addEventListener('click', () => onMonth?.(monthKey(addDays(week, 3))));
+    box.querySelector('[data-back]')?.addEventListener('click', () => onMonth?.(null));
     box.querySelector('#retry')?.addEventListener('click', () => render(pref, month, week));
   }
 
