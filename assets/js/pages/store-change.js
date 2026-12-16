@@ -11,7 +11,7 @@ const TITLE = '🔄 傾向の傾向';
 const pct = pctText;
 const pt = ptText;
 // 値が無い・非数のときは色を付けない(null >= 0 が真で、「該当なし」が緑になるのを防ぐ)
-const cls = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v) >= 0 ? 'plus' : 'minus');
+const cls = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v) === 0 ? '' : Number(v) > 0 ? 'plus' : 'minus'); // ちょうど0は色を付けない(「±0」が緑になるのを防ぐ)
 // 日数・年数が欠けたとき「(undefined日)」と出さず、括弧ごと外す
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const nDays = (v) => (num(v) === null ? '' : `<small>(${num(v)}日)</small>`);

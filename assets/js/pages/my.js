@@ -121,7 +121,7 @@ async function showFavorites(box) {
         today.setHours(0, 0, 0, 0);
         const entries = targetEntries(stores, numbers, today, new URL('../', location.href));
         if (!entries.length) {
-          box.querySelector('#ics-button').textContent = '今後90日に狙い目はありません';
+          box.querySelector('#ics-button').textContent = 'この先の狙い目はありません';
           return;
         }
         downloadIcs(buildIcs(entries));

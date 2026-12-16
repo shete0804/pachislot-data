@@ -130,11 +130,17 @@ const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).getDay();
 // 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、0〜9)
 let rateDigit = '';
 export const setRateDigit = (v) => { rateDigit = String(v); };
-const digitOk = (iso) => rateDigit === '' || Number(String(iso ?? '').slice(8, 10)) % 10 === Number(rateDigit); // 日付が欠けても落ちない(null >= '' は真なので絞り込みまで届く)
+// 'm5' = 毎月5日(5日だけ。15日・25日は混ぜない)。数字だけ = Nのつく日
+const digitOk = (iso) => {
+  if (rateDigit === '') return true;
+  const day = Number(String(iso ?? '').slice(8, 10));
+  return /^m\d{1,2}$/.test(rateDigit) ? day === Number(rateDigit.slice(1)) : day % 10 === Number(rateDigit);
+}; // 日付が欠けても落ちない(null >= '' は真なので絞り込みまで届く)
 const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
   WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
-  <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</select></label>`; // Nのつく日の選択は0〜9のみ(ユーザー決定)
+  <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option><optgroup label="Nのつく日">${
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</optgroup><optgroup label="毎月何日">${
+  Array.from({ length: 31 }, (_, i) => i + 1).map((n) => `<option value="m${n}"${`m${n}` === rateDigit ? ' selected' : ''}>毎月${n}日</option>`).join('')}</optgroup></select></label>`; // Nのつく日の選択は0〜9のみ(ユーザー決定)
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, daysIn], period) {

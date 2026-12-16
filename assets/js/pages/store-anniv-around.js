@@ -9,7 +9,7 @@ const LABELS = ['前日', '周年当日', '翌日'];
 const HEAD = ['', ...LABELS];
 const pct = pctText;
 const shortDate = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(String(iso ?? '')) // 日付が欠けても落ちない・「NaN/NaN/NaN」にしない(仕様書 A-3)
-  ? `${Number(iso.slice(0, 4))}年` : '該当なし'); // 周年は日付でなく年を表示(月日は書かない)
+  ? `${Number(String(iso).slice(0, 4))}年` : '該当なし'); // 周年は日付でなく年を表示(月日は書かない)
 
 export async function fetchAnnivAroundCount(number) {
   try {
@@ -50,5 +50,5 @@ export function annivAroundCard(full) {
   const years = full.rows.map((r) => [shortDate(r?.date), ...LABELS.map((_, i) => cell(Array.isArray(r?.days) ? r.days[i] : null))]); // 3列そろえる(足りない列を空欄にしない)
   return card('anniv', 'anniv-around', TITLE,
     `${table(HEAD, summary)}`
-    + `<h3 class="data-sub">年ごと</h3>${table(['周年(年)', ...LABELS], years)}`);
+    + `<h3 class="data-sub">年ごと</h3>${table(['年', ...LABELS], years)}`);
 }

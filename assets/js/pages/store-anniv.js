@@ -1,7 +1,7 @@
 // 店ページの狙い目タブ: 周年日の機種と台番末尾の成績(会員向け)。
 // annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
-import { escapeHtml, nameText, slashDate } from '../format.js';
+import { nameText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { unitTails } from './store-tail-matrix.js';

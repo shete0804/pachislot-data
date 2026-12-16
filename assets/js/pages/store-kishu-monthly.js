@@ -27,7 +27,7 @@ export function kishuMonthlyTotals(rows) {
 
 export function renderKishuMonthly(rows) {
   const { months, byMachine } = kishuMonthlyTotals(rows);
-  if (!byMachine.size) return `<p class="muted">${NO_DATA}</p>`;
+  if (!byMachine.size) return `<p class="state">${NO_DATA}</p>`;
   const list = [...byMachine].map(([machine, m]) => ({
     machine, m, total: [...m.values()].some((v) => v !== null && v !== undefined) // 全部の月が数なしの機種は合計を「±0枚」にせず「該当なし」にする
       ? [...m.values()].reduce((a, v) => a + (v ?? 0), 0) : null,

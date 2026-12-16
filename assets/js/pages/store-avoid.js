@@ -6,7 +6,7 @@ import { paywallBox } from '../paywall.js';
 import { baseNote, card, locked, table } from './store-parts.js';
 
 const TITLE = '⚠️ 避けた方がいい日';
-const HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
+const HEAD = ['日', '勝率', '前半→後半', '他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
 const pct = pctText;
 const pt = ptText;
 
