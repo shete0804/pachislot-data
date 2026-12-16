@@ -121,7 +121,7 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
   const parts = [];
   if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', '該当なし', max.day));
   if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', '該当なし', max.avg));
-  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, '該当なし', unit)); // 勝率の分母も他の行と同じ単位(周年は「年」・日付条件は「回」)にそろえる
+  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, '該当なし')); // 勝率は「n%(n勝/n日)」(ユーザーの決まり。1回の記録は1日)
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
