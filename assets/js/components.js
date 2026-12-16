@@ -58,9 +58,9 @@ export const maiHtml = (v) => (v == null || v === '' || !Number.isFinite(Number(
 // 平均差枚と勝率の文
 export function periodText(recs) {
   if (!recs.length) return '該当なし';
-  const avg = fullAverage(recs);
   // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
+  const avg = fullAverage(valued); // 取れた日だけで平均(一部の日が空でも平均を消さない。並び替えの平均差枚順と同じ数え方)
   if (!valued.length) return avg == null ? '該当なし' : maiHtml(avg);
   const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
   const rate = `${Math.round((wins / valued.length) * 100)}%`;
@@ -136,7 +136,7 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
   if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', last ? '未取得' : '該当なし', max.day));
-  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', max.avg));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', max.avg));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '未取得' : '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
@@ -169,7 +169,7 @@ export function storeCard(card) {
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
-      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml(card.lastLabel)} ${card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)}</span>`
+      ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml([card.lastLabel, card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)].filter(Boolean).join(' '))}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
     return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
