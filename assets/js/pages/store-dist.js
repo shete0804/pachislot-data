@@ -3,8 +3,8 @@
 import { tier } from '../tier.js';
 import { card } from './store-parts.js';
 
-const FREE_DAYS = 30;
-const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
+const FREE_DAYS = 180; // 初期の期間は他の傾向カード(日付・曜日ごとの勝率)と同じ180日。どの期間も無料
+const PERIODS = [30, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 // build_report.py の bins と同じ順(1000枚刻み、両端はまとめる)
 const BINS = [

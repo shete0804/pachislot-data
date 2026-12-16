@@ -44,7 +44,7 @@ const row = (r) => [
   `${nameText(r.label)}${r.reg ? '<small>登録された特定日</small>' : ''}`,
   rateWithWins(r),
   halves(r.h1, r.h2),
-  `<span class="${r.lift == null || r.lift === '' || !Number.isFinite(Number(r.lift)) ? '' : 'minus'}">${pt(r.lift)}</span>`,
+  `<span class="${r.lift == null || r.lift === '' || !Number.isFinite(Number(r.lift)) ? '' : Number(r.lift) < 0 ? 'minus' : Number(r.lift) > 0 ? 'plus' : ''}">${pt(r.lift)}</span>`,
   r.n == null || r.n === '' || !Number.isFinite(Number(r.n)) ? '該当なし' : `${Number(r.n)}日`, // 日数が欠けても「undefined日」にしない
 ];
 
