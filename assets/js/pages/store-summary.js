@@ -1,7 +1,7 @@
 // 店ページの上部: 要約4タイルと小タブ。まとめの数字は基本直近180日(タブで切り替え)。
 // 強い機種・末尾の回数も期間(span)に合わせ「n%(n勝/n日)」の形で分母つきで出す
 import { isAnniversary, matchingPatterns } from '../events.js';
-import { escapeHtml, gradeBadge, slashDate } from '../format.js';
+import { escapeHtml, gradeBadge, nameText, slashDate } from '../format.js';
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
@@ -95,7 +95,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     const st = a.st || {};
     if (!(okNum(st.win_days) && okNum(st.total_days) && Number(st.total_days) > 0)) return null;
     const rate = okNum(st.rate) ? Math.round(st.rate * 100) : Math.round(100 * st.win_days / st.total_days);
-    return { name: escapeHtml(a.label), rate, ev: evidenceText(st.total_days, st.win_days) };
+    return { name: nameText(a.label), rate, ev: evidenceText(st.total_days, st.win_days) };
   };
   const topAim = aims.length ? aimInfo(aims[0]) : null;
   return `<div class="summary-tiles">
@@ -103,7 +103,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
-      `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
+      `${nameText(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
     ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${evidenceText(tailDays, tail[1])}</span>${tailGrade(tail[1], tailDays) ? tailBaseText(tail[1], tailDays) : ''}` : '')}
   </div>`;
