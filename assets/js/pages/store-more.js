@@ -238,8 +238,8 @@ function shortDate(iso) {
 }
 
 function reportTable(rows, number, report) {
-  const cols = report ? 4 : 3;
-  const head = ['日付', '平均差枚', '平均G', ...(report ? ['勝率'] : [])];
+  const cols = 4;
+  const head = ['日付', '平均差枚', '平均G', '勝率'];
   let year = '';
   const body = rows.map((r) => {
     const parts = [];
@@ -253,11 +253,9 @@ function reportTable(rows, number, report) {
       value(r) == null ? '該当なし' : dayValue(r),
       r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
-    if (report) {
-      const [wins, units] = report[r.date] || [];
-      // 勝数・台数が欠けた(数でない)日は「NaN%」「undefined勝」にせず「該当なし」(仕様書 A-3)
-      cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
-    }
+    const [wins, units] = (report && report[r.date]) || [];
+    // 勝数・台数が欠けた(数でない)日は「NaN%」「undefined勝」にせず「該当なし」(仕様書 A-3)
+    cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     if (report) {
       // 「☆機種 ▲機種 ▲末尾7」の1本の文字列を、機種と末尾に分けて出す。無ければ「該当なし」
@@ -269,7 +267,7 @@ function reportTable(rows, number, report) {
     }
     return parts.join('');
   }).join('');
-  return `<table class="data-table${report ? ' data-table--rate data-table--report' : ''}">
+  return `<table class="data-table data-table--rate${report ? ' data-table--report' : ''}">
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${report ? `<tr class="report-sub"><th colspan="${cols}">優秀機種・末尾(各日の下の行)</th></tr>` : ''}</thead>
     <tbody>${body}</tbody>
   </table>`;
