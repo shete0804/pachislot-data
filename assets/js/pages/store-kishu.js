@@ -150,7 +150,9 @@ function memberMachine([name, daysIn], period) {
     name,
     units: sum(3),
     total: [rate(sum(1), sum(2)), avgG(sum(2), sum(3))],
-    days: hit.map(([date, diff, g, units]) => [date, rate(diff, g), avgG(g, units), units]),
+    // 見出しの「日付の新しい順」どおりに並べる(元データの並びに頼らない)
+    days: [...hit].sort((a, b) => (String(a[0]) < String(b[0]) ? 1 : String(a[0]) > String(b[0]) ? -1 : 0))
+      .map(([date, diff, g, units]) => [date, rate(diff, g), avgG(g, units), units]),
   };
 }
 

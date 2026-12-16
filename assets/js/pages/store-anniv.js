@@ -71,7 +71,7 @@ function lastYearPart(days) {
   const y = lastYearAnniv(days);
   if (!y) return `${t}<p class="state">昨年の周年日のデータがありません</p>`; // 他の「〜のデータがありません」と言い方をそろえる
   const g = y.g == null ? '該当なし' : `${y.g.toLocaleString('ja-JP')}G`;
-  return `${t}${table(['日付', '平均G', '平均差枚', '勝率'], [[escapeHtml(slashDate(y.date)), g, colored(y.avg), rateText(y)]])}`;
+  return `${t}${table(['年', '平均G', '平均差枚', '勝率'], [[`${Number(String(y.date).slice(0, 4))}年`, g, colored(y.avg), rateText(y)]])}`;
 }
 
 export function annivCard(days) {

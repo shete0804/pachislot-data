@@ -86,7 +86,8 @@ function unitBody(units, sort, machine = '') {
     : '';
   const filter = machine
     ? `<p class="chart-note">${escapeHtml(machine)}の台だけ表示中(${list.length}台) <button type="button" class="tap-link" data-unit-reset="1">全機種に戻す</button></p>` : '';
-  return `${buttons}${filter}<div class="unit-table">${table(UNIT_HEAD, rows)}</div>`;
+  // 375px: 列幅が等分の固定レイアウトなので、長い機種名が隣の列へはみ出さないよう小さい文字・折り返しにする(機種別の表と同じ)
+  return `${buttons}${filter}<div class="unit-table" style="font-size:12px;overflow-wrap:anywhere">${table(UNIT_HEAD, rows)}</div>`;
 }
 
 // 切り替えボタンは、描き直す度に消えるので、文書全体で1回だけ受ける

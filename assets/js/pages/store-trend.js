@@ -12,7 +12,7 @@ const isMonthEnd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 
 const SECTIONS = [
   ['曜日', [1, 2, 3, 4, 5, 6, 0].map((n) => [`${DOW[n]}曜日`, (d) => d.getDay() === n])],
-  ['日付の末尾', [
+  ['Nのつく日', [
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [`${n}のつく日`, (d) => d.getDate() % 10 === n]), // 「ゾロ目」はNのつく日の欄に出さない(ユーザー決定)
   ]],
   ['日付', [

@@ -82,7 +82,8 @@ function statusBadges(winRate, total, wins) {
 }
 
 // 周年・特定日の強さランク(全回のプラスだった割合。3回未満は判定しない)
-const entryGrade = (entry) => strengthGrade(entry.recs.filter((r) => value(r) > 0).length, entry.recs.length);
+// 日数は差枚が取れた日だけ(カードの勝率・今日明日と同じ数え方。取れていない日を負けに数えない)
+const entryGrade = (entry) => strengthGrade(entry.recs.filter((r) => value(r) > 0).length, entry.recs.filter((r) => value(r) !== null).length);
 
 // 県の店の直近180日を日数で重みをつけて合算する
 // storeRate は直近180日の表と同じ、自店の日別から出した勝率
