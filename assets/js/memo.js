@@ -27,7 +27,9 @@ function write(list) {
 // 全角・マイナス記号・カンマ・+ を許して整数にする。読めなければ null
 export function parseDiff(text) {
   const s = String(text ?? '').normalize('NFKC').replace(/[−‐ー―]/g, '-').replace(/[,\s]/g, '').replace(/枚$/, '');
-  return /^[+-]?\d+$/.test(s) ? Number(s) + 0 : null; // "-0" は 0 にする
+  if (!/^[+-]?\d+$/.test(s)) return null;
+  const n = Number(s) + 0; // "-0" は 0 にする
+  return Math.abs(n) <= 100000 ? n : null; // 桁を打ち間違えた値(1e25 など)を合計・平均に混ぜない。1日の差枚として10万枚までを受ける
 }
 
 const validDate = (iso) => {

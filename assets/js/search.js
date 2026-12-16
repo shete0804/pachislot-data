@@ -96,7 +96,8 @@ export async function search(query, pref) {
       let hit = false;
       for (let i = 0; i < store.units.length; i += 2) {
         if (!machineIds[n].has(store.units[i])) continue;
-        found.set(store.units[i], store.units[i + 1]);
+        if (!machines[store.units[i]]) continue; // 辞書に無い機種番号で落ちない
+        found.set(store.units[i], Number(store.units[i + 1]) || 0);
         hit = true;
       }
       if (hit) level = 2;

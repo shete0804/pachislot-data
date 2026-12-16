@@ -33,6 +33,7 @@ const list = (rows, extra = '') => `<ul class="trend-bars${extra}">${rows}</ul>`
 
 function body(dist, period) {
   const bins = Array.isArray(dist.bins) ? dist.bins.map((n) => (Number.isFinite(Number(n)) ? Number(n) : 0)) : BINS.map(() => 0); // bins が欠けても落ちない・NaN にしない
+  if (!(Number(dist.units) > 0)) return '<p class="state">該当なし</p>'; // 台数が0・欠けのとき「0日分・延べ0台」と全部「該当なし」の棒を並べない
   const max = Math.max(1, ...bins); // 全部0台でも幅が NaN% にならない
   return `${tiles(RATES.map(([, key]) => percent(dist[key], dist.units)))}
     ${list(bins.slice(0, BINS.length).map((n, i) => row(BINS[i], i < 6, (100 * n) / max, `${percent(n, dist.units)}<small>${n.toLocaleString('ja-JP')}台</small>`)).join(''))}

@@ -77,9 +77,11 @@ export function favoriteButton(slug, loginUrl) {
       return;
     }
     button.disabled = true;
+    let reading = false;
     try {
       // 最初の読み込みに失敗していたら、今の状態を読み直すだけにする
       if (!known) {
+        reading = true;
         await read();
       } else {
         await setFavorite(slug, !on);
@@ -88,7 +90,7 @@ export function favoriteButton(slug, loginUrl) {
       }
     } catch (error) {
       console.error(error);
-      button.textContent = '保存できませんでした。もう一度押してください';
+      button.textContent = reading ? '読み込めませんでした。もう一度押してください' : '保存できませんでした。もう一度押してください'; // 読み直しの失敗を「保存」の失敗と言わない
     }
     button.disabled = false;
   });

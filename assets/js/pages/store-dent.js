@@ -39,7 +39,7 @@ export function dentCard(full) {
   const rows = full.list.map((u) => [
     nameText(u.unit), // 台番が欠けても「undefined」を出さない(他の表と同じ「該当なし」)
     `${countText(u.days, '日')}${u.from ? `<small>${md(u.from)}〜</small>` : ''}`,
-    `<span class="minus">${signedMai(u.total)}</span>${bar(u.total)}<small>最新 ${signedMai(u.last)}</small>`,
+    `${Number.isFinite(Number(u.total)) && u.total != null && u.total !== '' ? `<span class="minus">${signedMai(u.total)}</span>` : signedMai(u.total)}${bar(u.total)}<small>最新 ${signedMai(u.last)}</small>`,
     u.machine ? escapeHtml(u.machine) : '該当なし', // 機種名が欠けても空欄にしない
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}台</p>` : '';

@@ -293,7 +293,7 @@ async function load(box) {
   recordVisit(number, store);
   // 上部の県セレクタを、この店の県に合わせる(前回選んだ県のままだと、神奈川の店で「東京都」と出る)
   const prefSelect = document.getElementById('pref');
-  if (store.pref && prefSelect.value !== store.pref && [...prefSelect.options].some((o) => o.value === store.pref)) {
+  if (store.pref && prefSelect && prefSelect.value !== store.pref && [...prefSelect.options].some((o) => o.value === store.pref)) {
     prefSelect.value = store.pref;
     try { localStorage.setItem('pref', store.pref); } catch { /* 保存できない環境では覚えないだけ */ }
   }

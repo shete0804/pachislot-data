@@ -9,7 +9,7 @@ export const DAIBAN_FREE_PERIODS = [3, 7, 30];
 export const DAIBAN_PAID_PERIODS = [90, 180, 365];
 const TITLE = '🔢 台番の詳細';
 
-const chips = (selected, isMember) => `<div class="chips chips--daiban">${[...DAIBAN_FREE_PERIODS, ...DAIBAN_PAID_PERIODS]
+const chips = (selected, isMember) => `<div class="chips chips--three chips--daiban">${[...DAIBAN_FREE_PERIODS, ...DAIBAN_PAID_PERIODS]
   .map((n) => (DAIBAN_PAID_PERIODS.includes(n) && !isMember
     ? `<button type="button" class="is-locked" style="opacity:.6" data-daiban-period="${n}" aria-pressed="${n === selected}" title="有料">🔒${n}日</button>`
     : `<button type="button" data-daiban-period="${n}" aria-pressed="${n === selected}">${n}日</button>`)).join('')}</div>`;
