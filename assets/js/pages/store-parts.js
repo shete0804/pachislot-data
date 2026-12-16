@@ -59,7 +59,8 @@ export const spanName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 export const spanLabel = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
 // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少ないときは「N日分」(例: 直近180日 → 4日分)
 export const spanLabelActual = (n, count) => (n !== 'all' && count < n ? `${count}日分` : spanLabel(n));
-export const sinceOf =(n) => (n === 'all' ? '' : daysAgo(n));
+// T1015: 「直近N日」は今日を含めてちょうどN日。daysAgo(n)から数えるとN+1日になる(>= で比べるため n-1 日前を始まりにする)
+export const sinceOf =(n) => (n === 'all' ? '' : daysAgo(n - 1));
 export const spanTabs = (current) => tier('period', '期間', `<div class="chips chips--period" role="group" aria-label="集計期間">${SPANS
   .map((n) => `<button type="button" data-span="${n}" aria-pressed="${n === current}">${spanName(n)}</button>`).join('')}</div>`);
 // 回数のある行は「勝率が先・サンプルは下」: 「勝率n%」の下に小さく「n%(n勝/n日)」の形の分母

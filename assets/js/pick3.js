@@ -33,21 +33,23 @@ const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: wi
 const gradable = (t) => valuedDays(t).length >= GRADE_MIN_DAYS;
 
 // here の近くから半径を広げて、候補を最大3店返す。{ picks, radius }
-export async function choosePicks(stores, here, today, fixedRadius) {
+// cache: 読み込み済みの店(slug→店)。距離を変えても読み直さず、範囲内から選び直す
+export async function choosePicks(stores, here, today, fixedRadius, cache = new Map()) {
   const near = todayTargets(stores, today)
     .map((t) => ({ ...t, km: distanceKm(here.lat, here.lng, t.store.lat, t.store.lng) }))
     .sort((a, b) => a.km - b.km);
-  const done = new Map();
+  const done = cache;
   let picks = [];
   const radii = fixedRadius ? [fixedRadius] : RADII; // 距離を選んだときは、その範囲だけ
   let radius = radii.at(-1);
   for (radius of radii) {
     const fresh = near.filter((t) => t.km <= radius && !done.has(t.store.slug));
-    if (fresh.length) await rankByLast(fresh);
+    if (fresh.length) await rankByLast(fresh, today);
     fresh.forEach((t) => done.set(t.store.slug, t));
     picks = [...done.values()].filter((t) => t.km <= radius && gradable(t));
     if (picks.length >= PICK) break;
   }
+  picks = picks.map((t) => ({ ...t, km: near.find((n) => n.store.slug === t.store.slug).km }));
   picks.sort((a, b) => scoreOf(b) - scoreOf(a) || a.km - b.km);
   return { picks: picks.slice(0, PICK), radius };
 }
@@ -91,7 +93,7 @@ const KM_CHOICES = [5, 10, 15, 30, 50, 100];
 const kmSelectHtml = (km) => `<label class="pick3__km">現在地から <select class="pick3__select" aria-label="距離">${KM_CHOICES.map((k) => `<option value="${k}"${k === km ? ' selected' : ''}>${k}km</option>`).join('')}</select></label>`;
 
 // 入れ物 box に「現在地から探す」ボタンと結果を出す
-export function pickThreeView(box) {
+export function pickThreeView(box, getDate = () => new Date()) {
   box.innerHTML = `<button type="button" class="more-button pick3__go">📍 現在地から探す</button>
     <div class="pick3__out" aria-live="polite"></div>`;
   const button = box.querySelector('.pick3__go');
@@ -102,6 +104,8 @@ export function pickThreeView(box) {
     const mine = ++seq;
     out.innerHTML = '<p class="state">現在地を確認中…</p>';
     let here;
+    let cache = new Map();
+    let cacheKey = 0;
     try {
       const c = await currentPosition();
       here = { lat: c.latitude, lng: c.longitude };
@@ -116,11 +120,13 @@ export function pickThreeView(box) {
       const my = ++seq;
       list.innerHTML = '<p class="state">探しています…</p>';
       try {
-        const today = new Date();
+        const picked = getDate() || new Date();
+        const day = new Date(picked.getFullYear(), picked.getMonth(), picked.getDate());
+        if (day.getTime() !== cacheKey) { cache = new Map(); cacheKey = day.getTime(); } // 日付が変わったら選び直す
         const [stores, numbers] = await Promise.all([once('pick3-stores', fetchAllStores), fetchStoreNumbers()]);
-        const { picks, radius } = await choosePicks(stores, here, new Date(today.getFullYear(), today.getMonth(), today.getDate()), km);
+        const { picks, radius } = await choosePicks(stores, here, day, km, cache);
         if (my !== seq) return;
-        list.innerHTML = pickHtml(picks, radius, today, numbers, member);
+        list.innerHTML = `<h3 class="pick3__title">${dayLabel(day)}の候補</h3>${pickHtml(picks, radius, day, numbers, member)}`;
       } catch (error) {
         console.error(error);
         if (my === seq) list.innerHTML = '<p class="state">読み込めませんでした</p>';

@@ -209,7 +209,7 @@ export function historyCard(store, latest, span = DEFAULT_SPAN) {
     ${ownChips ? tier('kind', 'この店の特定日', `<div class="chips chips--own">${ownChips}</div>`) : ''}
     ${tier('cond', '曜日別', `<div class="chips chips--wd">${wdTabs}</div>`)}
     ${tier('cond', '第N曜日(曜日と組み合わせ)', `<div class="chips chips--nth">${nthTabs}</div>`)}
-    ${tier('cond', '1〜9・0のつく日', `<div class="chips chips--dg">${dgTabs}</div>`)}
+    ${tier('cond', '1〜9・0のつく日', `<div class="chips chips--digits">${dgTabs}</div>`)}
     <p class="data-note history-span-note"></p>
     <div class="history-rows"></div>
     <button type="button" class="more-button history-more">もっと見る</button>
@@ -250,12 +250,12 @@ function reportTable(rows, number, report) {
     }
     const cells = [
       `<a href="../../day/?s=${number}&d=${r.date}">${shortDate(r.date)}</a>`,
-      value(r) == null ? '該当なし' : dayValue(r),
-      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? '該当なし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
+      value(r) == null ? 'データなし' : dayValue(r),
+      r.avg_g == null || r.avg_g === '' || !Number.isFinite(Number(r.avg_g)) ? 'データなし' : `${Number(r.avg_g).toLocaleString('ja-JP')}G`,
     ];
     const [wins, units] = (report && report[r.date]) || [];
     // 勝数・台数が欠けた(数でない)日は「NaN%」「undefined勝」にせず「該当なし」(仕様書 A-3)
-    cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : '該当なし');
+    cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : 'データなし');
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     if (report) {
       // 「☆機種 ▲機種 ▲末尾7」の1本の文字列を、機種と末尾に分けて出す。無ければ「該当なし」

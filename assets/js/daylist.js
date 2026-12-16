@@ -56,11 +56,11 @@ async function loadDay(pref, date) {
 }
 
 // targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
-export async function rankByLast(targets) {
+export async function rankByLast(targets, baseDate = new Date()) {
   const wanted = new Map(targets.map((t) => [t.store.slug, new Set(t.pastDates)]));
   // 直近6回分も同じ読み込みで取る。特定日は今日より前の6回(周年は pastDates が全年)
   const recentDates = new Map(targets.map((t) => [t.store.slug,
-    t.anniv ? t.pastDates : pastPatternDates(t.patterns, new Date(), RECENT)]));
+    t.anniv ? t.pastDates : pastPatternDates(t.patterns, baseDate, RECENT)]));
   const query = (group) => fetchDays(
     group.map((t) => t.store.slug),
     [...new Set(group.flatMap((t) => [...t.pastDates, ...(recentDates.get(t.store.slug) || [])]))],

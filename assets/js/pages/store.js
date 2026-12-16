@@ -48,7 +48,7 @@ async function fetchDaysWithHistory(slug) {
   const [days, history] = await Promise.all([fetchStoreDays(slug), fetchStoreHistory(slug)]);
   if (!history || !history.length) return days;
   const have = new Set(days.map((r) => r.date));
-  const old = history.filter((r) => r.date && !have.has(r.date));
+  const old = history.filter((r) => r.date && !have.has(r.date) && have.add(r.date)); // 履歴の中の同じ日も1回だけ(T1015)
   return [...days, ...old].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 

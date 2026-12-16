@@ -1,6 +1,7 @@
 // 日ページ(全国の日): day/?d=YYYY-MM-DD。d が無い・日付として読めないときは今日
 import { dayList } from '../daylist.js';
 import { dayLabel, toISODate } from '../format.js';
+import { pickThreeView } from '../pick3.js';
 import { showStoreDay } from './store-day.js';
 
 const app = document.getElementById('app');
@@ -30,7 +31,9 @@ function showNationalDay() {
       <a id="prev-day" rel="prev">← 前日 ${dayLabel(neighbor(-1))}</a>
       <a id="next-day" rel="next">翌日 ${dayLabel(neighbor(1))} →</a>
     </nav>
+    <section id="pick3" class="pick3"></section>
     <section id="list" aria-live="polite"></section>`);
+  pickThreeView(document.getElementById('pick3'), () => date);
   const showDay = dayList(document.getElementById('list'));
 
   function render() {

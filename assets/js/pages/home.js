@@ -19,7 +19,7 @@ app.insertAdjacentHTML('beforeend', `
   <section id="pick3" class="pick3" hidden></section>
   <section id="list" aria-live="polite"></section>`);
 const pick3 = document.getElementById('pick3');
-pickThreeView(pick3);
+let pickKey = null; // 候補3店を出した日付(日付が変わったら中をリセットして選び直す)
 // タブごとに別の入れ物に描く(切り替え前の読み込みが後から終わっても混ざらない)
 const list = document.getElementById('list');
 const view = (create) => {
@@ -64,7 +64,15 @@ function renderTabs() {
 
 function render() {
   const active = renderTabs();
-  pick3.hidden = active.key !== 'today'; // 候補3店は「今日」だけ
+  // 候補3店は今日と明日の両方に出す。日付が変わったら(タブ・地域変更)結果をリセット
+  pick3.hidden = active.key !== 'today' && active.key !== 'tomorrow';
+  if (!pick3.hidden) {
+    const key = `${active.key}|${prefSelect.value}`;
+    if (key !== pickKey) {
+      pickKey = key;
+      pickThreeView(pick3, () => dateOf(currentTab()));
+    }
+  }
   if (active.key === 'latest') {
     list.replaceChildren(latestView.box);
     latestView.show(prefSelect.value);

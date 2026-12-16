@@ -48,26 +48,28 @@ const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n)))
 
 // 回数の行の書き方: 『n%(n勝/n日)』(2026-12-13 決定。「n回中n回プラス」は廃止)。引数は(日数, 勝ち日数, 勝率)
 const timesText = (n, w, rate) => `${rate}%(${w}勝/${n}日)`;
+// タイルの根拠1行は『(n勝/n日)』のみ。大きい答えの%をもう一度書かない(T1016)
+const evidenceText = (n, w) => `(${w}勝/${n}日)`;
+const TILE_BUTTON = '<span class="tile__btn">くわしく見る ›</span>';
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員の鍵のダミーは同じ形の『あと██日』
 const aheadText = (ahead) => (ahead === 0 ? '今日' : `あと${ahead}日`);
-const LOCKED_AHEAD = `あと${mask('██')}日`;
 
 export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
   // 上から: 項目名(小さめの太字) → 値(いちばん大きく) → 内訳(小さく)。値が複数のときは、名前を大きく・数字は下に小さく
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}"${key === 'tail' ? ' data-open-cut="matrix"' : ''}>
-    <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span></button>`;
+    <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span>${TILE_BUTTON}</button>`;
   const next = nextTarget(store);
   // 仕様書 A-7: 見出しの期間は実際の日数。選んだ期間より少なければ「N日分」と書く(例: 180日 → 4日分)
-  const spanText = (actual) => (Number.isFinite(span) && actual !== null && actual !== '' && Number.isFinite(Number(actual)) && Number(actual) >= 0 && Number(actual) < span // 日が0日でも「180日」と書かず「0日分」(日数は実際の日数)
-    ? `${Number(actual)}日分` : (Number.isFinite(span) ? `直近${span}日` : spanName(span)));
+  // T1016: 4枚の題は『直近30日』の形で統一。実際の日数は根拠行の(n勝/n日)で出す
+  const spanText = () => (Number.isFinite(span) ? `直近${span}日` : spanName(span));
   // 強い末尾は、偶然では起きにくい日数(偶然の確率1%未満)に入った時だけ出す。末尾が偶然に入る割合は約1.1%(全店の実測)。
   // 30日→3日、90日→5日、180日→7日(約4%)。それ以外は日数の4%(切り上げ)。
   const TAIL_MIN = { 30: 3, 90: 5, 180: 7 };
   const minTail = TAIL_MIN[span] ?? Math.ceil(0.04 * (tailDays || 0));
   const tail = tails[0] && tailDays && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
-  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目</small><b class="tile__value">${paywallBox(LOCKED_AHEAD)}</b><span class="tile__sub">&nbsp;</span></div>`;
+  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料')}</b><span class="tile__sub">&nbsp;</span>${TILE_BUTTON}</div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   const aimRow = (a) => {
     const has = okNum(a.st.win_days) && okNum(a.st.total_days) && Number(a.st.total_days) > 0;
@@ -75,13 +77,13 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate"><small>${text}</small></span></span>`;
   };
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
+    ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
     ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
-    ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
+    ? tile('next', 'aim', '次の狙い目(有料)', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
-    : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${timesText(tailDays, tail[1], Math.round(tail[1] / tailDays * 100))}</span>` : '')}
+    : tile('next', 'aim', '次の狙い目(有料)', '該当なし')}
+    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${evidenceText(tailDays, tail[1])}</span>` : '')}
   </div>`;
 }
 

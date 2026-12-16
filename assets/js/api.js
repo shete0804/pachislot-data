@@ -206,8 +206,22 @@ export async function fetchStoreDays(slug) {
       select: 'date,avg_diff,avg_g', slug: `eq.${slug}`, order: 'date.desc', limit: PAGE_ROWS, offset: rows.length,
     });
     rows.push(...part);
-    if (part.length < PAGE_ROWS) return rows;
+    if (part.length < PAGE_ROWS) return uniqueDays(rows);
   }
+}
+
+// T1015: 同じ日が2行あると勝日数・日数が二重に数えられ「直近30日で49日」になる。1日1行にし、今日より先の日は除く。
+// 同じ日が複数あるときは、差枚が取れている行を優先する(新しい順は保つ)。
+function uniqueDays(rows) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const byDate = new Map();
+  for (const r of rows) {
+    if (!r.date || r.date > today) continue;
+    const have = byDate.get(r.date);
+    if (!have || (have.avg_diff == null && r.avg_diff != null)) byDate.set(r.date, r);
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
 // 会員向けの中身。非公開の Storage(server/member_storage.sql)にあり、
