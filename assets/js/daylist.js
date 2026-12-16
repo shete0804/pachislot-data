@@ -1,6 +1,6 @@
-// 選んだ日が周年日・特定日の店を、並び替え3つ(直近6回平均差枚順・前回平均差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
+// 選んだ日が周年日・特定日の店を、並び替え3つ(平均差枚順・前回の差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { barHtml, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
+import { BAR_MAX, barHtml, diffNumberHtml, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
@@ -98,9 +98,9 @@ async function loadWeek(pref, from) {
 }
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
-// 直近6回平均差枚順: 過去の記録の平均差枚の平均 / 前回平均差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-export const SORTS = [['avg', '直近6回平均差枚順'], ['recent', '前回平均差枚順'], ['win', '勝率順']];
-export const SORT_NOTE = { avg: '平均差枚が高い順', recent: '前回平均差枚が高い順', win: '勝率が高い順' };
+// 平均差枚順: 過去の記録の平均差枚の平均 / 前回の差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
+export const SORTS = [['avg', '平均差枚順'], ['recent', '前回の差枚順'], ['win', '勝率順']];
+export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の差枚が多い順', win: '勝率が高い順' };
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 export const sortValue = {
@@ -126,8 +126,8 @@ function attachWins(targets) {
 }
 
 // 並び替えのタブ(今日・明日と日付条件で共通)
-export const sortTabsHtml = () => `<div class="chips chips--three" role="group" aria-label="並び替え">${
-  SORTS.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`;
+export const sortTabsHtml = (sorts = SORTS) => `<div class="chips chips--three" role="group" aria-label="並び替え">${
+  sorts.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`;
 
 // 値のある店を値の大きい順、値の無い店は後ろ(元の順を保つ)
 export function sortTargets(targets, key) {
@@ -141,20 +141,20 @@ export function sortTargets(targets, key) {
   }).map(([t]) => t);
 }
 
-// 並び替えの値の1行(直近6回平均差枚順のときは出さない)。値が無い店は「該当なし」
+// 並び替えの値の1行(平均差枚順のときは出さない)。値が無い店は「該当なし」
 function extraLine(t, key) {
   if (key === 'recent') {
     const v = t.last?.avg_diff;
     // 記録の行はあるのに値が空 = 取得・反映待ち(「記録なし」の該当なしと分ける)
-    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回平均差枚 <b class="recent-num">${t.last ? '未取得' : '該当なし'}</b>`;
-    return `前回平均差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
+    if (v == null || v === '' || !Number.isFinite(Number(v))) return `前回の差枚 <b class="recent-num">${t.last ? '未取得' : '該当なし'}</b>`;
+    return `前回の差枚 <b class="recent-num"><span class="${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span></b>`;
   }
   // 勝率は winText(カードと同じ「n%(n勝/n日)」)。空(記録が1日も無い)のときだけ「該当なし」
   // 注: api.js の fetchDayWins(day_win_stats)は台数ベースで別の数字なので、ここでは使わない。失敗しても空配列を返す作りなので画面は壊れない
   return `勝率 <b class="recent-num">${t.winText || ((t.recent || []).length ? '未取得' : '該当なし')}</b>`;
 }
 
-// 選んだ並び順の値を、カード右上に大きく1つだけ出す(直近6回平均差枚・前回平均差枚・勝率)
+// 選んだ並び順の値を、カード右上に大きく1つだけ出す(平均差枚・前回の差枚・勝率)
 export function figureFor(t, key) {
   if (key === 'win') {
     if (t.winRate == null) return `<span class="big-num" style="font-size:16px">${(t.recent || []).length ? '差枚 未取得' : '該当なし'}</span>`;
@@ -173,10 +173,10 @@ export function figureFor(t, key) {
     const none = v == null && (t.recent || []).length ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : ''; // 記録はあるが差枚が空: 他の並び順と同じ「未取得」(該当なしは記録なしだけ)
     // 平均が出せない(v が無い)ときは「(6回平均)」と書かない・中身が空の札も出さない
     const pill = v != null && span ? `<span class="pill pill--data">${span}(${(t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).length || ds.length}${yearly ? '年' : '回'}平均)</span>` : '';
-    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v)}`;
+    return `${none || diffNumberHtml(v == null ? null : Math.round(v))}${pill}${barHtml('diff', v, BAR_MAX.avg)}`;
   }
-  // 前回平均差枚順: 前回の平均差枚を右上に大きく、呼び名は「前回の平均差枚 日付」
-  if (!t.last) return '<span class="pill">前回平均差枚 該当なし</span>';
+  // 前回の差枚順: 前回の差枚を右上に大きく、呼び名は「前回の差枚 日付」
+  if (!t.last) return '<span class="pill">前回の差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">差枚 未取得</span>' : diffNumberHtml(lv);
   return `${big}<span class="pill pill--data">前回 ${slashDate(t.last.date)}</span>${barHtml('diff', finiteOrNull(lv))}`;
@@ -231,7 +231,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     list.innerHTML = heading(escapeHtml(pref), date, targets);
     // 今週の一覧は店ごとに周年の日が違うので、店の日付(t.date)があればそれを使う
     const cardsBox = document.createElement('div');
-    const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回平均差枚順
+    const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回の差枚順
     const show = (key) => {
       const sorted = sortTargets(targets, key);
       const ranked = sorted.filter((t) => sortValue[key](t) != null).length;
@@ -246,7 +246,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       if (hint) {
         const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)); // 並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
         const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので、ここも「回」でなく「年」にそろえる
-        hint.textContent = key === 'recent' ? '(前回の平均差枚)' : n ? `(直近${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})` : '';
+        hint.textContent = key === 'recent' ? '(前回の差枚)' : n ? `(直近${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})` : '';
       }
     };
     if (sortable) {
@@ -294,16 +294,16 @@ export const dayList = (list) => storeList(list, {
   heading: (pref, date, targets) => {
     const grade = groupGrade(targets);
     return `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!${
-      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が高い順</p></div>`;
+      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が多い順</p></div>`;
   },
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 
-// 今週(今日から7日先まで)の周年の店を、前回の平均差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す
+// 今週(今日から7日先まで)の周年の店を、前回の差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す
 export const weekList = (list) => storeList(list, {
   load: loadWeek,
   heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>
-      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の平均差枚が高い順</p>
+      <p class="list-sub">${pref}・${dayLabel(date)}〜${dayLabel(weekEnd(date))}・前回の差枚が高い順</p>
       <div class="share"></div>`,
   empty: (pref) => `${pref}の今週に周年日の店はありません`,
   after: (box, targets, pref, from) => {

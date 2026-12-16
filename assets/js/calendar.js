@@ -156,7 +156,6 @@ export function calendarView(box, onMonth, onWeek) {
       <p class="cal-hint">日をタップするとその日のページへ</p>
       <div class="cal${week ? ' cal--week' : ''}">${body}</div>
       ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
-      <div class="cal-divider" aria-hidden="true"></div>
       ${state}`;
     box.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {
       onMonth(monthKey(addMonths(month, Number(button.dataset.step))));

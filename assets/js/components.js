@@ -88,38 +88,40 @@ export function miniBars(recs) {
 
 // 直近の実績
 // 並び順(右上の大きい数字)に使っていない値だけを下に出す。右上と同じ値は下に出さない(重複させない)
-// key: 'avg'(直近6回平均差枚順) / 'recent'(前回平均差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 // 値を棒で見せる小さなメーター(前回・平均は0を真ん中にした左右の棒、勝率は左から伸びる棒)。文字は数字と短い名前だけ
-// 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(±400枚で端)、rate: 左から伸びる棒(50%が真ん中)
-export function barHtml(kind, v) {
+// 棒だけ(右上の大きい数字の下にも使う)。diff: 0を真ん中にした左右の棒(端は BAR_MAX 枚)、rate: 左端を0%にして伸びる棒
+export const BAR_MAX = { day: 2000, avg: 1000 }; // 1日の差枚は大きく振れるので、平均の2倍を端にする
+const halfWidth = (n, max) => (n === 0 ? 0 : Math.max((Math.min(Math.abs(n) / max, 1) * 50), 2)).toFixed(1); // 0でない値は、短くても見える長さにする
+export function barHtml(kind, v, max = BAR_MAX.day) {
   if (v == null || v === '' || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>'; // 空文字は Number('')=0 で「0の棒」になるので値なし扱い
   const n = Number(v);
   if (kind === 'rate') return `<span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${n >= 50 ? 'up' : 'down'}" style="width:${Math.min(Math.max(n, 0), 100)}%"></i></span>`;
-  return `<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${(Math.min(Math.abs(n) / 400, 1) * 50).toFixed(1)}%"></i></span>`;
+  return `<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${halfWidth(n, max)}%"></i></span>`;
 }
 const gaugeNum = (v) => `<b class="gauge__num ${Number(v) >= 0 ? 'plus' : 'minus'}">${signedMai(Math.round(Number(v)))}</b>`;
 // 名前の横に、日付・回数などの補足を置く(縦を伸ばさない)
-const gaugeHead = (label, sub) => `<span class="gauge__head"><span class="gauge__label">${label}</span>${sub ? `<small class="gauge__sub">(${sub})</small>` : ''}</span>`;
-function gaugeDiff(label, v, sub, none = '未取得') { // none: 記録の行が無いときは「該当なし」(行はあるが値が空のときだけ「未取得」。daylist.js と同じ使い分け)
+export const gaugeHead = (label, sub) => `<span class="gauge__head"><span class="gauge__label">${label}</span>${sub ? `<small class="gauge__sub">(${sub})</small>` : ''}</span>`;
+export function gaugeDiff(label, v, sub, none = '未取得', max = BAR_MAX.day) { // none: 記録の行が無いときは「該当なし」(行はあるが値が空のときだけ「未取得」。daylist.js と同じ使い分け)
   if (isBlank(v) || !Number.isFinite(Number(v))) return `<div class="gauge">${gaugeHead(label, sub)}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const n = Number(v);
-  const w = Math.min(Math.abs(n) / 400, 1) * 50; // ±400枚で端まで
-  return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w.toFixed(1)}%"></i></span></div>`;
+  const w = halfWidth(n, max);
+  return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w}%"></i></span></div>`;
 }
-function gaugeRate(valued, wins, none = '未取得') {
+export function gaugeRate(valued, wins, none = '未取得', per = '日') {
   if (!valued) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const rate = Math.round((wins / valued) * 100);
-  return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}日`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
+  return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}${per}`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
 }
 
 // 並び順(右上の大きい数字)に使っていない値だけを、メーターで下に出す。右上と同じ値は下に出さない(重複させない)
-// key: 'avg'(直近6回平均差枚順) / 'recent'(前回平均差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
+// key: 'avg'(平均差枚順) / 'recent'(前回の差枚順) / 'win'(勝率順)。3つの値は右上と下を合わせて全部そろう
 function restHtml(recs, unit, last, key) {
   if (!recs.length && !last) return recentHtml(recs, unit);
   const valued = recs.filter((r) => !isBlank(r.avg_diff));
   const parts = [];
-  if (key !== 'recent') parts.push(gaugeDiff('前回平均差枚', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : '', last ? '未取得' : '該当なし'));
-  if (key !== 'avg') parts.push(gaugeDiff('平均差枚', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし'));
+  if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? slashDate(last.date).replace(/^\d{4}\//, '') : '', last ? '未取得' : '該当なし'));
+  if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(recs), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', recs.length ? '未取得' : '該当なし', BAR_MAX.avg));
   if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, recs.length ? '未取得' : '該当なし'));
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
@@ -163,7 +165,7 @@ export function storeCard(card) {
       </div>
       <div class="card__side">${right}</div>
     </div>
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
+    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit)))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
   }
@@ -179,7 +181,7 @@ export function storeCard(card) {
     ${band}
     ${body}
     ${card.extra || ''}
-    ${card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit))}
+    ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey) : recentHtml(card.recent || [], unit)))}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }

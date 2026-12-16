@@ -30,7 +30,7 @@ export function kishuRankRows(rows, today = new Date()) {
 export function renderKishuRank(el, rows, today) {
   const list = kishuRankRows(rows, today);
   const html = !list.length
-    ? `<p class="muted">${NO_DATA}</p>`
+    ? `<p class="state">${NO_DATA}</p>` // 他の画面の「該当なし」と同じ class(state)にそろえる
     : `<ol class="kishu-rank" style="list-style:none;margin:0;padding:0">${list.map((x, i) => {
       const cls = x.avg > 0 ? ' plus' : x.avg < 0 ? ' minus' : '';
       return `<li style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid #e5e5e5">`

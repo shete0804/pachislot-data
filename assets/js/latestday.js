@@ -1,9 +1,9 @@
 // ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
 // 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
 import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
-import { diffNumberHtml, moreList, noDataBox, storeCard } from './components.js';
+import { barHtml, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
-import { SORT_NOTE, loadClosedSlugs, sortTabsHtml } from './daylist.js';
+import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 
@@ -19,7 +19,6 @@ function once(key, load) {
   return memo.get(key);
 }
 
-const SORT_LABEL = SORT_NOTE; // 今日・明日/日付条件と同じ文言を1か所(daylist.js)で持つ(別々に書くと言い回しがずれる)
 const okNum = (v) => v != null && v !== '' && Number.isFinite(Number(v));
 
 // タブに出す日付(最新日が昨日なら「昨日」、違えば「最新」と実際の日付)。取れなければ null
@@ -33,26 +32,40 @@ export async function latestTabLabel() {
   return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(when) };
 }
 
-// 右上の大きい値: 直近6回平均差枚順・前回平均差枚順は「その日の差枚」、勝率順は「その日の勝率」
-const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
-  const { row, store, rank } = item;
-  const number = numbers[store.slug];
-  const g = !okNum(row.avg_g) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
-  let figure = `${diffNumberHtml(row.avg_diff)}<span class="pill pill--data">平均G ${g}</span>`;
-  if (sortKey === 'win') {
-    figure = item.win == null
-      ? '<span class="big-num" style="font-size:16px">該当なし</span>'
-      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">(${item.winCount}勝/${item.unitCount}台)</span>`; // 「n%(n勝/n台)」の書き方にそろえる(ranking.js と同じ。「勝率 (」の空白と重複をやめる)
+// その日の3つの値(差枚・勝率・平均G)を、並び順の値は右上、残り2つは下のメーターで出す(今日・明日と同じ形)
+const SORTS_DAY = [['avg', '差枚順'], ['win', '勝率順'], ['g', '平均G順']];
+const SORT_LABEL = { avg: '差枚が多い順', win: '勝率が高い順', g: '平均Gが多い順' };
+const gText = (v) => `${Math.round(Number(v)).toLocaleString('ja-JP')}G`;
+const noneNum = '<span class="big-num" style="font-size:16px">未取得</span>';
+const gaugeG = (v) => `<div class="gauge">${gaugeHead('平均G', '')}<b class="gauge__num${okNum(v) ? '' : ' gauge__num--none'}">${okNum(v) ? gText(v) : '未取得'}</b></div>`;
+function figureOf(item, key) {
+  const { row } = item;
+  if (key === 'win') {
+    return item.win == null ? noneNum
+      : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">${item.winCount}勝/${item.unitCount}台</span>${barHtml('rate', item.win * 100)}`;
   }
+  if (key === 'g') return `${okNum(row.avg_g) ? `<span class="big-num">${gText(row.avg_g)}</span>` : noneNum}<span class="pill pill--data">平均G</span>`;
+  return `${okNum(row.avg_diff) ? diffNumberHtml(row.avg_diff) : noneNum}<span class="pill pill--data">平均差枚</span>${barHtml('diff', row.avg_diff)}`;
+}
+function belowOf(item, key) {
+  const parts = [];
+  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, ''));
+  if (key !== 'win') parts.push(gaugeRate(item.win == null ? 0 : item.unitCount, item.winCount, '未取得', '台'));
+  if (key !== 'g') parts.push(gaugeG(item.row.avg_g));
+  return `<div class="card__gauges">${parts.join('')}</div>`;
+}
+const card = (item, numbers, sortKey, pref = '', ranked = 0) => {
+  const { store, rank } = item;
+  const number = numbers[store.slug];
   return storeCard({
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: 'data',
     title: rank ? `${pref}${rank}位/${ranked}店` : '該当なし', // 今日・明日のカードと同じ「東京1位/50店」の書き方
     name: store.name,
     area: store.ward,
-    // 今日・明日のカードと同じ低いカード(左に店名・エリア、右に大きい値)
     compact: true,
-    figure,
+    figure: figureOf(item, sortKey),
+    below: belowOf(item, sortKey),
   });
 };
 
@@ -118,9 +131,9 @@ export function latestDayList(list) {
     });
     // 値がある店を多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
     const diff = (i) => (okNum(i.row.avg_diff) ? Number(i.row.avg_diff) : null); // NaN は「値なし」(並びが崩れない)
-    const value = { avg: diff, recent: diff, win: (i) => i.win }; // 昨日は「前回」がその日なので、平均と直近は同じ値
+    const value = { avg: diff, win: (i) => i.win, g: (i) => (okNum(i.row.avg_g) ? Number(i.row.avg_g) : null) };
     const byName = (a, b) => String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja');
-    list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml()}`;
+    list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml(SORTS_DAY)}`;
     const cardsBox = document.createElement('div');
     list.append(cardsBox);
     const show = (key) => {

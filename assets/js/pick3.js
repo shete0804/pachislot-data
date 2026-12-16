@@ -80,7 +80,7 @@ const lockBox = (count) => paywallBox(
 );
 
 export function pickHtml(picks, radius, today, numbers, isMember) {
-  if (!picks.length) return `<p class="state">${radius}km以内に候補の店はありません</p>`;
+  if (!picks.length) return `<p class="state">${radius}km以内は該当なし</p>`;
   const shown = isMember ? picks : picks.slice(0, 1);
   const cards = shown.map((t, i) => storeCard(cardOf(t, i, today, numbers))).join('');
   const lock = !isMember && picks.length > 1 ? lockBox(picks.length - 1) : '';

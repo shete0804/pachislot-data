@@ -918,3 +918,5 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* ①のカレンダーの案内文と、下の機能との区切り線(calendar.js が出す) */
 .cal-hint { margin: 0 0 6px; color: var(--sub); font-size: 12px; text-align: center; }
 .cal-divider { height: 0; margin: 14px 0 12px; border-top: 3px solid var(--line, #ddd); }
+
+.gauge__bar--rate::after { left: 0; margin-left: 0; } /* 勝率はマイナスが無いので、黒い線は左端(0%) */
