@@ -460,11 +460,12 @@ async function renderPrefRank(mine, kind, bySlug, place) {
 
 let seq = 0;
 let lastPeriod = 'overall';
-let autoRetry = false; // 自動やり直しを使ったか(タブ切替・hashchange・県変更・ボタンで戻す)
+const MAX_RETRY = 3; // 自動やり直しの最大回数(待ちは3秒・6秒・9秒)
+let retryCount = 0; // 自動やり直しした回数(タブ切替・hashchange・県変更・ボタンで0に戻す)
 let retryTimer = 0;
 async function render(isAuto = false) {
   clearTimeout(retryTimer);
-  if (isAuto !== true) autoRetry = false; // イベントから渡される引数は無視する
+  if (isAuto !== true) retryCount = 0; // イベントから渡される引数は無視する
   const mine = ++seq; // 後から呼んだ分が勝つ
   realIndex = await fetchRealIndex();
   if (mine !== seq) return;
@@ -572,10 +573,10 @@ async function render(isAuto = false) {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
-    if (!autoRetry) { // 1回だけ3秒後に自動でやり直す(その間は「読み込み中…」のまま)
-      autoRetry = true;
+    if (retryCount < MAX_RETRY) { // 3秒・6秒・9秒と延ばして自動でやり直す(その間は「読み込み中…」のまま)
+      retryCount += 1;
       list.innerHTML = '<p class="state">読み込み中…</p>';
-      retryTimer = setTimeout(() => render(true), 3000);
+      retryTimer = setTimeout(() => render(true), 3000 * retryCount);
       return;
     }
     list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
