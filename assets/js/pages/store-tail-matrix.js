@@ -82,7 +82,9 @@ const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c === 's' ? '特定日' : c)
 
 export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const all = tailMatrix(days, eventDays, period);
-  const cols = eventDays ? [...CONDS, 's'] : CONDS;
+  const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番末尾は従来どおり
+  const cols = eventDays ? [...DATE_CONDS, 's'] : DATE_CONDS;
+  if (cond === 'z') cond = DATE_CONDS[0];
   const rows = Object.entries(all[cond]).filter(([, c]) => c.n);
   // 色の濃さのヒートマップ(SVG)。行=台番末尾、列=日付末尾。赤=プラス、青=マイナス、濃いほど絶対値が大きい
   const avgOf = (c) => (c.n ? Math.round(c.sum / c.n) || 0 : null);
@@ -112,7 +114,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const sel = cols.indexOf(cond);
   if (sel >= 0) g += `<rect x="${LW + sel * CW}" y="${HH - 2}" width="${CW}" height="${RH * CONDS.length + 2}" fill="none" stroke="#222" stroke-width="2"/>`;
   const graph = `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
-  const chips = `<div class="chips chips--conds chips--tails">${(eventDays ? [...CONDS, 's'] : CONDS)
+  const chips = `<div class="chips chips--conds chips--tails">${cols
     .map((c) => `<button type="button" data-tail-cond="${c}" aria-pressed="${c === cond}">${condLabel(c)}</button>`)
     .join('')}</div>`;
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
