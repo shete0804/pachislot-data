@@ -159,15 +159,15 @@ export function calendarCard(days, offset) {
   const max = Math.max(0, ...[...byDate.values()].filter((v) => v > 0));
   const level = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? 'none' : v <= 0 ? 0 : 1 + Math.min(3, Math.floor((v / max) * 4)));
   // マスの数字は整数の枚数(小数のまま出すと 375px の1マスに入らない。signedMai と同じ丸め)
-  const cellNum = (v) => { if (!Number.isFinite(Number(v))) return '該当なし'; const n = Math.round(v) + 0; if (n === 0) return '±0'; return `${n >= 0 ? '+' : ''}${n}`; };
+  const cellNum = (v) => { if (!Number.isFinite(Number(v))) return 'データなし'; const n = Math.round(v) + 0; if (n === 0) return '±0'; return `${n >= 0 ? '+' : ''}${n}`; };
   const cells = [];
   for (const d = new Date(from); d <= end; d.setDate(d.getDate() + 1)) {
     const v = byDate.get(toISODate(d));
-    // 「該当なし」は4文字。375pxの1マス(約43px)に収めるため、マスの中だけ9pxにする
-    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null && v !== '' && Number.isFinite(Number(v)) // 非数も「該当なし」の小さい字にして 375px で溢れさせない
-      ?`<span>${cellNum(v)}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">該当なし</span>'}</div>`);
+    // 「データなし」は5文字。375pxの1マス(約43px)に収めるため、マスの中だけ9pxにする
+    cells.push(`<div class="heat heat--${level(v)}"><b>${d.getDate()}</b>${v != null && v !== '' && Number.isFinite(Number(v)) // 非数も「データなし」の小さい字にして 375px で溢れさせない
+      ?`<span>${cellNum(v)}</span>` : '<span style="font-size:9px;letter-spacing:-.02em">データなし</span>'}</div>`);
   }
-  return card('data', 'five-weeks', '📅 直近5週間のカレンダー', `
+  return card('data', 'five-weeks', '📅 直近5週間のカレンダー(日ごとの平均差枚)', `
     <div class="date-nav date-nav--two">
       <button type="button" data-weeks="1">← 前の5週間</button>
       <button type="button" data-weeks="-1"${offset ? '' : ' disabled'}>次の5週間 →</button>
