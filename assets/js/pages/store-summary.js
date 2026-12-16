@@ -75,13 +75,13 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     return `<span class="aim-row"><span class="aim-row__name">${escapeHtml(a.label)}</span><span class="aim-row__rate"><small>${text}</small></span></span>`;
   };
   return `<div class="summary-tiles">
-    ${tile('rate', 'trend', `勝率（${spanText(total)}）`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
-    ${tile('weekday', 'aim', `狙い目（${spanText(total)}）`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
+    ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? timesText(total, wins, Math.round(100 * wins / total)) : '')}
+    ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, aims.length ? `<span class="aim-list">${aims.map(aimRow).join('')}</span>` : '該当なし', '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${escapeHtml(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾（${spanText(tailDays)}）`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${timesText(tailDays, tail[1], Math.round(tail[1] / tailDays * 100))}</span>` : '')}
+    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${timesText(tailDays, tail[1], Math.round(tail[1] / tailDays * 100))}</span>` : '')}
   </div>`;
 }
 

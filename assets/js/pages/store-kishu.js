@@ -11,7 +11,7 @@ const FREE_DAYS = 30;
 const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
 const spanName = (n) => (n === 'all' ? '全期間' : `直近${n}日`);
-const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n)])]; // 「ゾロ目」はNのつく日の選択に出さない(ユーザー決定)
+const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n)])]; // Nのつく日の選択は0〜9のみ(ユーザー決定)
 // 機種名は左端(仕様書 B: 機種名は左)
 // 列の名前は他の表(機種の総合・月間)と同じ「台数」にそろえる(仕様書 2026-12-15: 機種名 → 平均差枚 → 平均G → 台数)
 const HEAD = ['機種', '平均差枚', '平均G', '台数'];
@@ -127,14 +127,14 @@ let rateWeekday = '';
 export const setRateWeekday = (v) => { rateWeekday = String(v); };
 const WEEK_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
 const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).getDay();
-// 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、'z'=ゾロ目の11・22日)
+// 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、0〜9)
 let rateDigit = '';
 export const setRateDigit = (v) => { rateDigit = String(v); };
-const digitOk = (iso) => rateDigit === '' || (rateDigit === 'z' ? ['11', '22'].includes(String(iso ?? '').slice(8, 10)) : Number(String(iso ?? '').slice(8, 10)) % 10 === Number(rateDigit)); // 日付が欠けても落ちない(null >= '' は真なので絞り込みまで届く)
+const digitOk = (iso) => rateDigit === '' || Number(String(iso ?? '').slice(8, 10)) % 10 === Number(rateDigit); // 日付が欠けても落ちない(null >= '' は真なので絞り込みまで届く)
 const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
   WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
   <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option>${
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</select></label>`; // 「ゾロ目」はNのつく日の選択に出さない(ユーザー決定)
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</select></label>`; // Nのつく日の選択は0〜9のみ(ユーザー決定)
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, daysIn], period) {

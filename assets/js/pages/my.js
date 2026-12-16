@@ -225,7 +225,7 @@ function showHistory(box) {
   const days = (at) => Math.max(0, Math.round((Date.now() - at) / 86400000));
   box.innerHTML = `<ul class="fav-list">${list.map((h) => `<li><a href="../s/${h.no}/">
       <span class="fav-list__name">${escapeHtml(h.name)}<small>${escapeHtml([h.pref, h.ward].filter(Boolean).join(' '))}</small></span>
-      <span class="fav-list__when"><small>${!Number.isFinite(Number(h.at)) ? '該当なし' : days(Number(h.at)) ? `${days(Number(h.at))}日前` : '今日'}</small></span><span aria-hidden="true">›</span></a></li>`).join('')}</ul>
+      <span class="fav-list__when"><small>${!h.at || !Number.isFinite(Number(h.at)) ? '' : days(Number(h.at)) ? `${days(Number(h.at))}日前` : '今日'}</small></span><span aria-hidden="true">›</span></a></li>`).join('')}</ul>
     <button type="button" class="more-button">履歴を消す</button>`;
   box.querySelector('button').addEventListener('click', () => {
     clearHistory();

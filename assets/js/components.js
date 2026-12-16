@@ -82,7 +82,7 @@ export function barPeak(values) {
   const n = values.filter((v) => v != null && v !== '' && Number.isFinite(Number(v))).map((v) => Math.abs(Number(v)));
   return Math.max(1, ...n);
 }
-const halfWidth = (n, max) => (n === 0 ? 0 : Math.max((Math.min(Math.abs(n) / max, 1) * 50), 2)).toFixed(1); // 0でない値は、短くても見える長さにする
+const halfWidth = (n, max) => (n === 0 ? 0 : Math.max((Math.min(Math.abs(n) / (Number(max) > 0 ? Number(max) : 1), 1) * 50), 2)).toFixed(1); // max が無い・0・NaN でも NaN% にしない // 0でない値は、短くても見える長さにする
 export function barHtml(kind, v, max = BAR_MAX.day) {
   if (v == null || v === '' || !Number.isFinite(Number(v))) return '<span class="gauge__bar"></span>'; // 空文字は Number('')=0 で「0の棒」になるので値なし扱い
   const n = Number(v);
@@ -99,7 +99,7 @@ export function gaugeDiff(label, v, sub, none = '該当なし', max = BAR_MAX.da
   return `<div class="gauge">${gaugeHead(label, sub)}${gaugeNum(n)}<span class="gauge__bar"><i class="gauge__fill gauge__fill--${n >= 0 ? 'up' : 'down'}" style="width:${w}%"></i></span></div>`;
 }
 export function gaugeRate(valued, wins, none = '該当なし', per = '日') {
-  if (!valued || !Number.isFinite(Number(wins))) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
+  if (!valued || !(Number(valued) > 0) || isBlank(wins) || !Number.isFinite(Number(wins))) return `<div class="gauge">${gaugeHead('勝率', '')}<b class="gauge__num gauge__num--none">${none}</b><span class="gauge__bar"></span></div>`;
   const rate = Math.round((wins / valued) * 100);
   return `<div class="gauge">${gaugeHead('勝率', `${wins}勝/${valued}${per}`)}<b class="gauge__num ${rate >= 50 ? 'plus' : 'minus'}">${rate}%</b><span class="gauge__bar gauge__bar--rate"><i class="gauge__fill gauge__fill--${rate >= 50 ? 'up' : 'down'}" style="width:${rate}%"></i></span></div>`;
 }

@@ -66,7 +66,7 @@ function recentCard(days, span = DEFAULT_SPAN) {
   const summary = table(['平均差枚', 'プラス日の平均', '勝率'], [
     [avgHtml(rows), plusAvg(rows), plusOf(wins, valuedCount)],
   ]);
-  const daily = `<h3 class="data-sub">日別（新しい順・直近${Math.min(rows.length, LIST_ROWS)}日分）</h3>${table(['日付', '平均差枚'],
+  const daily = `<h3 class="data-sub">日別(新しい順・直近${Math.min(rows.length, LIST_ROWS)}日分)</h3>${table(['日付', '平均差枚'],
     rows.slice(0, LIST_ROWS).map((r) => [dayLabel(toDate(r.date)), dayValue(r)]))}`;
   return card('data', 'recent', title, spanTabs(span) + summary + daily);
 }

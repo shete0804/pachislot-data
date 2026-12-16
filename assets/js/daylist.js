@@ -183,7 +183,8 @@ export function figureFor(t, key, max = BAR_MAX) {
   if (!t.last) return '<span class="pill">前回の差枚 該当なし</span>';
   const lv = t.last.avg_diff;
   const big = finiteOrNull(lv) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : diffNumberHtml(lv);
-  const lastDate = t.anniv ? lastDateText(t.last, '年') : (String(t.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(t.last.date).replace(/^\d+\//, '') : slashDate(t.last.date)); // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
+  const lastDateRaw = t.anniv ? lastDateText(t.last, '年') : (String(t.last.date ?? '').startsWith(`${new Date().getFullYear()}-`) ? slashDate(t.last.date).replace(/^\d+\//, '') : slashDate(t.last.date));
+  const lastDate = lastDateRaw === '該当なし' ? '' : lastDateRaw; // 日付が欠けた行で「前回 該当なし」と日付欄に出さない // 周年は月日を書かず年だけ。今年の日付は年を省く(components.js のカードと同じ書き方)
   return `${big}<span class="pill pill--data">前回${lastDate ? ` ${lastDate}` : ''}</span>${barHtml('diff', finiteOrNull(lv), max.day)}`;
 }
 

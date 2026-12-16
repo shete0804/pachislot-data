@@ -24,7 +24,7 @@ const SECTIONS = [
 const row = (label, width, text) => `<li><span>${label}</span><i><b style="width:${width}%"></b></i><em>${text}</em></li>`;
 
 function bars(recs) {
-  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率<small>（プラスの日 ÷ 日数）</small></h3><ul class="trend-bars">${
+  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率<small>(プラスの日 ÷ 日数)</small></h3><ul class="trend-bars">${
     groups.map(([label, test]) => {
       const hit = recs.filter((r) => test(r.day));
       if (!hit.length) return row(label, 0, '該当なし');
@@ -43,5 +43,5 @@ export function trendCard(days, period = FREE_DAYS) {
   // 仕様書 A-7: 見出しの日数は実際に集計した日数。選んだ期間より少ないときは「N日分」と書く(例: 180日 → 4日分)
   // 0日のときは「0日分」と書かず、下の「〜のデータがありません」と同じ期間名にする(store.js の recentCard と同じ扱い)
   const span = period === 'all' ? (recs.length ? `全期間・${recs.length}日分` : '全期間') : (recs.length >= period || !recs.length) ? `直近${period}日` : `${recs.length}日分`;
-  return card('data', 'trend-dates', `📆 日付・曜日ごとの勝率（${span}）`,`${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
+  return card('data', 'trend-dates', `📆 日付・曜日ごとの勝率(${span})`,`${tier('period', '期間', `<div class="chips chips--period">${chips}</div>`)}${body}`);
 }

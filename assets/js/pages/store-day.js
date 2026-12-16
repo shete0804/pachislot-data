@@ -101,10 +101,10 @@ async function load(app, number) {
     if (recent) {
       const units = await fetchDayUnits(slug, date);
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
-      else parts.push(card('data', 'machines', '🎰 機種別・台番別の表', '<p class="state">この日の機種別・台番別のデータがありません</p>'));
+      else parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表', '<p class="state">この日の機種別の表・台番別の表のデータがありません</p>'));
     } else {
       // 古い日は「記録なし」ではなく、台番別の表を見られる範囲を伝える(仕様書 2026-12-14)
-      parts.push(card('data', 'machines', '🎰 機種別・台番別の表',
+      parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表',
         `<p class="state">台番別のデータは直近${FREE_DAYS}日分(${slashDate(daysAgo(FREE_DAYS))}以降)だけ残っています。この日は全体の数字までです。</p>`));
     }
     parts.push(sameDayCard(number, days, date), dayNav(number, prev, next));
