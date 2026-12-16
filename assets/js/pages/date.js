@@ -210,7 +210,7 @@ app.insertAdjacentHTML('beforeend', `
   </section>
   <h2 class="cond-heading">日付条件で探す</h2>
   <div class="tiers">
-    ${tier('kind', 'モード', `<div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
+    ${tier('kind', 'モード', `<div class="sub-tabs sub-tabs--flex" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
     <div id="conditions"></div>
   </div>
   <section id="list" aria-live="polite"></section>`);
@@ -262,7 +262,7 @@ function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent', 
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(t.next)} 周年日` : ((t.patterns || []).join('・') || '特定日'), // 見出しを空欄にしない
+    title: t.anniv ? '周年日' : ((t.patterns || []).map((p) => (/^\d{1,2}日$/.test(p) ? `毎月${p}` : p)).join('・') || '特定日'), // 見出しを空欄にしない
     chips: [t.anniv ? countdown(t.next) : `次は ${dayLabel(t.next)}`],
     name: t.store.name,
     area: t.store.ward,
@@ -321,8 +321,8 @@ async function render() {
       const conditions = tab.groups.flatMap((g) => g.conditions);
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
-      // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件
-      const wantedKey = [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
+      // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件。毎月N日は、選んだ日が0店でもその日のまま(該当なしと出す)
+      const wantedKey = tab.key === 'monthly' && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
       selected = conditions.find((c) => c.key === wantedKey);
       conditionsBox.innerHTML = chipsHtml(tab, counts, selected)
         + (tab.key === 'anniv' ? `<label class="cal-past"><input type="checkbox" id="past-anniv"${SHOW_PAST_ANNIV ? ' checked' : ''}> 今月の終わった周年も表示</label>` : '');

@@ -29,7 +29,7 @@ export function byMachine(units) {
       wins: diffs.filter((v) => v > 0).length,
       units: diffs.length,
     };
-  }).sort((a, b) => (b.avgDiff ?? -Infinity) - (a.avgDiff ?? -Infinity) || b.units - a.units);
+  }).sort((a, b) => (b.avgDiff ?? -Infinity) - (a.avgDiff ?? -Infinity) || b.units - a.units || b.count - a.count || String(a.machine).localeCompare(String(b.machine), 'ja')); // 差枚が全部無い日も台数の多い順・機種名順で固定する(順が日ごとに揺れない)
 }
 
 // number があれば、機種名は店ページの「台番の詳細」(その機種に絞った状態)へのリンクにする(仕様書の手順2)

@@ -26,7 +26,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
   const list = days && Object.keys(days).length ? unitTotals(days, p) : [];
   const actual = Math.min(p, Object.values(days || {}).filter((d) => Array.isArray(d?.units) && d.units.length > 0).length); // units の無い日は数えない(表の日数と合わせる)
   const rows = list.map(({ unit, current }) => [
-    escapeHtml(String(unit)),
+    nameText(unit), // 台番が欠けても「undefined」を出さない(store-dent.js と同じ「該当なし」)
     current.diffDays
       ? `<span class="${current.diff >= 0 ? 'plus' : 'minus'}">${signedMai(current.diff)}</span>`
       : '該当なし',

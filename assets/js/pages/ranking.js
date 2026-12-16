@@ -263,13 +263,13 @@ function dayCard({ row, store, rank }, option, numbers) {
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
   const rate = row.win_rate == null || row.win_rate === '' || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
   // 勝数・台数が数でないときは「undefined勝」「NaN台」と出さず、札ごと省く
-  const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count === null || !Number.isFinite(Number(row.unit_count)) || row.unit_count === null ? ''
+  const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count == null || row.win_count === '' || !Number.isFinite(Number(row.unit_count)) || row.unit_count == null || row.unit_count === '' ? ''
     : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;
   const figure = {
     diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, peak)}<span class="pill">平均G ${g}</span>`,
-    g: () => `<span class="big-num">${g}</span> ${diffPill}`,
+    g: () => `<span class="big-num"${g === '該当なし' ? ' style="font-size:16px"' : ''}>${g}</span> ${diffPill}`, // 「該当なし」は他の大きい数字(diffNumberHtml・勝率)と同じ小さめの字(375pxで折り返さない)
     total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
-    rate: () => `<span class="big-num">${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
+    rate: () => `<span class="big-num"${rate === '該当なし' ? ' style="font-size:16px"' : ''}>${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
   }[option.key]();
   // 順位が無い理由
   const none = {
@@ -406,7 +406,7 @@ const RANK_FILES = {
     title: '直近30日 プラス台の割合ランキング',
     sub: '直近30日・プラス台の割合が高い順',
     lead: ([, rate, plus, units]) => (Number.isFinite(rate) && Number.isFinite(plus) && Number.isFinite(units)
-      ? lead('プラス台', `<span class="big-num">${rate}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`, barHtml('rate', rate))
+      ? lead('プラス台', `<span class="big-num">${Math.round(rate)}%</span>`, `${plus.toLocaleString('ja-JP')}/${units.toLocaleString('ja-JP')}台`, barHtml('rate', rate))
       : lead('プラス台', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , days]) => `<span class="pill">${Number.isFinite(days) ? `${days}日分` : '該当なし'}</span>`,
   },
@@ -415,7 +415,7 @@ const RANK_FILES = {
     title: '穴場の店ランキング',
     sub: '直近30日・勝率が高く平均Gが少ない順',
     lead: ([, rate, wins, days]) => (Number.isFinite(rate) && Number.isFinite(wins) && Number.isFinite(days)
-      ? lead('勝率', `<span class="big-num">${rate}%</span>`, `${wins}勝/${days}日`, barHtml('rate', rate))
+      ? lead('勝率', `<span class="big-num">${Math.round(rate)}%</span>`, `${wins}勝/${days}日`, barHtml('rate', rate))
       : lead('勝率', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , g]) => `<span class="pill">平均G ${Number.isFinite(g) ? `${g.toLocaleString('ja-JP')}G` : '該当なし'}</span>`,
   },
@@ -429,10 +429,10 @@ async function renderPrefRank(mine, kind, bySlug, place) {
   ]);
   if (mine !== seq) return;
   const bySlugNumber = new Map([...bySlug.values()].map((s) => [numbers[s.slug], s]));
-  const own = full?.rows || data.top;
+  const own = full?.rows || data.top || []; // 公開ファイルに top が無くても落とさない
   const rows = own.filter((r) => bySlugNumber.has(r[0]));
   const sub = `${place}・${spec.sub}`;
-  if (!rows.length && !(full || data.count > data.top.length)) {
+  if (!rows.length && !(full || data.count > (data.top || []).length)) {
     list.innerHTML = `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`;
     return;
   }
@@ -543,7 +543,7 @@ async function render(isAuto = false) {
     // 稼働(直近30日の平均G)と台数(置いている機種の台数の合計)を札に添える。無料は3位までなので3店ぶんだけ取る
     const shownRows = member ? rows : rows.slice(0, FREE_TOP);
     const [avgG, index] = await Promise.all([
-      once(`avgg:${shownRows.length}:${shownRows[0].slug}:${shownRows.at(-1).slug}`, () => fetchAvgG(shownRows.map((r) => r.slug), shiftDay(toISODate(new Date()), -30))).catch(() => new Map()),
+      once(`avgg:${shownRows.length}:${shownRows.map((r) => r.slug).join(',')}`, /* 先頭・末尾・件数が同じ別の一覧と取り違えない */ () => fetchAvgG(shownRows.map((r) => r.slug), shiftDay(toISODate(new Date()), -30))).catch(() => new Map()),
       loadIndex().catch(() => ({ stores: [] })),
     ]);
     if (mine !== seq) return;

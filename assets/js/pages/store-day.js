@@ -41,7 +41,7 @@ function totalCard(day, wins, units, total, prevDay) {
   // 値が無い・数でない(空文字など)ときは colored が色を付けず「該当なし」だけ出す(仕様書 A-3)
   const totalText = colored(total);
   // 勝ち台数が欠けているときに「undefined勝」「NaN%」を出さない
-  const hasRate = Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)); // 空文字は Number('')=0 で「0%(0勝)」になるので値なし扱い
+  const hasRate = Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) && Number(wins) >= 0 && Number(wins) <= Number(units); // 勝ち台数が台数より多い食い違いで100%超を出さない。 空文字は Number('')=0 で「0%(0勝)」になるので値なし扱い
   return card('data', 'total', '📊 全体の数字', `<div class="stat-tiles stat-tiles--two">
       ${tile('総差枚', totalText)}
       ${tile('平均差枚', dayValue(day), diffFromPrev(day, prevDay))}

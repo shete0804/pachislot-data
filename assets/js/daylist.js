@@ -52,7 +52,7 @@ async function loadDay(pref, date) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const baseDate = date > today ? today : date;
   targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate); });
-  return rankByLast(targets);
+  return rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
 }
 
 // targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
@@ -166,7 +166,7 @@ export function figureFor(t, key, max = BAR_MAX) {
   }
   if (key === 'avg') {
     const v = sortValue.avg(t);
-    const ds = (t.recent || []).map((r) => r.date).filter(Boolean).sort();
+    const ds = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).map((r) => r.date).filter(Boolean).sort(); // 差枚が空の日は平均に入れないので、日付の範囲にも入れない(「n回平均」と範囲を一致させる)
     const md = (d) => String(d).slice(5).replace(/^0/, '').replace(/-0?/, '/'); // 2026-10-05 → 10/5(右の札は短く。年は出さない)
     // 周年日は毎年同じ月日なので年が要る。年をまたぐ範囲も年つき。同じ年の中だけ月日で短く
     const withYear = ds.length > 1 && ds[0].slice(0, 4) !== ds[ds.length - 1].slice(0, 4);
@@ -212,21 +212,27 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
 
 // list の中身を描く関数を返す。後から呼んだ分が勝つ
 // load で対象の店を読み、heading で見出し、empty で0店のときの文を作る
+const LOAD_TIMEOUT_MS = 15000; // load がこの時間返らなければ「読み込めませんでした」にする
+
 function storeList(list, { load, heading, empty, after, sortable }) {
-  const storeNumbers = fetchStoreNumbers();
+  const storeNumbers = Promise.resolve().then(fetchStoreNumbers).catch(() => ({})); // 店番号が取れなくても一覧は出す
   let seq = 0;
   return async function render(pref, date) {
     const mine = ++seq;
     list.innerHTML = '<p class="state">読み込み中…</p>';
     let targets;
+    let timer;
     try {
-      targets = await load(pref, date);
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('load timeout')), LOAD_TIMEOUT_MS); });
+      targets = await Promise.race([load(pref, date), timeout]);
     } catch (error) {
       console.error(error);
       if (mine !== seq) return;
       list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
       document.getElementById('retry').addEventListener('click', () => render(pref, date));
       return;
+    } finally {
+      clearTimeout(timer);
     }
     const numbers = await storeNumbers;
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた

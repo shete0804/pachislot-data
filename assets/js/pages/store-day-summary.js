@@ -4,11 +4,13 @@ import { escapeHtml } from '../format.js';
 import { byMachine, hasNoDiff } from './store-day-machines.js';
 import { card, colored } from './store-parts.js';
 
+const unitNo = (u) => (u?.unit == null || u.unit === '' || !Number.isFinite(Number(u.unit)) ? Infinity : Number(u.unit));
 const MIN_UNITS = 3; // 揃い方を言えるのは3台以上の機種だけ
 
 // 全台プラス / 全台マイナス / ばらつく
 export function evenness(diffs) {
   if (diffs.every((v) => v > 0)) return '全台プラス';
+  if (diffs.every((v) => v === 0)) return '全台±0'; // 全台0を「全台マイナス」と言わない
   if (diffs.every((v) => v <= 0)) return '全台マイナス';
   return 'ばらつく';
 }
@@ -37,7 +39,7 @@ export function summaryCard(units) {
   // 空文字・NaN・文字の差枚は最高台・最低台・末尾の平均に混ぜない(並べ替えが NaN で崩れる)
   const withDiff = units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))).map((u) => ({ ...u, diff: Number(u.diff) }));
   if (!withDiff.length) return '';
-  const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || Number(a.unit) - Number(b.unit));
+  const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || unitNo(a) - unitNo(b) || 0); // 台番が欠けた台は末尾へ。Infinity 同士の引き算(NaN)で並びが崩れない
   const top = sorted[0];
   const low = sorted[sorted.length - 1];
   const unitLine = (name, u) => `<li><b>${name}</b> ${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${u.machine == null || u.machine === '' ? '該当なし' : escapeHtml(String(u.machine))} ${colored(u.diff)}</li>`; // 台番・機種名が欠けても「undefined番」・空欄にしない
@@ -60,5 +62,5 @@ export function summaryCard(units) {
     ? `<h3 class="data-sub">末尾の強さ(${MIN_TAIL_UNITS}台以上の末尾)</h3><ul class="day-chips day-chips--wrap">${tailLine('最強', tails.best)}${tailLine('最弱', tails.worst)}</ul>` : '';
 
   return card('data', 'summary', '📝 この日のまとめ',
-    `<ul class="day-chips day-chips--wrap">${unitLine('最高台', top)}${unitLine('最低台', low)}</ul>${tailHtml}${evenHtml}`);
+    `<ul class="day-chips day-chips--wrap">${unitLine('最高台', top)}${withDiff.length > 1 ? unitLine('最低台', low) : ''}</ul>${tailHtml}${evenHtml}`);
 }
