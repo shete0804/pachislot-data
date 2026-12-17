@@ -139,8 +139,11 @@ async function showFavorites(box) {
     }
   } catch (error) {
     console.error(error);
-    box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button">もう一度読み込む</button>';
-    box.querySelector('button').addEventListener('click', () => showFavorites(box));
+    const expired = error && error.message === 'ログインが切れています'; // 再読み込みでは直らないので、ログインし直す案内にする
+    box.innerHTML = expired
+      ? '<p class="state">ログインが切れています。上の「ログアウト」を押して、もう一度ログインしてください</p>'
+      : '<p class="state">読み込めませんでした</p><button type="button" class="more-button">もう一度読み込む</button>';
+    box.querySelector('button')?.addEventListener('click', () => showFavorites(box));
     showCompare(compareBox, null);
   }
 }
