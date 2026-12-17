@@ -142,7 +142,9 @@ function attachWins(targets) {
 }
 
 // 並び替えのタブ(今日・明日と日付条件で共通)
-export const sortTabsHtml = (sorts = SORTS) => `<div class="chips chips--three" role="group" aria-label="並び替え">${
+// 4つ以上のときは3列だと最後の1つが下の段に1つだけ残るので、個数ぶんの列にする(昨日タブの4つ)
+export const sortTabsHtml = (sorts = SORTS) => `<div class="chips chips--three" role="group" aria-label="並び替え"${
+  sorts.length > 3 ? ` style="grid-template-columns:repeat(${sorts.length},minmax(0,1fr))"` : ''}>${
   sorts.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`;
 
 // 値のある店を値の大きい順、値の無い店は後ろ(元の順を保つ)
