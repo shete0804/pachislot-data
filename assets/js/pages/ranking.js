@@ -247,7 +247,7 @@ const loadPrefStores = (pref) => once(`stores:${pref}`, async () => {
   const [rows, numbers, index] = await Promise.all([
     once(`stores-rows:${pref}`, () => fetchStores(pref), { persist: true }), storeNumbers, loadIndex().catch(() => ({ stores: [] })),
   ]);
-  const wards = new Map(index.stores.map((s) => [s.no, s.ward]));
+  const wards = new Map((index.stores || []).map((s) => [s.no, s.ward]));
   return rows.map((row) => ({ ...row, ward: wards.get(numbers[row.slug]) || row.ward || '' }));
 });
 
@@ -346,9 +346,10 @@ async function renderDay(mine, chosen, bySlug, place) {
   ]);
   if (mine !== seq) return;
 
-  const total = new Map(totals.map((r) => [r.slug, r.total_diff]));
-  const win = new Map(wins.filter((r) => r.unit_count > 0).map((r) => [r.slug, r]));
-  const items = rows.filter((r) => bySlug.has(r.slug)).map((r) => {
+  const arr = (v) => (Array.isArray(v) ? v : []); // 取得結果が配列でないときも落とさず「データなし」の扱いにする
+  const total = new Map(arr(totals).map((r) => [r.slug, r.total_diff]));
+  const win = new Map(arr(wins).filter((r) => r.unit_count > 0).map((r) => [r.slug, r]));
+  const items = arr(rows).filter((r) => bySlug.has(r.slug)).map((r) => {
     const w = win.get(r.slug);
     const row = {
       ...r,
@@ -589,7 +590,7 @@ async function render(isAuto = false) {
       loadIndex().catch(() => ({ stores: [] })),
     ]);
     if (mine !== seq) return;
-    const unitsOf = new Map(index.stores.map((s) => [s.no, (Array.isArray(s.units) ? s.units : []).reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
+    const unitsOf = new Map((index.stores || []).map((s) => [s.no, (Array.isArray(s.units) ? s.units : []).reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
