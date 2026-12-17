@@ -339,7 +339,7 @@ async function render() {
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
       // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件。毎月N日は、選んだ日が0店でもその日のまま(該当なしと出す)
-      const wantedKey = (tab.key === 'monthly' || tab.key === 'nday') && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
+      const wantedKey = tab.key === 'monthly' && counts.has(key) ? key : tab.key === 'nday' && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
       selected = conditions.find((c) => c.key === wantedKey);
       const dayAvg = tab.key === 'monthly' || tab.key === 'nday' ? await loadDayAvg(pref) : {};
       if (mine !== seq) return;

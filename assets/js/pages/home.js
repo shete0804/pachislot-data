@@ -60,7 +60,7 @@ function dateOf(tab) {
 
 // 昨日タブの実際の表示(最新日が昨日でないときは「最新 M/D」)
 let latestTab = null;
-latestTabLabel().then((v) => { if (v) { latestTab = v; renderTabs(); } }).catch(() => {}); // 見出しだけ更新(一覧を読み直さない)
+latestTabLabel().then((v) => { if (v) { latestTab = v; renderNav(renderTabs()); } }).catch(() => {}); // 見出しだけ更新(一覧を読み直さない)
 
 function renderTabs() {
   const active = currentTab();
@@ -79,8 +79,10 @@ function renderTabs() {
 const daynav = document.getElementById('daynav');
 function renderNav(active) {
   daynav.hidden = active.key === 'calendar';
+  daynav.style.display = daynav.hidden ? 'none' : 'flex'; // style の display:flex が hidden に勝つので、ここで切り替える
   if (daynav.hidden) return;
-  document.getElementById('daynav-label').textContent = dayLabel(dateOf(active));
+  // 昨日タブは、最新日が昨日でないとき一覧が出す日(最新日)と同じ日付を出す
+  document.getElementById('daynav-label').textContent = active.key === 'latest' && latestTab ? latestTab.day : dayLabel(dateOf(active));
   daynav.querySelector('[data-step="-1"]').disabled = active.offset <= OFFSET_MIN;
   daynav.querySelector('[data-step="1"]').disabled = active.offset >= OFFSET_MAX;
 }
