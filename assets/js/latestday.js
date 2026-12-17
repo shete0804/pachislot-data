@@ -1,6 +1,6 @@
 // ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
 // 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
-import { fetchDayAll, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
+import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
 import { barHtml, barPeak, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
 import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
@@ -33,13 +33,16 @@ export async function latestTabLabel() {
 }
 
 // その日の3つの値(差枚・勝率・平均G)を、並び順の値は右上、残り2つは下のメーターで出す(今日・明日と同じ形)
-const SORTS_DAY = [['avg', '差枚順'], ['win', '勝率順'], ['g', '平均G順']];
-const SORT_LABEL = { avg: '差枚が多い順', win: '勝率が高い順', g: '平均Gが多い順' };
+const SORTS_DAY = [['avg', '差枚順'], ['total', '総差枚順'], ['win', '勝率順'], ['g', '平均G順']];
+const SORT_LABEL = { avg: '差枚が多い順', total: '総差枚が多い順', win: '勝率が高い順', g: '平均Gが多い順' };
 const gText = (v) => `${Math.round(Number(v)).toLocaleString('ja-JP')}G`;
 const noneNum = '<span class="big-num" style="font-size:16px">該当なし</span>';
 const gaugeG = (v) => `<div class="gauge">${gaugeHead('平均G', '')}<b class="gauge__num${okNum(v) ? '' : ' gauge__num--none'}">${okNum(v) ? gText(v) : '該当なし'}</b></div>`;
 function figureOf(item, key, peak) {
   const { row } = item;
+  if (key === 'total') {
+    return `${item.total == null ? noneNum : diffNumberHtml(item.total)}<span class="pill pill--data">総差枚</span>${item.total == null ? '' : barHtml('diff', item.total, peak)}`;
+  }
   if (key === 'win') {
     return item.win == null ? noneNum
       : `<span class="big-num">${Math.round(item.win * 100)}%</span><span class="pill pill--data">${item.winCount}勝/${item.unitCount}台</span>${barHtml('rate', item.win * 100)}`;
@@ -49,7 +52,8 @@ function figureOf(item, key, peak) {
 }
 function belowOf(item, key, peak) {
   const parts = [];
-  if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, '', '該当なし', peak));
+  if (key === 'total') parts.push(gaugeDiff('平均差枚', item.row.avg_diff, '', '該当なし', peak));
+  else if (key !== 'avg') parts.push(gaugeDiff('差枚', item.row.avg_diff, '', '該当なし', peak));
   if (key !== 'win') parts.push(gaugeRate(item.win == null ? 0 : item.unitCount, item.winCount, '該当なし', '台'));
   if (key !== 'g') parts.push(gaugeG(item.row.avg_g));
   return `<div class="card__gauges">${parts.join('')}</div>`;
@@ -80,16 +84,18 @@ export function latestDayList(list) {
     let rows;
     let stores;
     let wins;
+    let totals;
     try {
       date = await once(`latest:${toISODate(new Date())}`, fetchLatestDate);
       if (date) // 最新日が無いとき、日付 null で日別を読みにいかない(下の「データがありません」を出す)
-      [rows, stores, wins] = await Promise.all([
+      [rows, stores, wins, totals] = await Promise.all([
         once(`day:${date}`, () => fetchDayAll(date)),
         once(`stores:${pref}`, async () => {
           const [all, closed] = await Promise.all([fetchStores(pref), loadClosedSlugs()]);
           return all.filter((s) => !closed.has(s.slug)); // 閉店の店は出さない
         }),
         once(`wins:${date}`, () => fetchDayWins(date)), // 失敗しても空配列(勝率は「該当なし」)
+        once(`totals:${date}`, () => fetchDayTotals(date)), // 総差枚(失敗しても空配列。平均差枚×台数で補う)
       ]);
     } catch (error) {
       console.error(error);
@@ -129,15 +135,23 @@ export function latestDayList(list) {
       item.winCount = Number(w?.win_count);
       item.win = unit > 0 && Number.isFinite(item.winCount) && w?.win_count != null && w.win_count !== '' ? item.winCount / unit : null;
     });
+    // 総差枚=店の全台の差枚合計(total_diff)。無ければ 平均差枚×台数。どちらも出せない店は値なし
+    const totalBySlug = new Map((totals ?? []).map((t) => [t.slug, t.total_diff]));
+    items.forEach((item) => {
+      const t = totalBySlug.get(item.row.slug);
+      const a = Number(item.row.avg_diff);
+      item.total = okNum(t) ? Number(t) : (okNum(item.row.avg_diff) && item.unitCount > 0 ? Math.round(a * item.unitCount) : null);
+    });
     // 値がある店を多い順。値が無い店(マイナスの日)は後ろ。同じ値は店名順
     const diff = (i) => (okNum(i.row.avg_diff) ? Number(i.row.avg_diff) : null); // NaN は「値なし」(並びが崩れない)
-    const value = { avg: diff, win: (i) => i.win, g: (i) => (okNum(i.row.avg_g) ? Number(i.row.avg_g) : null) };
+    const value = { avg: diff, total: (i) => i.total, win: (i) => i.win, g: (i) => (okNum(i.row.avg_g) ? Number(i.row.avg_g) : null) };
     const byName = (a, b) => String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja');
     list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml(SORTS_DAY)}`;
     const cardsBox = document.createElement('div');
     list.append(cardsBox);
-    const peak = barPeak(items.map(diff)); // 一覧の一番大きい数値(並び替えても変わらない)
+    const peaks = { avg: barPeak(items.map(diff)), total: barPeak(items.map((i) => i.total)) }; // 一覧の一番大きい数値(並び替えても変わらない)
     const show = (key) => {
+      const peak = key === 'total' ? peaks.total : peaks.avg;
       const get = value[key];
       const sorted = [...items].sort((a, b) => {
         const va = get(a), vb = get(b);
