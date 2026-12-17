@@ -19,6 +19,9 @@ const loadBest = () => {
   return bestPromise;
 };
 
+// 数として読める値だけ(null・空文字・文字の「取れていない」を 0枚 に数えない)
+const isNum = (v) => v != null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
+
 const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
 const WEEKS = 2; // 週表示は「今日を含む1週間と、次の1週間」
 
@@ -80,13 +83,13 @@ function topValue(stores, date, best) {
   const key = toMMDD(date);
   let top = null;
   const take = (value) => {
-    if (value != null && Number.isFinite(Number(value)) && (top == null || Number(value) > Number(top))) top = value; // NaN を「前回最高」に出さない
+    if (isNum(value) && (top == null || Number(value) > Number(top))) top = value; // NaN を「前回最高」に出さない
   };
   for (const store of stores) {
     const data = best[store.slug];
     if (isAnniversary(store, date)) {
       const prev = annivPrev.get(`${store.slug}|${key}`);
-      take(prev != null && Number.isFinite(Number(prev)) ? prev : data?.m?.[key]); // 前回が空(null)なら直近表へ戻る
+      take(isNum(prev) ? prev : data?.m?.[key]); // 前回が空(null)なら直近表へ戻る
     }
     if (data && matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
   }

@@ -215,7 +215,7 @@ app.insertAdjacentHTML('beforeend', `
   </section>
   <h2 class="cond-heading">日付条件で探す</h2>
   <div class="tiers">
-    ${tier('kind', 'モード', `<div class="sub-tabs sub-tabs--flex" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
+    ${tier('kind', '種類', `<div class="sub-tabs sub-tabs--flex" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}">${t.label}</button>`).join('')}</div>`)}
     <div id="conditions"></div>
   </div>
   <section id="list" aria-live="polite"></section>`);

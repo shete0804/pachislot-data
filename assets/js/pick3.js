@@ -30,6 +30,7 @@ const valuedDays = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_dif
 const winsOf = (t) => valuedDays(t).filter((r) => Number(r.avg_diff) > 0).length;
 // 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。判定できる回数(3回)に満たない店は候補にしない
 const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: winsOf(t) });
+const avgOf = (t) => { const v = valuedDays(t); return v.length ? v.reduce((sum, r) => sum + Number(r.avg_diff), 0) / v.length : 0; };
 const gradable = (t) => valuedDays(t).length >= GRADE_MIN_DAYS;
 
 // here の近くから半径を広げて、候補を最大3店返す。{ picks, radius }
@@ -50,7 +51,8 @@ export async function choosePicks(stores, here, today, fixedRadius, cache = new 
     if (picks.length >= PICK) break;
   }
   picks = picks.map((t) => ({ ...t, km: near.find((n) => n.store.slug === t.store.slug).km }));
-  picks.sort((a, b) => scoreOf(b) - scoreOf(a) || a.km - b.km);
+  // 勝率の確かな下限が同じ店(6勝/6日が何店も並ぶ)は、平均差枚が高い方を上にする。距離で決めると、範囲を広げても近い店が1位のままになる
+  picks.sort((a, b) => scoreOf(b) - scoreOf(a) || avgOf(b) - avgOf(a) || a.km - b.km);
   return { picks: picks.slice(0, PICK), radius };
 }
 

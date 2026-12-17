@@ -8,7 +8,7 @@ export function readMemo() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || '[]');
     return Array.isArray(list)
-      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && Number.isInteger(e.diff) && e.name)
+      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validDate(e.date) && Number.isInteger(e.diff) && typeof e.name === 'string' && e.name)
       : [];
   } catch {
     return [];

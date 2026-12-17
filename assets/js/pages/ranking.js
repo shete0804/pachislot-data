@@ -36,6 +36,9 @@ const yearAgo = (iso) => {
 };
 
 const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a));
+// 平均差枚順: サーバーの返す順に頼らず自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
+const avgNum = (r) => (r.avg_diff == null || r.avg_diff === '' || !Number.isFinite(Number(r.avg_diff)) ? -Infinity : Number(r.avg_diff));
+const byAvg = (rows) => enoughDays(rows).sort((a, b) => (avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1));
 
 
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
@@ -96,6 +99,14 @@ const loadOverall = () => {
 
 // 表示1つぶん。load() は { rows(順位順にする前), days }、order(rows) は県・市区で絞ったあとの順位、
 // card(row) は店カードの { lead(左の大きい数字), figure(右の札) }。日別(daily)は renderDay で出す
+// 総差枚: 店全体の差枚合計(total_diff)。無ければ 平均差枚×台数。どちらも出せない行は null(値なし)
+function options_total(r) {
+  if (r.total_diff != null && r.total_diff !== '' && Number.isFinite(Number(r.total_diff))) return Number(r.total_diff);
+  const a = Number(r.avg_diff);
+  const u = Number(r.unit_count);
+  return r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(a) && u > 0 ? Math.round(a * u) : null;
+}
+
 const TABS = [
   {
     key: 'overall',
@@ -104,8 +115,7 @@ const TABS = [
     className: 'chips--flex',
     options: [
       { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
-      // 関数が返す順が平均差枚の高い順
-      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: enoughDays, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
+      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
       // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py
       { key: 'hole', label: '穴場', hole: true },
     ],
@@ -124,7 +134,11 @@ const TABS = [
     group: 'period',
     view: () => ({
       load: async () => ({ rows: await once(`trend:${pref()}`, () => fetchRanking('get_recent_trend_ranking', { short_days: 7, long_days: 30, target_pref: pref() }, 'slug,avg_short,avg_long,diff'), { persist: true }) }),
-      order: (rows) => rows,
+      // サーバーの順に頼らず、30日比(diff)の大きい順に自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
+      order: (rows) => {
+        const n = (r) => (r.diff == null || r.diff === '' || !Number.isFinite(Number(r.diff)) ? -Infinity : Number(r.diff));
+        return [...rows].sort((a, b) => (n(a) === n(b) ? 0 : n(b) > n(a) ? 1 : -1));
+      },
       title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
       card: (r) => ({
@@ -156,6 +170,8 @@ const TABS = [
       { key: 'diff', label: '差枚順', text: '差枚が高い順', value: (r) => r.avg_diff },
       { key: 'rate', label: '勝率順', text: '勝率が高い順', value: (r) => r.win_rate, optional: true },
       { key: 'g', label: '平均G順', text: '平均Gが多い順', value: (r) => r.avg_g },
+      // 総差枚=店全体の差枚合計(total_diff)。無ければ 平均差枚×台数 で出す。どちらも無い行は値なし(順位を付けない)
+      { key: 'total', label: '総差枚順', text: '総差枚が多い順', optional: true, value: (r) => options_total(r) },
     ],
     preferred: () => 'diff',
     daily: true,
@@ -269,7 +285,7 @@ function dayCard({ row, store, rank }, option, numbers) {
   const figure = {
     diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, peak)}<span class="pill">平均G ${g}</span>`,
     g: () => `<span class="big-num"${g === '該当なし' ? ' style="font-size:16px"' : ''}>${g}</span> ${diffPill}`, // 「該当なし」は他の大きい数字(diffNumberHtml・勝率)と同じ小さめの字(375pxで折り返さない)
-    total: () => `${diffNumberHtml(row.total_diff)} ${diffPill}`,
+    total: () => `${diffNumberHtml(options_total(row))} ${diffPill}`,
     rate: () => `<span class="big-num"${rate === '該当なし' ? ' style="font-size:16px"' : ''}>${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
   }[option.key]();
   // 順位が無い理由

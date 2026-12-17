@@ -29,7 +29,7 @@ export async function latestTabLabel() {
   y.setDate(y.getDate() - 1);
   const when = parseDate(date);
   if (Number.isNaN(when.getTime())) return null; // 日付の形が崩れていてもタブに「最新 該当なし」を出さない(一覧側と同じ扱い)
-  return { label: toISODate(y) === date ? '昨日モード' : '最新モード', day: dayLabel(when) };
+  return { label: toISODate(y) === date ? '昨日' : '最新', day: dayLabel(when) };
 }
 
 // その日の3つの値(差枚・勝率・平均G)を、並び順の値は右上、残り2つは下のメーターで出す(今日・明日と同じ形)
