@@ -86,7 +86,12 @@ function loadDayStat(stores, date, closed) {
       }, null);
       // 平均差枚は日の画面の並びと同じ除外(sortValue.avg)のうえで、カードに出る丸めた平均(fullAverage)の最高
       const avgOf = (t) => (sortValue.avg(t) == null ? null : fullAverage(t.recent || []));
-      dayStats.set(iso, { avg: top(avgOf), recent: top((t) => recentValue(t, date)) });
+      // 直近差枚は、日の画面で1位に出る店(平均差枚が最高の店)の「前回の差枚」。全店の前回の最高にすると、同じ店の値が日をまたいで固定される
+      const first = ranked.reduce((p, t) => {
+        const v = avgOf(t);
+        return v != null && (p == null || v > p.v) ? { v, t } : p;
+      }, null);
+      dayStats.set(iso, { avg: top(avgOf), recent: first ? recentValue(first.t, date) : null });
     }).catch((error) => { dayLoads.delete(iso); console.error(error); }));
   }
   return dayLoads.get(iso);
