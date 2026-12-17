@@ -39,7 +39,9 @@ const yearAgo = (iso) => {
 
 // データ抜け(途中が抜けている店。gap.js の findGap の結果 r.gap.hasGap)の店だけ外す。回数が少ないだけの店は残す
 const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap));
-const byWin = (rows) => noGap(rows).sort((a, b) => winScore(b) - winScore(a));
+// winScore が NaN(日数・勝ち日数が数でない)になる店は最後に回す(NaN だと並びが崩れる)
+const scoreNum = (r) => { const s = winScore(r); return Number.isFinite(s) ? s : -Infinity; };
+const byWin = (rows) => noGap(rows).sort((a, b) => (scoreNum(a) === scoreNum(b) ? 0 : scoreNum(b) > scoreNum(a) ? 1 : -1));
 // 平均差枚順: サーバーの返す順に頼らず自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
 const avgNum = (r) => (r.avg_diff == null || r.avg_diff === '' || !Number.isFinite(Number(r.avg_diff)) ? -Infinity : Number(r.avg_diff));
 const byAvg = (rows) => noGap(rows).sort((a, b) => (avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1));
@@ -140,8 +142,9 @@ const TABS = [
         if (!option.recent) return { rows: await loadOverall() };
         // 最新日の店ごとの平均差枚を重ねる(取れない・無い店は recent_diff なしで最後)
         const [rows, latest] = await Promise.all([loadOverall(), once('latest', fetchLatestDate)]);
-        const day = await once(`day:${latest}`, () => fetchDayAll(latest));
-        const diffOf = new Map(day.map((d) => [d.slug, d.avg_diff]));
+        // 最新日が取れない・その日の行が配列でないときは、全店「値なし」(該当なし)で最後に並べる(落とさない)
+        const day = latest ? await once(`day:${latest}`, () => fetchDayAll(latest)) : [];
+        const diffOf = new Map((Array.isArray(day) ? day : []).map((d) => [d.slug, d.avg_diff]));
         return { rows: rows.map((r) => ({ ...r, recent_diff: diffOf.get(r.slug), recent_date: latest })) };
       },
       order: option.order,
