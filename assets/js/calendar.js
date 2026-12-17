@@ -69,7 +69,9 @@ const dayStats = new Map(); // 'YYYY-MM-DD' → { avg, recent }
 const dayLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
 function loadDayStat(stores, date, closed, pref) {
   const iso = toISODate(date);
-  const key = `${pref}|${iso}`; // 県ごとに分ける(県を切り替えても前の県の数字を出さない)
+  const nowDay = new Date();
+  // 県ごとに分ける(県を切り替えても前の県の数字を出さない)。日をまたぐと「昨日以前」の扱いが変わるので、その区別も入れる
+  const key = `${pref}|${iso}|${date < new Date(nowDay.getFullYear(), nowDay.getMonth(), nowDay.getDate()) ? 'p' : 'f'}`;
   if (!dayLoads.has(key)) {
     const datePatterns = patternsForDate(date);
     const targets = stores.filter((s) => !closed.has(s.slug)).map((s) => ({
@@ -116,7 +118,8 @@ function cell(date, today, stores, best, withMonth, kind, pref) {
   const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
   const recent = kind === 'recent';
   const iso = toISODate(date);
-  const stat = stores ? dayStats.get(`${pref}|${iso}`) : null;
+  const nd = new Date();
+  const stat = stores ? dayStats.get(`${pref}|${iso}|${date < new Date(nd.getFullYear(), nd.getMonth(), nd.getDate()) ? 'p' : 'f'}`) : null;
   const top = stat ? (recent ? stat.recent : stat.avg) : null;
   const topText = top == null ? '' : signedMai(top);
   const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '平均差枚'}${topText}` : ''}`;
@@ -209,8 +212,10 @@ export function calendarView(box, onMonth, onWeek) {
     const mine = ++seq;
     draw(pref, month, null, false, week);
     try {
-      const [stores, table] = await Promise.all([storesOf(pref), loadBest()]);
+      const [allStores, table, closed] = await Promise.all([storesOf(pref), loadBest(), loadClosedSlugs()]);
       best = table;
+      // 日ページに並ぶ店と同じ数にそろえる(閉店の店は店数に入れない)
+      const stores = allStores.filter((s) => !closed.has(s.slug));
       if (mine !== seq) return;
       draw(pref, month, stores, false, week);
       const shown = week
