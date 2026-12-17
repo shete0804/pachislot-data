@@ -206,7 +206,8 @@ export function noDataBox(names) {
     const isObj = n != null && typeof n === 'object';
     const name = isObj ? (n.name ?? n.store?.name) : n;
     const label = name == null || name === '' ? '該当なし' : escapeHtml(name);
-    return `<li class="nodata-item"><span class="nodata-name">${label}</span>${isObj ? gapDatesHtml(n.gap) : ''}</li>`;
+    const tag = isObj && n.noData ? '<span class="nodata-tag">データなし</span>' : '';
+    return `<li class="nodata-item"><span class="nodata-name">${label}</span>${tag}${isObj ? gapDatesHtml(n.gap) : ''}</li>`;
   };
   box.innerHTML = `<summary>該当なしの店(${names.length}店)</summary><ul class="nodata-names">${names.map(item).join('')}</ul>`;
   return [box];

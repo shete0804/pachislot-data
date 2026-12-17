@@ -2,7 +2,7 @@
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
-import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
+import { dayLabel, escapeHtml, signedMai, slashDate, toISODate } from './format.js';
 import { showShare } from './share-image.js';
 import { findGap, firstDateOf } from './gap.js';
 
@@ -52,9 +52,19 @@ async function loadDay(pref, date) {
   // 先の日付を見る時は今日(0時)を起点に、今日より前の直近の同じ特定日を探す
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const baseDate = date > today ? today : date;
-  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate, RECENT); });
-  return rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
+  // 昨日以前の日は、その日自身を含める(起点をその日の翌日にする)。今日・明日以降は今まで通り
+  const isPast = date < today;
+  const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
+  const dayIso = toISODate(date);
+  targets.forEach((t) => {
+    t.pastDates = t.anniv ? (isPast ? [dayIso, ...annivDates] : annivDates) : pastPatternDates(t.patterns, baseDate, RECENT);
+  });
+  const ranked = await rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
+  if (isPast) {
+    // その日の差枚が無い店は、古い日で代用せず「データなし」にする
+    ranked.forEach((t) => { t.noData = !(t.last && t.last.date === dayIso && finiteOrNull(t.last.avg_diff) != null); });
+  }
+  return ranked;
 }
 
 // targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
@@ -120,13 +130,13 @@ const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Numbe
 export const hasYearGap = (t) => Boolean(t.gap?.hasGap); // 抜け(gap.js の findGap)の店。回数が少ないだけの店は抜けにしない
 export const sortValue = {
   avg: (t) => {
-    if (hasYearGap(t)) return null; // 抜けの店は順位に入れず、該当なしの店側に回す
+    if (t.noData || hasYearGap(t)) return null; // 抜けの店は順位に入れず、該当なしの店側に回す(その日の数字が無い店も)
     // 空文字は Number('')=0 で「0枚の日」になってしまうので、finiteOrNull と同じく値なし扱い
     const v = (t.recent || []).map((r) => finiteOrNull(r.avg_diff)).filter((x) => x !== null);
     return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
   },
-  recent: (t) => (hasYearGap(t) ? null : finiteOrNull(t.last?.avg_diff)),
-  win: (t) => (hasYearGap(t) ? null : finiteOrNull(t.winRate)),
+  recent: (t) => (t.noData || hasYearGap(t) ? null : finiteOrNull(t.last?.avg_diff)),
+  win: (t) => (t.noData || hasYearGap(t) ? null : finiteOrNull(t.winRate)),
 };
 
 // 勝率はカードに出ている過去の記録(recent)のプラスの日数/日数。記録が1日も無い店だけ空
@@ -255,7 +265,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       // メーターの端は、この一覧の一番いい数値(前回・平均それぞれ)
       const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) };
       moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax)), storeCard);
-      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => ({ name: t.store.name, gap: t.gap }))));
+      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => ({ name: t.store.name, gap: t.gap, noData: Boolean(t.noData) }))));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
       const hint = list.querySelector('.sort-hint');

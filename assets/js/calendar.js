@@ -76,10 +76,16 @@ function loadDayStat(stores, date, closed) {
     }));
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const baseDate = date > today ? today : date;
+    // 日の画面(daylist.js loadDay)と同じ: 昨日以前の日はその日を含める(起点を翌日にする)。今日以降は今まで通り
+    const isPast = date < today;
+    const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
     const annivDates = pastAnniversaryDates(date);
-    targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate, 6); });
+    targets.forEach((t) => { t.pastDates = t.anniv ? (isPast ? [iso, ...annivDates] : annivDates) : pastPatternDates(t.patterns, baseDate, 6); });
     dayLoads.set(iso, rankByLast(targets, baseDate).then((ranked) => {
+      // 日の画面(loadDay)と同じ: その日の差枚が無い店は古い日で代用せず「データなし」にして順位から外す
+      if (isPast) {
+        ranked.forEach((t) => { t.noData = !(t.last && t.last.date === iso && Number.isFinite(Number(t.last.avg_diff)) && t.last.avg_diff !== null); });
+      }
       const top = (get) => ranked.reduce((p, t) => {
         const v = get(t);
         return v != null && (p == null || v > p) ? v : p;
