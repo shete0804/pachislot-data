@@ -1,6 +1,6 @@
 // 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
 import { fetchDays, fetchStores } from './api.js';
-import { isAnniversary, matchingPatterns, pastAnniversaryDates } from './events.js';
+import { isAnniversary, matchingPatterns, pastAnniversaryDates, patternsForDate } from './events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate, toMMDD } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
@@ -54,7 +54,7 @@ function counts(stores, date) {
   let special = 0;
   for (const store of stores) {
     if (isAnniversary(store, date)) anniv++;
-    else if (matchingPatterns(store.event_days, date).length) special++;
+    else special++; // 日ページ(loadDay)と同じ: 周年でない店は全店が対象
   }
   return { anniv, special };
 }
@@ -91,7 +91,7 @@ function topValue(stores, date, best) {
       const prev = annivPrev.get(`${store.slug}|${key}`);
       take(isNum(prev) ? prev : data?.m?.[key]); // 前回が空(null)なら直近表へ戻る
     }
-    if (data && matchingPatterns(store.event_days, date).length) take(lastPatternValue(store, data.r, date));
+    if (data && !isAnniversary(store, date)) take(lastPatternValue(store, data.r, date));
   }
   return top;
 }
@@ -105,7 +105,7 @@ function lastPatternValue(store, rows, date) {
     if (typeof iso !== 'string') continue; // 日付が欠けた行で落ちない
     const [y, m, d] = iso.split('-').map(Number);
     const past = new Date(y, m - 1, d);
-    if (past < new Date(date.getFullYear(), date.getMonth(), date.getDate()) && matchingPatterns(store.event_days, past).length) {
+    if (past < new Date(date.getFullYear(), date.getMonth(), date.getDate()) && matchingPatterns(patternsForDate(date).join('、'), past).length) {
       return avg;
     }
   }
@@ -117,7 +117,6 @@ function recentValue(stores, date, best) {
   let top = null;
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   for (const store of stores) {
-    if (!isAnniversary(store, date) && !matchingPatterns(store.event_days, date).length) continue;
     const rows = best[store.slug]?.r;
     if (!Array.isArray(rows)) continue;
     for (let i = rows.length - 1; i >= 0; i--) {

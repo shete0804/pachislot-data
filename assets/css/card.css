@@ -334,7 +334,7 @@ h2.chip-title { font-size: 12px; }
 }
 
 /* ④の市区の選択と、日別の日付送り */
-.ward-pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
+.ward-pick { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
 .ward-pick select, .ward-pick input[type="date"] {
   max-width: 100%;
   flex: 1;

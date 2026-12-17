@@ -4,7 +4,7 @@ import { fetchAllStores, fetchStoreNumbers } from './api.js';
 import { member } from './auth.js';
 import { periodText, storeCard } from './components.js';
 import { rankByLast } from './daylist.js';
-import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
+import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from './events.js';
 import { dayLabel } from './format.js';
 import { currentPosition, distanceKm, kmText } from './geo.js';
 import { once } from './pages/cache.js';
@@ -18,11 +18,11 @@ const PICK = 3;
 // 今日が周年日・特定日の店(位置が分かる店だけ)
 function todayTargets(stores, today) {
   const annivDates = pastAnniversaryDates(today);
+  const datePatterns = patternsForDate(today); // 店の event_days では絞らない(全店を、今日に当たる条件の直近6回で集計)
   return stores
     .filter((s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)))
-    .map((store) => ({ store, patterns: matchingPatterns(store.event_days, today), anniv: isAnniversary(store, today) }))
-    .filter((t) => t.anniv || t.patterns.length)
-    .map((t) => ({ ...t, pastDates: t.anniv ? annivDates : pastPatternDates(t.patterns, today) }));
+    .map((store) => ({ store, anniv: isAnniversary(store, today), patterns: isAnniversary(store, today) ? matchingPatterns(store.event_days, today) : datePatterns }))
+    .map((t) => ({ ...t, pastDates: t.anniv ? annivDates : pastPatternDates(t.patterns, today, 6) }));
 }
 
 // 差枚が取れていない日(null・空・NaN)は日数に入れない(カードの「n%(n勝/n日)」と同じ数え方)

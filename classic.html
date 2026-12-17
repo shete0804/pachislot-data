@@ -141,15 +141,6 @@
             .rank-card .rank-main { flex: 1 1 100%; }
             .rank-card .anniv-stats { flex: 1 1 100%; margin-top: 0.2rem; }
         }
-        /* 周年日カードの「昨年の周年日」欄：カード下に全幅で出す */
-        .rank-card:has(.ly-anniv), .wide-card:has(.ly-anniv) { flex-wrap: wrap; }
-        .ly-anniv { flex: 1 1 100%; min-width: 0; margin-top: 0.1rem; padding: 0.4rem 0.5rem; background: #fafafa; border-radius: 6px; font-size: 0.85rem; text-align: left; }
-        .ly-anniv .ly-title { font-size: 0.75rem; color: #8a6d00; font-weight: bold; margin-bottom: 0.2rem; }
-        .ly-anniv .ly-rows { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; }
-        .ly-anniv .ly-row { white-space: nowrap; }
-        .ly-anniv .ly-label { color: #999; font-size: 0.75rem; margin-right: 0.3rem; }
-        .ly-anniv .ly-value { font-weight: bold; }
-        .ly-anniv .ly-none { color: #999; }
         /* タップできる所は、見た目で分かるようにする（店名リンク・カレンダーの日・チップ） */
         a.store-link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
         a.store-link::after { content: " ›"; font-weight: bold; text-decoration: none; display: inline-block; }
@@ -1509,7 +1500,6 @@
                 anniEl.innerHTML = '<p style="text-align:center;color:#999;">今後1週間の周年日データはありません</p>';
             } else {
                 anniEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
-                const lastYear = await fetchLastYearAnniv(top5Anniv.map(u => ({ slug: u.store.slug, mmdd: toMMDD(u.date) })));
                 const withRecords = await Promise.all(top5Anniv.map(async u => {
                     const record = await fetchAnniversaryRecord(u.store.slug, toMMDD(u.date));
                     return { ...u, record };
@@ -1525,7 +1515,6 @@
                             <div style="color:#666; font-size:0.85rem;">${u.record ? `前回${u.record.date.replace(/-/g, '/')}: ` : '前回'}<span style="font-weight:bold; font-size:1rem;">${diffDisplayText(u.record)}</span></div>
                             <div style="color:#666; font-size:0.85rem;">直近6年 勝率 <span class="locked-value" style="color:#1b5e20;">██</span>%</div>
                         </div>
-                        ${lastYearAnnivHtml(lastYear[u.store.slug])}
                     </div>
                 `).join('') + homePaidCta('各店の直近6年の平均差枚・勝率は有料会員で見られます');
             }
@@ -1777,57 +1766,6 @@
             return (data && data[0]) || null;
         }
 
-        // 周年日カードの「昨年の周年日」。次に来る周年日の1年前の同じ月日（今日が12/4なら
-        // 12/23の店は2025/12/23、4/26の店は次が2027/4/26なので2026/4/26）を、店ごとに1日ずつ見る。
-        // 平均G・平均差枚はdays、勝率(勝台数/台数)は日別の台数集計(day_win_stats)から取る。
-        // day_win_statsはまだ無い・その日の分が無いときは勝率の行だけ出さない。
-        function lastYearAnnivDateStr(mmdd) {
-            const [mm, dd] = mmdd.split('-').map(Number);
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            let y = today.getFullYear();
-            if (new Date(y, mm - 1, dd) < today) y += 1;
-            y -= 1;
-            const d = new Date(y, mm - 1, dd);
-            if (d.getMonth() !== mm - 1) return null; // 2/29の店で昨年が平年のとき
-            return `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-        }
-
-        // items: [{slug, mmdd}]。戻り値: slug -> {date, rec, win}（rec/winは無ければnull）
-        async function fetchLastYearAnniv(items) {
-            const out = {};
-            const want = {};
-            items.forEach(it => {
-                const date = it.mmdd ? lastYearAnnivDateStr(it.mmdd) : null;
-                out[it.slug] = { date, rec: null, win: null };
-                if (date) want[it.slug] = date;
-            });
-            const slugs = Object.keys(want);
-            if (slugs.length === 0) return out;
-            const dates = [...new Set(Object.values(want))];
-            const [daysRes, winRes] = await Promise.all([
-                sb.from(daysViewName()).select(`slug,${daysSelectCols()},avg_g`).in('slug', slugs).in('date', dates),
-                sb.from('day_win_stats').select('slug,date,unit_count,win_count').in('slug', slugs).in('date', dates),
-            ]);
-            (daysRes.data || []).forEach(r => { if (want[r.slug] === r.date) out[r.slug].rec = r; });
-            (winRes.data || []).forEach(r => { if (want[r.slug] === r.date && r.unit_count > 0) out[r.slug].win = r; });
-            return out;
-        }
-
-        function lastYearAnnivHtml(info) {
-            if (!info || !info.rec) return '<div class="ly-anniv"><div class="ly-none">昨年の周年日のデータなし</div></div>';
-            const rec = info.rec;
-            const row = (label, value) => `<span class="ly-row"><span class="ly-label">${label}</span><span class="ly-value">${value}</span></span>`;
-            const g = rec.avg_g != null ? `${Number(rec.avg_g).toLocaleString()}G` : '-';
-            const win = info.win
-                ? row('勝率', `${Math.round(100 * info.win.win_count / info.win.unit_count)}%<small style="font-weight:normal; font-size:0.7rem; color:#888;">（${info.win.win_count}/${info.win.unit_count}台）</small>`)
-                : '';
-            return `<div class="ly-anniv">
-                <div class="ly-title">昨年の周年日 ${info.date.replace(/-/g, '/')}</div>
-                <div class="ly-rows">${row('平均G', g)}${row('平均差枚', diffDisplayText(rec))}${win}</div>
-            </div>`;
-        }
-
         // fetchAnniversaryRecordの複数年版。直近N年分の周年日の実績を新しい順に返す。
         async function fetchAnniversaryHistory(slug, mmdd, n) {
             const [mm, dd] = mmdd.split('-').map(Number);
@@ -1859,7 +1797,6 @@
             detailEl.innerHTML = '<p style="text-align:center;color:#999;">読み込み中...</p>';
             detailEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-            const lastYear = await fetchLastYearAnniv(dayStores.map(u => ({ slug: u.store.slug, mmdd: toMMDD(u.date) })));
             const rows = await Promise.all(dayStores.map(async u => {
                 const mmdd = toMMDD(u.date);
                 const [record, history] = await Promise.all([
@@ -1888,7 +1825,6 @@
                         <div class="anniv-row"><span class="anniv-label">平均差枚</span><span class="anniv-value">${allAvgText(history)}</span></div>
                         <div class="anniv-row"><span class="anniv-label">勝率</span><span class="anniv-value">${winRateText(history, false, '年')}</span></div>
                     </div>
-                    ${lastYearAnnivHtml(lastYear[store.slug])}
                 </div>
             `;
             }).join('');
@@ -1942,14 +1878,13 @@
                 return;
             }
             const shown = hits.slice(0, ANNIV_NAME_RESULT_MAX);
-            const lastYear = await fetchLastYearAnniv(shown.map(h => ({ slug: h.store.slug, mmdd: h.store.anniversary_date })));
             if (seq !== annivNameSeq) return; // 入力が進んだ後に古い結果で上書きしない
             const cards = shown.map(({ store, n }) => {
                 const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
                 return nameValueCardHtml(nameHtml, [
                     { label: '周年日', value: store.anniversary_date.replace('-', '/') },
                     { label: '次の周年', value: n === 0 ? '本日' : `あと${n}日` },
-                ], lastYearAnnivHtml(lastYear[store.slug]));
+                ]);
             }).join('');
             const more = hits.length > ANNIV_NAME_RESULT_MAX ? `<p style="text-align:center;color:#999;">ほか${hits.length - ANNIV_NAME_RESULT_MAX}店。店名をもう少し入れて絞ってください</p>` : '';
             out.innerHTML = `<h4 style="margin:0.75rem 0 0.5rem;">${hits.length}店</h4><div class="rank-list">${cards}</div>${more}`;
@@ -1985,14 +1920,13 @@
                 return;
             }
 
-            const lastYear = await fetchLastYearAnniv(filtered.map(({ store }) => ({ slug: store.slug, mmdd: store.anniversary_date })));
             const freeCards = filtered.map(({ store, record }) => {
                 const pairs = [];
                 if (rangeDays > 0) pairs.push({ label: '周年日', value: store.anniversary_date.replace('-', '/') });
                 pairs.push({ label: '前回の日付', value: record ? record.date.replace(/-/g, '/') : '-' });
                 pairs.push({ label: '平均差枚', value: diffDisplayText(record) });
                 const nameHtml = `<a href="#" class="store-link rank-name" onclick="showStoreDetail('${store.slug.replace(/'/g, "\\'")}'); return false;">${store.name}</a>`;
-                return nameValueCardHtml(nameHtml, pairs, lastYearAnnivHtml(lastYear[store.slug]));
+                return nameValueCardHtml(nameHtml, pairs);
             }).join('');
 
             // 右側：同じ店の直近6年の周年実績（平均差枚は有料・勝率は無料）。左の並びと同じ店順。

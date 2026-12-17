@@ -4,9 +4,10 @@ import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
 import { barPeak, moreList, noDataBox, storeCard } from '../components.js';
 import { SORT_NOTE, figureFor, groupGrade, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
-import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
+import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
 import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
 import { tier } from '../tier.js';
+import { loadDayAvg, optionLabel } from './day-avg.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -39,7 +40,7 @@ function nextAnniversary(mmdd, from) {
   return null;
 }
 
-const patternsOf = (store) => (store.event_days || '').split(/[、,]/).map((s) => s.trim());
+const RECENT = 6;
 
 // 周年の条件で、今月の周年のうち今日より前に終わったものを出すか(チェックで切り替え。既定は出さない・2026-12-10)
 let SHOW_PAST_ANNIV = false;
@@ -63,18 +64,17 @@ function pickAnniversary(store) {
   return next && { store, anniv: true, next, patterns: [], pastDates: pastAnniversaryDates(next) };
 }
 
-const patternCondition = (key, label, title, test) => ({
+// 全店を対象に、選んだ条件に当たる全日(直近6回)で集計する(店の event_days では絞らない)
+const patternCondition = (key, label, title, text) => ({
   key,
   label,
   title,
   pick(store) {
-    const patterns = patternsOf(store).filter(test);
-    const next = patterns.length ? nextPatternDate(patterns, today()) : null;
-    return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, next) };
+    const patterns = [text];
+    const next = nextPatternDate(patterns, today());
+    return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, upto(next), RECENT) };
   },
 });
-
-const exact = (text) => (p) => p === text;
 
 // 曜日: その曜日が特定日に設定されていない店も含めて、県の全店を出す(その曜日の過去の結果で並べる)。
 // 特定日に設定がある店(第3土曜日など)はその日の記録、設定が無い店は「その曜日」全部の記録
@@ -85,10 +85,9 @@ const weekCondition = (i) => {
     label: DOW[i],
     title: text,
     pick(store) {
-      const own = patternsOf(store).filter((p) => p.endsWith(text));
-      const patterns = own.length ? own : [text];
+      const patterns = [text];
       const next = nextPatternDate(patterns, today());
-      return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, next) };
+      return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, upto(next), RECENT) };
     },
   };
 };
@@ -138,11 +137,10 @@ function dateCondition({ month, day, span }) {
     pick(store) {
       // 周年が先。周年でなければ、その日(期間内)に当たる特定日
       if (wanted.has(store.anniversary_date)) return pickAnniversary(store);
-      for (const d of days) {
-        const patterns = matchingPatterns(store.event_days, d);
-        if (patterns.length) return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, upto(d)) };
-      }
-      return null;
+      const d = days[span] || null; // 指定の月日そのもの。全店を、その日に当たる条件の直近6回で集計する
+      if (!d) return null;
+      const patterns = patternsForDate(d);
+      return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, upto(d), RECENT) };
     },
   };
 }
@@ -174,7 +172,7 @@ const TABS = [
         title: 'Nのつく日',
         select: true, // ボタンの並びでなくプルダウン(「ゾロ目」はNのつく日の選択から外した)
         conditions: [
-          ...range(0, 9).map((n) => patternCondition(`d${n}`, `${n}の日`, `${n}のつく日`, exact(`${n}のつく日`))),
+          ...range(0, 9).map((n) => patternCondition(`d${n}`, `${n}の日`, `${n}のつく日`, `${n}のつく日`)),
         ],
       },
     ],
@@ -188,7 +186,7 @@ const TABS = [
       {
         title: '日にち',
         select: true,
-        conditions: range(1, 31).map((n) => patternCondition(`m${n}`, `${n}日`, `毎月${n}日`, exact(`${n}日`))),
+        conditions: range(1, 31).map((n) => patternCondition(`m${n}`, `${n}日`, `毎月${n}日`, `${n}日`)),
       },
     ],
     // 今日の日付から近い順
@@ -200,6 +198,7 @@ const TABS = [
     groupTitle: '曜日',
     groups: [{
       className: 'chips--week',
+      hideCount: true,
       // 「土曜日」には第N・最終の土曜日も入る
       conditions: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
     }],
@@ -296,18 +295,18 @@ function toCard(t, index, ranked, pref, condition, numbers, sortKey = 'recent', 
   };
 }
 
-function chipsHtml(tab, counts, selected) {
+function chipsHtml(tab, counts, selected, dayAvg = {}) {
   return tab.groups.map((group) => {
     const shown = group.conditions.filter((c) => !group.hideEmpty || counts.get(c.key));
     if (!shown.length) return '';
     if (group.select) {
-      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}${counts.get(c.key) ? '' : ' disabled'}>${c.title}(${counts.get(c.key) ?? 0}店)</option>`).join('');
+      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}>${optionLabel(tab.key === 'monthly' ? c.label : c.title, dayAvg[c.key])}</option>`).join('');
       const blank = shown.includes(selected) ? '' : '<option value="" selected>選ぶ</option>';
-      return tier('cond', group.title, `<div class="ward-pick"><select class="cond-select" aria-label="${group.title}">${blank}${options}</select></div>`);
+      return tier('cond', group.title, `<div class="ward-pick"><select class="cond-select" aria-label="${group.title}" style="width:100%;max-width:100%">${blank}${options}</select></div>`);
     }
     const buttons = shown.map((c) => {
       const count = counts.get(c.key) ?? 0; // 該当店が無い条件は「undefined店」でなく「0店」
-      return `<button type="button" data-key="${c.key}" aria-pressed="${c === selected}"${count ? '' : ' disabled'}>${c.label}<small>${count}店</small></button>`;
+      return `<button type="button" data-key="${c.key}" aria-pressed="${c === selected}"${count ? '' : ' disabled'}>${c.label}${group.hideCount ? '' : `<small>${count}店</small>`}</button>`;
     }).join('');
     return tier('cond', group.title || tab.groupTitle || '条件', `<div class="chips ${group.className || ''}">${buttons}</div>`);
   }).join('');
@@ -340,9 +339,11 @@ async function render() {
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
       // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件。毎月N日は、選んだ日が0店でもその日のまま(該当なしと出す)
-      const wantedKey = tab.key === 'monthly' && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
+      const wantedKey = (tab.key === 'monthly' || tab.key === 'nday') && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
       selected = conditions.find((c) => c.key === wantedKey);
-      conditionsBox.innerHTML = chipsHtml(tab, counts, selected)
+      const dayAvg = tab.key === 'monthly' || tab.key === 'nday' ? await loadDayAvg(pref) : {};
+      if (mine !== seq) return;
+      conditionsBox.innerHTML = chipsHtml(tab, counts, selected, dayAvg)
         + (tab.key === 'anniv' ? `<label class="cal-past"><input type="checkbox" id="past-anniv"${SHOW_PAST_ANNIV ? ' checked' : ''}> 今月の終わった周年も表示</label>` : '');
 
       if (!selected) {

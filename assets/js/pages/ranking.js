@@ -4,6 +4,7 @@
 // 直近30日・直近7日の好調・パターン別: 無料は3位まで、4位以下は有料(会員は10店ずつ「もっと見る」)。
 // カードの左に大きく出すのは並び順の根拠の数字(勝率順なら勝率、平均差枚順なら平均差枚、好調なら30日比)。日別は全店
 import { once } from './cache.js';
+import { loadDayAvg, optionLabel } from './day-avg.js';
 import { filterMachineNames, kishuFilterHtml, loadPages, loadRank, renderRankList, storeHref, FREE_TOP, MACHINE_FREE } from './machine-rank.js';
 import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
@@ -494,6 +495,8 @@ async function render(isAuto = false) {
   if (mine !== seq) return;
   const pref = prefSelect.value;
   const { tab, option } = readHash();
+  const dayAvg = tab.key === 'pattern' ? await loadDayAvg(pref) : {};
+  if (mine !== seq) return;
   const inPeriod = PERIOD_KEYS.includes(tab.key);
   if (inPeriod) lastPeriod = tab.key;
   for (const button of app.querySelectorAll('.sub-tabs button')) {
@@ -504,7 +507,7 @@ async function render(isAuto = false) {
   conditionsBox.innerHTML = tab.options
     ? tier(tab.key === 'pattern' ? 'cond' : 'sort', tab.key === 'pattern' ? '日付' : '並び',
       tab.key === 'pattern'
-        ? `<select id="pattern-select" class="pattern-select" aria-label="日付のパターン"><optgroup label="Nのつく日">${tab.options.filter((o) => !o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${o.text}</option>`).join('')}</optgroup><optgroup label="毎月何日">${tab.options.filter((o) => o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${o.text}</option>`).join('')}</optgroup></select>`
+        ? `<select id="pattern-select" class="pattern-select" aria-label="日付のパターン"><optgroup label="Nのつく日">${tab.options.filter((o) => !o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${optionLabel(o.text, dayAvg[o.key])}</option>`).join('')}</optgroup><optgroup label="毎月何日">${tab.options.filter((o) => o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${optionLabel(o.text, dayAvg[o.key])}</option>`).join('')}</optgroup></select>`
         : `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}</button>`).join('')}</div>`)
     : '';
   dayNav.hidden = !tab.daily;

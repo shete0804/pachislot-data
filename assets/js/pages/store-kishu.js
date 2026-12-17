@@ -5,6 +5,9 @@ import { escapeHtml, nameText } from '../format.js';
 import { byKana, fold, tokensOf } from '../search.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
+import { loadDayAvg, optionLabel } from './day-avg.js';
+let dayAvg = {}; // 毎月N日・Nのつく日の平均差枚(読めるまでは空=名前だけ)
+loadDayAvg('東京都').then((v) => { dayAvg = v || {}; });
 import { card, colored, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
 
 const FREE_DAYS = 30;
@@ -139,8 +142,8 @@ const digitOk = (iso) => {
 const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select class="rate-weekday" aria-label="曜日で絞る"><option value="">すべての曜日</option>${
   WEEK_NAMES.map((w, i) => `<option value="${i}"${String(i) === rateWeekday ? ' selected' : ''}>${w}曜日</option>`).join('')}</select></label>
   <label class="ward-pick"><span>日付</span><select class="rate-digit" aria-label="Nのつく日で絞る"><option value="">すべての日</option><optgroup label="Nのつく日">${
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${n}のつく日</option>`).join('')}</optgroup><optgroup label="毎月何日">${
-  Array.from({ length: 31 }, (_, i) => i + 1).map((n) => `<option value="m${n}"${`m${n}` === rateDigit ? ' selected' : ''}>毎月${n}日</option>`).join('')}</optgroup></select></label>`; // Nのつく日の選択は0〜9のみ(ユーザー決定)
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `<option value="${n}"${String(n) === rateDigit ? ' selected' : ''}>${optionLabel(`${n}のつく日`, dayAvg[`d${n}`])}</option>`).join('')}</optgroup><optgroup label="毎月何日">${
+  Array.from({ length: 31 }, (_, i) => i + 1).map((n) => `<option value="m${n}"${`m${n}` === rateDigit ? ' selected' : ''}>${optionLabel(`毎月${n}日`, dayAvg[`m${n}`])}</option>`).join('')}</optgroup></select></label>`; // Nのつく日の選択は0〜9のみ(ユーザー決定)
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, daysIn], period) {
@@ -211,7 +214,7 @@ function body(top, cond, period, all) {
 // 日付パターンの既定は180日(2026-12-09 ユーザー指示: 基本は180日)
 export function kishuDayCard(top, cond = String(new Date().getDate() % 10), period = 180, full = null) {
   const conds = `<select class="kishu-cond-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
-    CONDS.map(([key]) => `<option value="${key}"${key === cond ? ' selected' : ''}>${key}のつく日</option>`).join('')}</select>`;
+    CONDS.map(([key]) => `<option value="${key}"${key === cond ? ' selected' : ''}>${optionLabel(`${key}のつく日`, dayAvg[`d${key}`])}</option>`).join('')}</select>`;
   const all = Boolean(full) && period !== 'all';
   const cta = full ? '' : paywallBox('<span class="paywall__head">全機種の強い日を見る</span><span class="paywall__sub">4機種目以降・全期間の数字が会員で見られます</span>');
   const content = cta + body(all ? full.top?.[period] : top?.[period], cond, period, all);

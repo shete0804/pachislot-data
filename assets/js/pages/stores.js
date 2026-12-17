@@ -3,7 +3,7 @@
 // 店と県は今のサイト(index.html)と同じ DB の stores。市区は店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。
 import { fetchAllStores, fetchDays, fetchStoreNumbers } from '../api.js';
 import { moreList, recentGrade } from '../components.js';
-import { pastAnniversaryDates, pastPatternDates } from '../events.js';
+import { pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
 import { escapeHtml, gradeBadge, nameText } from '../format.js';
 import { tier } from '../tier.js';
 import { currentPosition, distanceKm, kmText } from '../geo.js';
@@ -245,8 +245,7 @@ function setupGeo(root, all, stores, pref) {
     const plans = items.filter((i) => !grades.has(i.store.slug)).map(({ store }) => {
       const [m, d] = String(store.anniversary_date || '').split('-').map(Number);
       const anniv = m > 0 && d > 0 ? pastAnniversaryDates(new Date(today.getFullYear(), m - 1, d)) : [];
-      const patterns = (store.event_days || '').split(/[、,]/).map((x) => x.trim()).filter((x) => x && x !== '情報募集中');
-      return { slug: store.slug, dates: anniv.length ? anniv : pastPatternDates(patterns, today, 6) };
+      return { slug: store.slug, dates: anniv.length ? anniv : pastPatternDates(patternsForDate(today), today, 18) }; // daylist.js と同じ全店集計(差枚が空の日を飛ばすため多めに読む)
     });
     const dates = [...new Set(plans.flatMap((p) => p.dates))];
     if (!plans.length || !dates.length) return false;

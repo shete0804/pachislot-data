@@ -16,6 +16,11 @@ const TABS = [
 
 app.insertAdjacentHTML('beforeend', `
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
+  <div id="daynav" class="daynav" style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin:8px 0" hidden>
+    <button type="button" data-step="-1" style="flex:1;min-width:0;padding:8px 4px">前の日</button>
+    <span id="daynav-label" style="flex:1.2;min-width:0;text-align:center"></span>
+    <button type="button" data-step="1" style="flex:1;min-width:0;padding:8px 4px">次の日</button>
+  </div>
   <section id="pick3" class="pick3" hidden></section>
   <section id="list" aria-live="polite"></section>`);
 const pick3 = document.getElementById('pick3');
@@ -36,7 +41,16 @@ const monthView = view((box) => calendarView(box, (month) => {
 
 // #calendar/2027-01 のように、/ の後ろはカレンダーの月
 const hashParts = () => location.hash.slice(1).split('/');
-const currentTab = () => TABS.find((t) => t.key === hashParts()[0]) || TABS.find((t) => t.key === 'today');
+const OFFSET_MIN = -365, OFFSET_MAX = 1; // 前は1年まで。次は明日まで(未来は先に進めない)
+// #d/-3 のように、昨日・今日・明日以外の日は日からのずれで持つ
+const currentTab = () => {
+  const [k, n] = hashParts();
+  if (k === 'd') {
+    const o = Math.trunc(Number(n));
+    if (Number.isFinite(o) && o >= OFFSET_MIN && o <= OFFSET_MAX) return TABS.find((t) => t.key !== 'calendar' && t.offset === o) || { key: 'd', offset: o };
+  }
+  return TABS.find((t) => t.key === k) || TABS.find((t) => t.key === 'today');
+};
 
 // 開くたびに今の日付で数える(開きっぱなしで日をまたいでも直る)
 function dateOf(tab) {
@@ -62,8 +76,26 @@ function renderTabs() {
   return active;
 }
 
+const daynav = document.getElementById('daynav');
+function renderNav(active) {
+  daynav.hidden = active.key === 'calendar';
+  if (daynav.hidden) return;
+  document.getElementById('daynav-label').textContent = dayLabel(dateOf(active));
+  daynav.querySelector('[data-step="-1"]').disabled = active.offset <= OFFSET_MIN;
+  daynav.querySelector('[data-step="1"]').disabled = active.offset >= OFFSET_MAX;
+}
+daynav.addEventListener('click', (event) => {
+  const step = Number(event.target.closest('button')?.dataset.step);
+  if (!step) return;
+  const o = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, currentTab().offset + step));
+  const t = TABS.find((x) => x.key !== 'calendar' && x.offset === o);
+  history.replaceState(null, '', t ? `#${t.key}` : `#d/${o}`);
+  render();
+});
+
 function render() {
   const active = renderTabs();
+  renderNav(active);
   // 候補3店は今日と明日の両方に出す。日付が変わったら(タブ・地域変更)結果をリセット
   pick3.hidden = active.key !== 'today' && active.key !== 'tomorrow';
   if (!pick3.hidden) {

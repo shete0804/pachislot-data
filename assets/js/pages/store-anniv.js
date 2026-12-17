@@ -50,30 +50,6 @@ export function annivStats(days) {
   return { machines: ranked(machines), tails: ranked(tails) };
 }
 
-// 昨年(今年-1年)の周年日の数字。台数で重みをつけた平均差枚と勝率。取れない(日が無い・差枚が全部±1以内)ときは null。
-// 平均G は会員ファイルに無いので、日の中に avg_g があれば出し、無ければ「該当なし」にする
-export function lastYearAnniv(days, year = new Date().getFullYear() - 1) {
-  const date = Object.keys(days || {}).filter((d) => String(d).slice(0, 4) === String(year)).sort().pop();
-  if (!date) return null;
-  const day = days[date];
-  const rows = (day.machines || []).filter((m) => !m.is_variety && Number(m.unit_count) > 0 && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff)));
-  if (!rows.length || !rows.some((m) => Math.abs(m.avg_diff) > 1)) return null;
-  const n = rows.reduce((t, m) => t + Number(m.unit_count), 0);
-  const hasWins = rows.every((m) => m.win_count != null && m.win_count !== '' && Number.isFinite(Number(m.win_count))); // 勝ち台数が無いとき0%にしない
-  const wins = hasWins ? rows.reduce((t, m) => t + Number(m.win_count), 0) : NaN;
-  const sum = rows.reduce((t, m) => t + Number(m.avg_diff) * Number(m.unit_count), 0);
-  const g = Number(day.avg_g);
-  return { date, n, wins, avg: Math.round(sum / n) || 0, rate: Math.round((100 * wins) / n), g: day.avg_g != null && day.avg_g !== '' && Number.isFinite(g) && g > 0 ? g : null };
-}
-
-function lastYearPart(days) {
-  const t = `<h3 class="data-sub">昨年の周年日</h3>`;
-  const y = lastYearAnniv(days);
-  if (!y) return `${t}<p class="state">昨年の周年日のデータがありません</p>`; // 他の「〜のデータがありません」と言い方をそろえる
-  const g = y.g == null ? '該当なし' : `${y.g.toLocaleString('ja-JP')}G`;
-  return `${t}${table(['年', '平均G', '平均差枚', '勝率'], [[`${Number(String(y.date).slice(0, 4))}年`, g, colored(y.avg), rateText(y)]])}`;
-}
-
 export function annivCard(days) {
   const { machines, tails } = annivStats(days);
   const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
@@ -81,8 +57,7 @@ export function annivCard(days) {
   const machineRows = machines.map((r) => [nameText(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
   const rest = machineRows.slice(FIRST_MACHINES);
   return card('anniv', 'anniv-machines', TITLE,
-    lastYearPart(days)
-    + (part('機種(平均差枚順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
+    (part('機種(平均差枚順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
     + (rest.length
       ? `<details><summary class="more-button">残り${rest.length}件を見る</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
     + part('台番末尾(平均差枚順)', TAIL_HEAD, tails.map((r) => [
