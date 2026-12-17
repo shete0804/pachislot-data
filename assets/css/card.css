@@ -336,6 +336,7 @@ h2.chip-title { font-size: 12px; }
 /* ④の市区の選択と、日別の日付送り */
 .ward-pick { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--sub); font-size: 12px; font-weight: bold; }
 .ward-pick select, .ward-pick input[type="date"] {
+  max-width: 100%;
   flex: 1;
   min-width: 0;
   min-height: 44px;
@@ -361,6 +362,23 @@ h2.chip-title { font-size: 12px; }
 .date-nav button { padding: 0 10px; color: var(--link); font-weight: bold; white-space: nowrap; cursor: pointer; }
 .date-nav input { width: 100%; min-width: 0; padding: 0 6px; font-size: 16px; }
 .date-nav button:disabled { border: 1px dashed var(--line); color: #aaa; cursor: default; }
+
+/* 昨日・今日・明日のボタン列(daynav.js)。3等分で、375px でも横にはみ出さない */
+.day-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 6px; }
+.day-quick button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--link);
+  font: inherit;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.day-quick button.is-current { background: var(--ink); color: #fff; }
 
 /* PC: カードと店の行は2列(1100px 以上は3列)。ボタンや入力欄は横に伸ばしすぎない */
 @media (min-width: 768px) {
@@ -1143,6 +1161,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .gauge__head { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
 
 /* ①のカレンダーの案内文と、下の機能との区切り線(calendar.js が出す) */
+.cal-select-wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0 0 6px; max-width: 100%; box-sizing: border-box; }
+.cal-select { box-sizing: border-box; max-width: 100%; font-size: 12px; padding: 2px 6px; }
+@media (max-width: 480px) { .cal-select-wrap { overflow: hidden; } }
 .cal-hint { margin: 0 0 6px; color: var(--sub); font-size: 12px; text-align: center; }
 .cal-divider { height: 0; margin: 14px 0 12px; border-top: 3px solid var(--line, #ddd); }
 

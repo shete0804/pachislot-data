@@ -22,6 +22,16 @@ export function matchingPatterns(eventDays, date) {
   });
 }
 
+// その日付が当たる条件の表記(店の登録に関係なく、日付だけで決まるもの。周年は含めない)
+export function patternsForDate(date) {
+  const day = date.getDate();
+  const dow = DOW[date.getDay()];
+  const out = [`${day % 10}のつく日`, `${day}日`, `${dow}曜日`, `第${Math.ceil(day / 7)}${dow}曜日`];
+  if (new Date(date.getFullYear(), date.getMonth(), day + 7).getMonth() !== date.getMonth()) out.push(`最終${dow}曜日`);
+  if (date.getMonth() + 1 === day) out.push('月と日がゾロ目の日');
+  return out;
+}
+
 export const isAnniversary = (store, date) => store.anniversary_date === toMMDD(date);
 
 // その日より前の周年日(新しい順)

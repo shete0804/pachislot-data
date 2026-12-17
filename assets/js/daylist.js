@@ -1,7 +1,7 @@
 // 選んだ日が周年日・特定日の店を、並び替え3つ(平均差枚順・前回の差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, storeCard } from './components.js';
-import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
+import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
 
@@ -41,9 +41,10 @@ async function fetchOpenStores(pref) {
 
 async function loadDay(pref, date) {
   const stores = await fetchOpenStores(pref);
+  // 閉店でない地域の全店を数える(店の event_days では絞らない)。周年の店だけ周年日で集計
+  const datePatterns = patternsForDate(date);
   const targets = stores
-    .map((s) => ({ store: s, patterns: matchingPatterns(s.event_days, date), anniv: isAnniversary(s, date) }))
-    .filter((t) => t.anniv || t.patterns.length);
+    .map((s) => ({ store: s, anniv: isAnniversary(s, date), patterns: isAnniversary(s, date) ? matchingPatterns(s.event_days, date) : datePatterns }));
 
   // 周年の店は前回の周年日、特定日だけの店は直近の同じ特定日を見る
   const annivDates = pastAnniversaryDates(date);
@@ -51,7 +52,7 @@ async function loadDay(pref, date) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const baseDate = date > today ? today : date;
-  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate); });
+  targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate, RECENT); });
   return rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
 }
 
@@ -60,7 +61,7 @@ export async function rankByLast(targets, baseDate = new Date()) {
   const wanted = new Map(targets.map((t) => [t.store.slug, new Set(t.pastDates)]));
   // 直近6回分も同じ読み込みで取る。特定日は今日より前の6回(周年は pastDates が全年)
   const recentDates = new Map(targets.map((t) => [t.store.slug,
-    t.anniv ? t.pastDates : pastPatternDates(t.patterns, baseDate, RECENT)]));
+    t.anniv ? t.pastDates : pastPatternDates(t.patterns, baseDate, RECENT * 3)])); // 差枚が空の日を飛ばして直近6回に届くよう、多めに読む
   const query = (group) => fetchDays(
     group.map((t) => t.store.slug),
     [...new Set(group.flatMap((t) => [...t.pastDates, ...(recentDates.get(t.store.slug) || [])]))],
@@ -78,7 +79,8 @@ export async function rankByLast(targets, baseDate = new Date()) {
   targets.forEach((t) => { t.last = latest.get(t.store.slug); });
   targets.forEach((t) => {
     const dates = new Set(recentDates.get(t.store.slug));
-    t.recent = rows.filter((r) => r.slug === t.store.slug && dates.has(r.date))
+    // 差枚が入っている日だけを、新しい順に直近6回
+    t.recent = rows.filter((r) => r.slug === t.store.slug && dates.has(r.date) && finiteOrNull(r.avg_diff) != null)
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
   });
   attachWins(targets);

@@ -112,12 +112,33 @@ function lastPatternValue(store, rows, date) {
   return null;
 }
 
-function cell(date, today, stores, best, withMonth) {
+// その日に当たる店の、直近の記録(calendar_best の r の一番新しい行。その日より前)の最高値
+function recentValue(stores, date, best) {
+  let top = null;
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  for (const store of stores) {
+    if (!isAnniversary(store, date) && !matchingPatterns(store.event_days, date).length) continue;
+    const rows = best[store.slug]?.r;
+    if (!Array.isArray(rows)) continue;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (!Array.isArray(rows[i]) || typeof rows[i][0] !== 'string') continue;
+      const [y, m, d] = rows[i][0].split('-').map(Number);
+      if (new Date(y, m - 1, d) >= day) continue;
+      const value = rows[i][1];
+      if (isNum(value) && (top == null || Number(value) > Number(top))) top = value;
+      break;
+    }
+  }
+  return top;
+}
+
+function cell(date, today, stores, best, withMonth, kind) {
   const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
-  const top = stores && best ? topValue(stores, date, best) : null;
+  const recent = kind === 'recent';
+  const top = stores && best ? (recent ? recentValue(stores, date, best) : topValue(stores, date, best)) : null;
   const iso = toISODate(date);
   const topText = top == null ? '' : signedMai(top);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` 前回最高${topText}` : ''}`;
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '前回最高'}${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${withMonth ? `${date.getMonth() + 1}/` : ''}${date.getDate()}</b>
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
@@ -133,6 +154,7 @@ export function calendarView(box, onMonth, onWeek) {
   const cache = new Map(); // 県ごとの店の一覧(月を送るたびに読み直さない)
   let seq = 0;
   let best = null;
+  let kind = 'avg'; // 3段目の数字: avg=平均差枚 / recent=直近差枚(月送り・週表示でも保つ)
 
   const storesOf = (pref) => {
     if (!cache.has(pref)) {
@@ -165,11 +187,11 @@ export function calendarView(box, onMonth, onWeek) {
         <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}~${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
         <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
       </div>`;
-      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1)).join('')}`;
+      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1, kind)).join('')}`;
     } else {
       const total = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
       const cells = Array.from({ length: total }, (_, i) => cell(
-        new Date(month.getFullYear(), month.getMonth(), i + 1), today, stores, best,
+        new Date(month.getFullYear(), month.getMonth(), i + 1), today, stores, best, false, kind,
       ));
       head = `
       <div class="date-nav cal-nav">
@@ -179,11 +201,19 @@ export function calendarView(box, onMonth, onWeek) {
       </div>`;
       body = `${dow}${'<span></span>'.repeat(month.getDay())}${cells.join('')}`;
     }
+    const picker = `<div class="cal-select-wrap"><select class="cal-select" aria-label="カレンダーの数字の切り替え(${kind === 'recent' ? '直近差枚' : '平均差枚'})">
+        <option value="avg"${kind === 'recent' ? '' : ' selected'}>平均差枚</option>
+        <option value="recent"${kind === 'recent' ? ' selected' : ''}>直近差枚</option></select></div>`;
     box.innerHTML = `
       ${head}
+      ${picker}
       <div class="cal${week ? ' cal--week' : ''}">${body}</div>
       ${week ? '<button type="button" class="more-button" data-more>もっと見る(1か月分)</button>' : (onWeek ? '<button type="button" class="more-button" data-back>← 2週間の表示に戻る</button>' : '')}
       ${state}`;
+    box.querySelector('.cal-select')?.addEventListener('change', (e) => {
+      kind = e.target.value === 'recent' ? 'recent' : 'avg';
+      draw(pref, month, stores, failed, week);
+    });
     box.querySelectorAll('[data-step]').forEach((button) => button.addEventListener('click', () => {
       onMonth?.(monthKey(addMonths(month, Number(button.dataset.step))));
     }));

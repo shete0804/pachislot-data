@@ -150,7 +150,9 @@ function dateCondition({ month, day, span }) {
 function dateFormHtml(value) {
   const select = (name, values, aria, text) => `<select id="date-${name}" name="${name}" aria-label="${aria}">${
     values.map((v) => `<option value="${v}"${v === value[name] ? ' selected' : ''}>${text(v)}</option>`).join('')}</select>`;
-  return tier('cond', '日付', `<label class="ward-pick">月日<input type="date" id="date-md" name="md" aria-label="月日" min="2024-01-01" max="2024-12-31" value="2024-${pad(value.month)}-${pad(value.day)}"></label>
+  return tier('cond', '日付', `<label class="ward-pick">月日<select id="date-month" name="md" aria-label="月">${
+      range(1, 12).map((m) => `<option value="${m}"${m === value.month ? ' selected' : ''}>${m}月</option>`).join('')}</select><select id="date-day" name="md" aria-label="日">${
+      range(1, monthDays(value.month)).map((d) => `<option value="${d}"${d === value.day ? ' selected' : ''}>${d}日</option>`).join('')}</select></label>
     <label class="ward-pick">期間の幅${select('span', SPANS, '期間の幅', (v) => (v ? `前後${v}日` : 'その日のみ'))}</label>
     <label class="ward-pick">前回周年の平均差枚${select('min', MINS, '前回周年の平均差枚の下限', (v) => (v ? `${v}枚以上` : '下限なし'))}</label>`);
 }
@@ -427,10 +429,11 @@ conditionsBox.addEventListener('change', (event) => {
   }
   const next = { ...readDate() };
   if (event.target.name === 'md') {
-    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(event.target.value);
-    if (!m) return;
-    next.month = Number(m[1]);
-    next.day = Number(m[2]);
+    const month = Number(document.getElementById('date-month')?.value);
+    const day = Number(document.getElementById('date-day')?.value);
+    if (!(month >= 1 && month <= 12 && day >= 1)) return;
+    next.month = month;
+    next.day = Math.min(day, monthDays(month));
   } else {
     next[event.target.name] = Number(event.target.value);
   }
