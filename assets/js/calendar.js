@@ -91,7 +91,7 @@ function loadDayStat(stores, date, closed) {
         const v = avgOf(t);
         return v != null && (p == null || v > p.v) ? { v, t } : p;
       }, null);
-      dayStats.set(iso, { avg: top(avgOf), recent: first ? recentValue(first.t, date) : null });
+      dayStats.set(iso, { avg: top(avgOf), recent: first ? sortValue.recent(first.t) : null });
     }).catch((error) => { dayLoads.delete(iso); console.error(error); }));
   }
   return dayLoads.get(iso);
