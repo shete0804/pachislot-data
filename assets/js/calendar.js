@@ -67,9 +67,10 @@ function recentValue(store, date) {
 
 const dayStats = new Map(); // 'YYYY-MM-DD' → { avg, recent }
 const dayLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
-function loadDayStat(stores, date, closed) {
+function loadDayStat(stores, date, closed, pref) {
   const iso = toISODate(date);
-  if (!dayLoads.has(iso)) {
+  const key = `${pref}|${iso}`; // 県ごとに分ける(県を切り替えても前の県の数字を出さない)
+  if (!dayLoads.has(key)) {
     const datePatterns = patternsForDate(date);
     const targets = stores.filter((s) => !closed.has(s.slug)).map((s) => ({
       store: s, anniv: isAnniversary(s, date), patterns: isAnniversary(s, date) ? matchingPatterns(s.event_days, date) : datePatterns,
@@ -81,41 +82,41 @@ function loadDayStat(stores, date, closed) {
     const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
     const annivDates = pastAnniversaryDates(date);
     targets.forEach((t) => { t.pastDates = t.anniv ? (isPast ? [iso, ...annivDates] : annivDates) : pastPatternDates(t.patterns, baseDate, 6); });
-    dayLoads.set(iso, rankByLast(targets, baseDate).then((ranked) => {
+    dayLoads.set(key, rankByLast(targets, baseDate).then((ranked) => {
       // 日の画面(loadDay)と同じ: その日の差枚が無い店は古い日で代用せず「データなし」にして順位から外す
       if (isPast) {
         ranked.forEach((t) => { t.noData = !(t.last && t.last.date === iso && Number.isFinite(Number(t.last.avg_diff)) && t.last.avg_diff !== null); });
       }
       const top = (get) => ranked.reduce((p, t) => {
         const v = get(t);
-        return v != null && (p == null || v > p) ? v : p;
+        return Number.isFinite(v) && (p == null || v > p) ? v : p;
       }, null);
       // 平均差枚は日の画面の並びと同じ除外(sortValue.avg)のうえで、カードに出る丸めた平均(fullAverage)の最高
       const avgOf = (t) => (sortValue.avg(t) == null ? null : fullAverage(t.recent || []));
       // 直近差枚は、日の画面で1位に出る店(平均差枚が最高の店)の「前回の差枚」。全店の前回の最高にすると、同じ店の値が日をまたいで固定される
       const first = ranked.reduce((p, t) => {
         const v = avgOf(t);
-        return v != null && (p == null || v > p.v) ? { v, t } : p;
+        return Number.isFinite(v) && (p == null || v > p.v) ? { v, t } : p;
       }, null);
-      dayStats.set(iso, { avg: top(avgOf), recent: first ? sortValue.recent(first.t) : null });
-    }).catch((error) => { dayLoads.delete(iso); console.error(error); }));
+      dayStats.set(key, { avg: top(avgOf), recent: first ? sortValue.recent(first.t) : null });
+    }).catch((error) => { dayLoads.delete(key); console.error(error); }));
   }
-  return dayLoads.get(iso);
+  return dayLoads.get(key);
 }
-async function loadDayStats(stores, dates, onEach) {
+async function loadDayStats(stores, dates, onEach, pref) {
   const closed = await loadClosedSlugs();
   const queue = [...dates];
   const worker = async () => {
-    while (queue.length) { await loadDayStat(stores, queue.shift(), closed); onEach?.(); }
+    while (queue.length) { await loadDayStat(stores, queue.shift(), closed, pref); onEach?.(); }
   };
   await Promise.all([worker(), worker(), worker()]);
 }
 
-function cell(date, today, stores, best, withMonth, kind) {
+function cell(date, today, stores, best, withMonth, kind, pref) {
   const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
   const recent = kind === 'recent';
   const iso = toISODate(date);
-  const stat = stores ? dayStats.get(iso) : null;
+  const stat = stores ? dayStats.get(`${pref}|${iso}`) : null;
   const top = stat ? (recent ? stat.recent : stat.avg) : null;
   const topText = top == null ? '' : signedMai(top);
   const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '平均差枚'}${topText}` : ''}`;
@@ -167,11 +168,11 @@ export function calendarView(box, onMonth, onWeek) {
         <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}~${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
         <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
       </div>`;
-      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1, kind)).join('')}`;
+      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1, kind, pref)).join('')}`;
     } else {
       const total = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
       const cells = Array.from({ length: total }, (_, i) => cell(
-        new Date(month.getFullYear(), month.getMonth(), i + 1), today, stores, best, false, kind,
+        new Date(month.getFullYear(), month.getMonth(), i + 1), today, stores, best, false, kind, pref,
       ));
       head = `
       <div class="date-nav cal-nav">
@@ -215,7 +216,7 @@ export function calendarView(box, onMonth, onWeek) {
       const shown = week
         ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i))
         : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
-      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); });
+      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref);
     } catch (error) {
       console.error(error);
       if (mine === seq) draw(pref, month, null, true, week);
