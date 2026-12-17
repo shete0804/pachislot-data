@@ -4,6 +4,7 @@ import { dayList } from '../daylist.js';
 import { latestDayList, latestTabLabel } from '../latestday.js';
 import { pickThreeView } from '../pick3.js';
 import { dayLabel } from '../format.js';
+import { daynavHtml, setDaynavState, daynavAction } from '../daynav.js';
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
@@ -16,11 +17,7 @@ const TABS = [
 
 app.insertAdjacentHTML('beforeend', `
   <div class="sub-tabs sub-tabs--four" role="tablist">${TABS.map((t) => `<button type="button" role="tab" data-key="${t.key}"></button>`).join('')}</div>
-  <div id="daynav" class="daynav" style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin:8px 0" hidden>
-    <button type="button" data-step="-1" style="flex:1;min-width:0;padding:8px 4px">前の日</button>
-    <span id="daynav-label" style="flex:1.2;min-width:0;text-align:center"></span>
-    <button type="button" data-step="1" style="flex:1;min-width:0;padding:8px 4px">次の日</button>
-  </div>
+  <div id="daynav" style="margin:8px 0" hidden></div>
   <section id="pick3" class="pick3" hidden></section>
   <section id="list" aria-live="polite"></section>`);
 const pick3 = document.getElementById('pick3');
@@ -41,7 +38,7 @@ const monthView = view((box) => calendarView(box, (month) => {
 
 // #calendar/2027-01 のように、/ の後ろはカレンダーの月
 const hashParts = () => location.hash.slice(1).split('/');
-const OFFSET_MIN = -365, OFFSET_MAX = 1; // 前は1年まで。次は明日まで(未来は先に進めない)
+const OFFSET_MIN = -365, OFFSET_MAX = 365; // 前後とも1年まで(カレンダーと同じ範囲)
 // #d/-3 のように、昨日・今日・明日以外の日は日からのずれで持つ
 const currentTab = () => {
   const [k, n] = hashParts();
@@ -79,21 +76,34 @@ function renderTabs() {
 const daynav = document.getElementById('daynav');
 function renderNav(active) {
   daynav.hidden = active.key === 'calendar';
-  daynav.style.display = daynav.hidden ? 'none' : 'flex'; // style の display:flex が hidden に勝つので、ここで切り替える
   if (daynav.hidden) return;
-  // 昨日タブは、最新日が昨日でないとき一覧が出す日(最新日)と同じ日付を出す
-  document.getElementById('daynav-label').textContent = active.key === 'latest' && latestTab ? latestTab.day : dayLabel(dateOf(active));
-  daynav.querySelector('[data-step="-1"]').disabled = active.offset <= OFFSET_MIN;
-  daynav.querySelector('[data-step="1"]').disabled = active.offset >= OFFSET_MAX;
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const at = (offset) => dateOf({ offset });
+  daynav.innerHTML = daynavHtml(dayLabel(at(active.offset - 1)), dayLabel(at(active.offset + 1)), isoOf(at(active.offset)));
+  setDaynavState(daynav, {
+    prevDisabled: active.offset <= OFFSET_MIN,
+    nextDisabled: active.offset >= OFFSET_MAX,
+    min: isoOf(at(OFFSET_MIN)),
+    max: isoOf(at(OFFSET_MAX)),
+  });
 }
-daynav.addEventListener('click', (event) => {
-  const step = Number(event.target.closest('button')?.dataset.step);
-  if (!step) return;
-  const o = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, currentTab().offset + step));
+const goOffset = (offset) => {
+  const o = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, offset));
   const t = TABS.find((x) => x.key !== 'calendar' && x.offset === o);
   history.replaceState(null, '', t ? `#${t.key}` : `#d/${o}`);
   render();
-});
+};
+const onDaynav = (event) => {
+  const act = daynavAction(event);
+  if (!act) return;
+  if (act.step) { goOffset(currentTab().offset + act.step); return; }
+  const [y, m, d] = act.date.split('-').map(Number);
+  const now = new Date();
+  goOffset(Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
+};
+daynav.addEventListener('click', onDaynav);
+daynav.addEventListener('change', onDaynav);
 
 function render() {
   const active = renderTabs();

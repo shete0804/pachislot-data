@@ -13,10 +13,11 @@ import { mask, paywallBox } from '../paywall.js';
 import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
-import { enoughDays, winScore } from '../rank.js';
+import { winScore } from '../rank.js';
 import { fetchRealIndex, realBadge } from '../real.js';
 import { loadIndex } from '../search.js';
 import { tier } from '../tier.js';
+import { daynavAction, daynavHtml, setDaynavState } from '../daynav.js';
 
 const FREE_DAYS = 30; // 未課金で見られる期間の上限(日)。これを超える期間は黄色枠
 const DAY_MIN = '2019-01-01'; // 今のサイトの日別ランキングと同じ下限
@@ -36,10 +37,12 @@ const yearAgo = (iso) => {
   return toISODate(t.getMonth() === d.getMonth() ? t : new Date(d.getFullYear() - 1, d.getMonth() + 1, 0));
 };
 
-const byWin = (rows) => enoughDays(rows).sort((a, b) => winScore(b) - winScore(a));
+// データ抜け(途中が抜けている店。gap.js の findGap の結果 r.gap.hasGap)の店だけ外す。回数が少ないだけの店は残す
+const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap));
+const byWin = (rows) => noGap(rows).sort((a, b) => winScore(b) - winScore(a));
 // 平均差枚順: サーバーの返す順に頼らず自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
 const avgNum = (r) => (r.avg_diff == null || r.avg_diff === '' || !Number.isFinite(Number(r.avg_diff)) ? -Infinity : Number(r.avg_diff));
-const byAvg = (rows) => enoughDays(rows).sort((a, b) => (avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1));
+const byAvg = (rows) => noGap(rows).sort((a, b) => (avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1));
 
 
 const COLUMNS = 'slug,avg_diff,avg_diff_positive,total_days,win_days';
@@ -115,8 +118,8 @@ const TABS = [
     group: 'period',
     className: 'chips--flex',
     options: [
-      { key: 'win', label: '勝率順', text: '勝率が高い順(日数が少ない店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
-      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(日数が少ない店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
+      { key: 'win', label: '勝率順', text: '勝率が高い順(データ抜けの店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
+      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(データ抜けの店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${winPill(r)} ${plusPill(r)}` },
       // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py
       { key: 'hole', label: '穴場', hole: true },
     ],
@@ -158,7 +161,7 @@ const TABS = [
       order: byWin,
       range: (days) => patternRange(pattern, days),
       title: `${pattern.title}の強い店`,
-      sub: '日付のパターン別(Nのつく日など)・勝率が高い順(日数が少ない店は除く)',
+      sub: '日付のパターン別(Nのつく日など)・勝率が高い順(データ抜けの店は除く)',
       card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
     }),
   },
@@ -196,11 +199,7 @@ app.insertAdjacentHTML('beforeend', `
   </div>
   <label class="ward-pick"><span>市区</span><select id="ward"></select></label>
   <div id="daynav" hidden>
-    <div class="date-nav">
-      <button type="button" data-move="prev">← 前日</button>
-      <input type="date" id="date" min="${DAY_MIN}" aria-label="日付">
-      <button type="button" data-move="next">翌日 →</button>
-    </div>
+    <div id="daynav-main"></div>
     <div class="date-nav date-nav--two">
       <button type="button" data-move="year">1年前の同じ日</button>
       <button type="button" data-move="latest">最新の日</button>
@@ -210,7 +209,8 @@ app.insertAdjacentHTML('beforeend', `
 const wardSelect = document.getElementById('ward');
 const conditionsBox = document.getElementById('conditions');
 const dayNav = document.getElementById('daynav');
-const dateInput = document.getElementById('date');
+const dayNavMain = document.getElementById('daynav-main');
+const todayISO = () => toISODate(new Date());
 const list = document.getElementById('list');
 
 const storeNumbers = fetchStoreNumbers();
@@ -262,15 +262,16 @@ let latestDate = ''; // 公開データがあるいちばん新しい日
 let shownDate = ''; // 日別で選んでいる日
 
 function syncDayNav() {
-  dateInput.max = latestDate;
-  dateInput.value = shownDate;
+  const today = todayISO();
+  const label = (iso) => { const d = parseDate(iso); return `${d.getMonth() + 1}/${d.getDate()}(${dayLabel(d).slice(-2, -1)})`; };
+  const base = shownDate || today;
+  dayNavMain.innerHTML = daynavHtml(label(shiftDay(base, -1)), label(shiftDay(base, 1)), shownDate);
+  setDaynavState(dayNavMain, { prevDisabled: !shownDate || shownDate <= DAY_MIN, nextDisabled: !shownDate || shownDate >= today, min: DAY_MIN, max: today });
   const off = {
-    prev: !shownDate || shownDate <= DAY_MIN,
-    next: !shownDate || shownDate >= latestDate,
     year: !shownDate || yearAgo(shownDate) < DAY_MIN,
     latest: !shownDate || shownDate >= latestDate,
   };
-  for (const button of dayNav.querySelectorAll('button')) button.disabled = off[button.dataset.move];
+  for (const button of dayNav.querySelectorAll('button[data-move]')) button.disabled = off[button.dataset.move];
 }
 
 // 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
@@ -313,7 +314,7 @@ async function renderDay(mine, chosen, bySlug, place) {
   const askedRaw = readHash().date;
   // 「2026-1」「2026-02-30」のような日付でない値は無視して最新日(そのまま通すと「NaN/NaN」の見出しになる)
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(String(askedRaw ?? '')) && toISODate(parseDate(askedRaw)) === askedRaw ? askedRaw : '';
-  shownDate = !asked || asked > latest ? latest : (asked < DAY_MIN ? DAY_MIN : asked);
+  shownDate = !asked ? latest : asked > todayISO() ? todayISO() : (asked < DAY_MIN ? DAY_MIN : asked);
   syncDayNav();
   const date = shownDate;
   const [rows, totals, wins, numbers] = await Promise.all([
@@ -648,18 +649,15 @@ conditionsBox.addEventListener('change', (event) => {
 });
 const goDate = (date) => go(`day/${readHash().option.key}/${date}`);
 dayNav.addEventListener('click', (event) => {
+  const act = daynavAction(event);
+  if (act?.step) { goDate(shiftDay(shownDate, act.step)); return; }
   const move = event.target.closest('button')?.dataset.move;
   if (!move) return;
-  const date = {
-    prev: () => shiftDay(shownDate, -1),
-    next: () => shiftDay(shownDate, 1),
-    year: () => yearAgo(shownDate),
-    latest: () => latestDate,
-  }[move]();
-  goDate(date);
+  goDate({ year: () => yearAgo(shownDate), latest: () => latestDate }[move]());
 });
-dateInput.addEventListener('change', () => {
-  if (dateInput.value) goDate(dateInput.value);
+dayNav.addEventListener('change', (event) => {
+  const act = daynavAction(event);
+  if (act?.date) goDate(act.date);
   else syncDayNav();
 });
 wardSelect.addEventListener('change', () => {

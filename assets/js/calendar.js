@@ -1,7 +1,9 @@
 // 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
-import { fetchDays, fetchStores } from './api.js';
-import { isAnniversary, matchingPatterns, pastAnniversaryDates, patternsForDate } from './events.js';
-import { dayLabel, escapeHtml, signedMai, toISODate, toMMDD } from './format.js';
+import { fetchStores } from './api.js';
+import { loadClosedSlugs, rankByLast, sortValue } from './daylist.js';
+import { fullAverage } from './components.js';
+import { isAnniversary, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from './events.js';
+import { dayLabel, escapeHtml, signedMai, toISODate } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
 const MONTHS_AHEAD = 12;
@@ -18,9 +20,6 @@ const loadBest = () => {
   });
   return bestPromise;
 };
-
-// 数として読める値だけ(null・空文字・文字の「取れていない」を 0枚 に数えない)
-const isNum = (v) => v != null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
 
 const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
 const WEEKS = 2; // 週表示は「今日を含む1週間と、次の1週間」
@@ -59,85 +58,56 @@ function counts(stores, date) {
   return { anniv, special };
 }
 
-// 周年の店の前回の数字('slug|月日' → 平均差枚)。直近分だけの表(calendar_best)には前の年が無い店が多いので、店のカードと同じ公開データから読む
-const annivPrev = new Map();
-const annivLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
-function loadAnnivPrev(stores, dates) {
-  return Promise.all(dates.map((date) => {
-    const hit = stores.filter((store) => isAnniversary(store, date)).map((store) => store.slug);
-    if (!hit.length) return null;
-    const key = `${toISODate(date)}|${hit.join(',')}`;
-    if (!annivLoads.has(key)) {
-      annivLoads.set(key, fetchDays(hit, pastAnniversaryDates(date)).then((rows) => {
-        const latest = new Map();
-        for (const row of rows) if (!latest.has(row.slug) || row.date > latest.get(row.slug).date) latest.set(row.slug, row);
-        for (const [slug, row] of latest) annivPrev.set(`${slug}|${toMMDD(date)}`, row.avg_diff);
-      }).catch((error) => { annivLoads.delete(key); console.error(error); }));
-    }
-    return annivLoads.get(key);
-  }));
+// 日ごとの数字(日の画面 daylist.js と同じ計算: rankByLast の結果から、平均差枚=sortValue.avg の最高、直近差枚=sortValue.recent の最高)
+function recentValue(store, date) {
+  const s = store.store || store; // rankByLast の結果(store を持つ)でも店そのものでも受ける
+  if (!isAnniversary(s, date) && !matchingPatterns(s.event_days, date).length) return null;
+  return sortValue.recent(store);
 }
 
-// その日に当たる店ごとに「前回」の値(周年は前回の同じ月日、特定日は前回の当たった日)を出し、一番高いものを返す
-function topValue(stores, date, best) {
-  const key = toMMDD(date);
-  let top = null;
-  const take = (value) => {
-    if (isNum(value) && (top == null || Number(value) > Number(top))) top = value; // NaN を「前回最高」に出さない
+const dayStats = new Map(); // 'YYYY-MM-DD' → { avg, recent }
+const dayLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
+function loadDayStat(stores, date, closed) {
+  const iso = toISODate(date);
+  if (!dayLoads.has(iso)) {
+    const datePatterns = patternsForDate(date);
+    const targets = stores.filter((s) => !closed.has(s.slug)).map((s) => ({
+      store: s, anniv: isAnniversary(s, date), patterns: isAnniversary(s, date) ? matchingPatterns(s.event_days, date) : datePatterns,
+    }));
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const baseDate = date > today ? today : date;
+    const annivDates = pastAnniversaryDates(date);
+    targets.forEach((t) => { t.pastDates = t.anniv ? annivDates : pastPatternDates(t.patterns, baseDate, 6); });
+    dayLoads.set(iso, rankByLast(targets, baseDate).then((ranked) => {
+      const top = (get) => ranked.reduce((p, t) => {
+        const v = get(t);
+        return v != null && (p == null || v > p) ? v : p;
+      }, null);
+      // 平均差枚は日の画面の並びと同じ除外(sortValue.avg)のうえで、カードに出る丸めた平均(fullAverage)の最高
+      const avgOf = (t) => (sortValue.avg(t) == null ? null : fullAverage(t.recent || []));
+      dayStats.set(iso, { avg: top(avgOf), recent: top((t) => recentValue(t, date)) });
+    }).catch((error) => { dayLoads.delete(iso); console.error(error); }));
+  }
+  return dayLoads.get(iso);
+}
+async function loadDayStats(stores, dates, onEach) {
+  const closed = await loadClosedSlugs();
+  const queue = [...dates];
+  const worker = async () => {
+    while (queue.length) { await loadDayStat(stores, queue.shift(), closed); onEach?.(); }
   };
-  for (const store of stores) {
-    const data = best[store.slug];
-    if (isAnniversary(store, date)) {
-      const prev = annivPrev.get(`${store.slug}|${key}`);
-      take(isNum(prev) ? prev : data?.m?.[key]); // 前回が空(null)なら直近表へ戻る
-    }
-    if (data && !isAnniversary(store, date)) take(lastPatternValue(store, data.r, date));
-  }
-  return top;
-}
-
-// 店の直近の記録(古い順に並んでいる。後ろ=新しい方から探す)から、その日より前で特定日に当たった一番新しい日の値
-function lastPatternValue(store, rows, date) {
-  if (!Array.isArray(rows)) return null; // r(直近の記録)が無い店のデータで、カレンダー全体が落ちない
-  for (let i = rows.length - 1; i >= 0; i--) {
-    if (!Array.isArray(rows[i])) continue; // 行が欠けても落ちない
-    const [iso, avg] = rows[i];
-    if (typeof iso !== 'string') continue; // 日付が欠けた行で落ちない
-    const [y, m, d] = iso.split('-').map(Number);
-    const past = new Date(y, m - 1, d);
-    if (past < new Date(date.getFullYear(), date.getMonth(), date.getDate()) && matchingPatterns(patternsForDate(date).join('、'), past).length) {
-      return avg;
-    }
-  }
-  return null;
-}
-
-// その日に当たる店の、直近の記録(calendar_best の r の一番新しい行。その日より前)の最高値
-function recentValue(stores, date, best) {
-  let top = null;
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  for (const store of stores) {
-    const rows = best[store.slug]?.r;
-    if (!Array.isArray(rows)) continue;
-    for (let i = rows.length - 1; i >= 0; i--) {
-      if (!Array.isArray(rows[i]) || typeof rows[i][0] !== 'string') continue;
-      const [y, m, d] = rows[i][0].split('-').map(Number);
-      if (new Date(y, m - 1, d) >= day) continue;
-      const value = rows[i][1];
-      if (isNum(value) && (top == null || Number(value) > Number(top))) top = value;
-      break;
-    }
-  }
-  return top;
+  await Promise.all([worker(), worker(), worker()]);
 }
 
 function cell(date, today, stores, best, withMonth, kind) {
   const { anniv, special } = stores ? counts(stores, date) : { anniv: 0, special: 0 };
   const recent = kind === 'recent';
-  const top = stores && best ? (recent ? recentValue(stores, date, best) : topValue(stores, date, best)) : null;
   const iso = toISODate(date);
+  const stat = stores ? dayStats.get(iso) : null;
+  const top = stat ? (recent ? stat.recent : stat.avg) : null;
   const topText = top == null ? '' : signedMai(top);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '前回最高'}${topText}` : ''}`;
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '平均差枚'}${topText}` : ''}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${withMonth ? `${date.getMonth() + 1}/` : ''}${date.getDate()}</b>
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
@@ -234,8 +204,7 @@ export function calendarView(box, onMonth, onWeek) {
       const shown = week
         ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i))
         : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
-      await loadAnnivPrev(stores, shown);
-      if (mine === seq) draw(pref, month, stores, false, week);
+      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); });
     } catch (error) {
       console.error(error);
       if (mine === seq) draw(pref, month, null, true, week);

@@ -2,6 +2,7 @@
 import { dayList } from '../daylist.js';
 import { dayLabel, toISODate } from '../format.js';
 import { pickThreeView } from '../pick3.js';
+import { daynavAction, daynavHtml, setDaynavState } from '../daynav.js';
 import { showStoreDay } from './store-day.js';
 
 const app = document.getElementById('app');
@@ -27,25 +28,36 @@ function showNationalDay() {
   document.title = `${title}の周年日・特定日 | パチスロ周年日検索`;
   app.querySelector('h1').textContent = title;
   app.insertAdjacentHTML('beforeend', `
-    <nav class="day-nav" aria-label="日の移動">
-      <a id="prev-day" rel="prev">← 前日 ${dayLabel(neighbor(-1))}</a>
-      <a id="next-day" rel="next">翌日 ${dayLabel(neighbor(1))} →</a>
-    </nav>
+    <div id="day-nav"></div>
     <section id="pick3" class="pick3"></section>
     <section id="list" aria-live="polite"></section>`);
   pickThreeView(document.getElementById('pick3'), () => date);
   const showDay = dayList(document.getElementById('list'));
 
   function render() {
-    // ?pref= などは残して d だけ差し替える
-    for (const [id, offset] of [['prev-day', -1], ['next-day', 1]]) {
-      const url = new URL(location.href);
-      url.searchParams.set('d', toISODate(neighbor(offset)));
-      document.getElementById(id).href = url.search;
-    }
+    const today = toISODate(new Date());
+    const label = (d) => `${d.getMonth() + 1}/${d.getDate()}(${dayLabel(d).slice(-2, -1)})`;
+    const box = document.getElementById('day-nav');
+    box.innerHTML = daynavHtml(label(neighbor(-1)), label(neighbor(1)), toISODate(date));
+    setDaynavState(box, { nextDisabled: toISODate(date) >= today, max: today });
     showDay(prefSelect.value, date);
   }
 
+  const goTo = (iso) => {
+    // ?pref= などは残して d だけ差し替える
+    const url = new URL(location.href);
+    url.searchParams.set('d', iso);
+    location.href = url.search;
+  };
+  const navBox = document.getElementById('day-nav');
+  navBox.addEventListener('click', (e) => {
+    const a = daynavAction(e);
+    if (a?.step) goTo(toISODate(neighbor(a.step)));
+  });
+  navBox.addEventListener('change', (e) => {
+    const a = daynavAction(e);
+    if (a?.date && a.date <= toISODate(new Date())) goTo(a.date);
+  });
   document.addEventListener('prefchange', render);
   render();
 }

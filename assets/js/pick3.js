@@ -9,7 +9,7 @@ import { dayLabel } from './format.js';
 import { currentPosition, distanceKm, kmText } from './geo.js';
 import { once } from './pages/cache.js';
 import { mask, paywallBox } from './paywall.js';
-import { GRADE_MIN_DAYS, winScore } from './rank.js';
+import { winScore } from './rank.js';
 
 const V2_URL = new URL('../', import.meta.url);
 const RADII = [15, 40, 100]; // 近い所から順に広げる(km)。3店そろったところで止める
@@ -28,10 +28,11 @@ function todayTargets(stores, today) {
 // 差枚が取れていない日(null・空・NaN)は日数に入れない(カードの「n%(n勝/n日)」と同じ数え方)
 const valuedDays = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
 const winsOf = (t) => valuedDays(t).filter((r) => Number(r.avg_diff) > 0).length;
-// 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。判定できる回数(3回)に満たない店は候補にしない
+// 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。データ抜けの店は候補にしない
 const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: winsOf(t) });
 const avgOf = (t) => { const v = valuedDays(t); return v.length ? v.reduce((sum, r) => sum + Number(r.avg_diff), 0) / v.length : 0; };
-const gradable = (t) => valuedDays(t).length >= GRADE_MIN_DAYS;
+// データ抜け(t.gap.hasGap: 途中が抜けている店)だけ外す。回数が3〜4回だけで抜けが無い店は入れる
+const gradable = (t) => !(t.gap && t.gap.hasGap) && valuedDays(t).length > 0;
 
 // here の近くから半径を広げて、候補を最大3店返す。{ picks, radius }
 // cache: 読み込み済みの店(slug→店)。距離を変えても読み直さず、範囲内から選び直す

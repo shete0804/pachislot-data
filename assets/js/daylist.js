@@ -4,6 +4,7 @@ import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDa
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate } from './format.js';
 import { showShare } from './share-image.js';
+import { findGap, firstDateOf } from './gap.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 const RECENT = 6; // 会員のカードに出す回数(周年は年数)
@@ -77,6 +78,11 @@ export async function rankByLast(targets, baseDate = new Date()) {
     return Number.isFinite(Number(rec.avg_diff)) && rec.avg_diff !== null && rec.avg_diff !== '' ? Number(rec.avg_diff) : -Number.MAX_SAFE_INTEGER;
   };
   targets.forEach((t) => { t.last = latest.get(t.store.slug); });
+  // 抜け判定: 店の最初の記録の日から昨日までの間に、当たる日なのに数字が無い日(途中の欠落)。回数が少ないだけは抜けにしない
+  targets.forEach((t) => {
+    const mine = rows.filter((r) => r.slug === t.store.slug);
+    t.gap = findGap(t.pastDates, mine, firstDateOf(mine));
+  });
   targets.forEach((t) => {
     const dates = new Set(recentDates.get(t.store.slug));
     // 差枚が入っている日だけを、新しい順に直近6回
@@ -110,14 +116,17 @@ export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の�
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const NONE_NUM = '<span class="big-num" style="font-size:16px">該当なし</span>'; // 値なしの大きい表示(右上の3か所で共通)
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+// 周年の記録で途中の年が抜けている店(例: 2023・2025 だけで 2024 が無い)。回数が少ないだけの店(開店が新しい等)は抜けとしない
+export const hasYearGap = (t) => Boolean(t.gap?.hasGap); // 抜け(gap.js の findGap)の店。回数が少ないだけの店は抜けにしない
 export const sortValue = {
   avg: (t) => {
+    if (hasYearGap(t)) return null; // 抜けの店は順位に入れず、該当なしの店側に回す
     // 空文字は Number('')=0 で「0枚の日」になってしまうので、finiteOrNull と同じく値なし扱い
     const v = (t.recent || []).map((r) => finiteOrNull(r.avg_diff)).filter((x) => x !== null);
     return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
   },
-  recent: (t) => finiteOrNull(t.last?.avg_diff),
-  win: (t) => finiteOrNull(t.winRate),
+  recent: (t) => (hasYearGap(t) ? null : finiteOrNull(t.last?.avg_diff)),
+  win: (t) => (hasYearGap(t) ? null : finiteOrNull(t.winRate)),
 };
 
 // 勝率はカードに出ている過去の記録(recent)のプラスの日数/日数。記録が1日も無い店だけ空
@@ -127,7 +136,7 @@ function attachWins(targets) {
     const valued = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null);
     const days = valued.length;
     const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
-    t.winRate = days ? wins / days : null;
+    t.winRate = days && !hasYearGap(t) ? wins / days : null; // 途中の年が抜けた店は勝率を出さない
     t.winText = days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}日)` : '';
   });
 }
@@ -183,8 +192,8 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? `${dayLabel(date)} 周年日` : ((t.patterns || []).join('・') || '特定日'), // 見出しを空欄にしない
-    chips: t.anniv ? t.patterns : [],
+    title: t.anniv ? '周年日' : (patternsForDate(date)[1] || '特定日'), // 見出しは1つだけ(周年日=「周年日」、特定日=探している日付の条件1つ)
+    chips: [],
     name: t.store.name,
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
@@ -244,7 +253,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       // メーターの端は、この一覧の一番いい数値(前回・平均それぞれ)
       const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) };
       moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax)), storeCard);
-      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => t.store.name)));
+      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => ({ name: t.store.name, gap: t.gap }))));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
       const hint = list.querySelector('.sort-hint');

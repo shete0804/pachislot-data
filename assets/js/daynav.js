@@ -30,3 +30,42 @@ export function pickedDay(eventOrElement) {
   const iso = btn?.dataset?.dayQuick;
   return isoOk(iso) ? iso : null;
 }
+
+// 前後の日ボタン + 日付入力。ボタンは「← 12/17(木)」「12/19(土) →」の形
+// prevLabel / nextLabel は「12/17(木)」のような日付文字列(矢印はここで付ける)。dateValue は YYYY-MM-DD
+// 押されたとき: ボタンは data-daynav-step(-1 / 1)、日付入力は data-daynav-date で取り出せる
+const escAttr = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function daynavHtml(prevLabel, nextLabel, dateValue) {
+  const val = isoOk(dateValue) ? dateValue : '';
+  return `<div class="daynav" style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;max-width:100%;box-sizing:border-box">`
+    + `<button type="button" class="daynav__btn daynav__prev" data-daynav-step="-1" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left">← ${escAttr(prevLabel)}</button>`
+    + `<input type="date" class="daynav__date" data-daynav-date value="${val}" style="flex:0 1 auto;min-width:0;max-width:40%;box-sizing:border-box">`
+    + `<button type="button" class="daynav__btn daynav__next" data-daynav-step="1" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">${escAttr(nextLabel)} →</button>`
+    + `</div>`;
+}
+
+// ボタンの無効化と日付入力の範囲を設定する。opts: { prevDisabled, nextDisabled, min, max }
+export function setDaynavState(root, opts = {}) {
+  const el = root?.querySelector ? root : null;
+  if (!el) return;
+  const prev = el.querySelector('[data-daynav-step="-1"]');
+  const next = el.querySelector('[data-daynav-step="1"]');
+  const input = el.querySelector('[data-daynav-date]');
+  if (prev) prev.disabled = !!opts.prevDisabled;
+  if (next) next.disabled = !!opts.nextDisabled;
+  if (input) {
+    if (isoOk(opts.min)) input.min = opts.min; else input.removeAttribute('min');
+    if (isoOk(opts.max)) input.max = opts.max; else input.removeAttribute('max');
+  }
+}
+
+// クリック/変更イベントから { step } または { date } を取り出す。該当なしは null
+export function daynavAction(eventOrElement) {
+  const el = eventOrElement?.target ?? eventOrElement;
+  const btn = el?.closest ? el.closest('[data-daynav-step]') : null;
+  if (btn && !btn.disabled) return { step: Number(btn.dataset.daynavStep) };
+  const inp = el?.closest ? el.closest('[data-daynav-date]') : null;
+  if (inp && isoOk(inp.value)) return { date: inp.value };
+  return null;
+}

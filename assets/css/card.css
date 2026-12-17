@@ -1141,7 +1141,16 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 
 .nodata-box { margin: 10px 2px; font-size: 13px; }
 .nodata-box summary { cursor: pointer; color: var(--muted, #666); padding: 6px 0; }
-.nodata-names { margin: 4px 0 0; line-height: 1.7; color: var(--muted, #666); }
+.nodata-names { margin: 4px 0 0; padding: 0; list-style: none; line-height: 1.7; color: var(--muted, #666); }
+.nodata-item { padding: 3px 0; min-width: 0; }
+.nodata-name { display: block; overflow-wrap: anywhere; word-break: break-all; }
+.nodata-gap { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; min-width: 0; }
+.nodata-gap__d { white-space: nowrap; }
+.nodata-box { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+@media (max-width: 375px) {
+  .nodata-box { margin: 10px 0; }
+  .nodata-gap { font-size: 11px; gap: 2px 6px; }
+}
 
 /* 日付条件モード: 区切り線を減らす(見出しの余白だけで区切る) */
 .cond-heading { border-top: 0; padding-top: 0; margin-top: 22px; }

@@ -186,11 +186,29 @@ export function storeCard(card) {
 }
 
 // 値が無い店(差枚を公開しない・該当なし・記録なし)は、カードを並べず店名だけ折りたたんで下にまとめる。要素の配列(0店なら空)
+// 要素は店名の文字列、または { name, gap } / { store, gap }(gap は gap.js の findGap の結果)。
+// 抜けの日付一覧(gap.missing)は、途中が抜けた店(missing が1日以上)だけ店名の下に出す。回数が少ないだけの店には出さない。
+export function gapDatesHtml(gap) {
+  const list = gap && Array.isArray(gap.missing) ? gap.missing : [];
+  if (!list.length) return '';
+  const md = (iso) => {
+    const m = /^\d{4}-(\d{2})-(\d{2})/.exec(String(iso));
+    return m ? `${Number(m[1])}/${Number(m[2])}` : escapeHtml(String(iso));
+  };
+  return `<span class="nodata-gap">${list.map((d) => `<span class="nodata-gap__d">${md(d)}</span>`).join('')}</span>`;
+}
+
 export function noDataBox(names) {
   if (!names.length) return [];
   const box = document.createElement('details');
   box.className = 'nodata-box';
-  box.innerHTML = `<summary>該当なしの店(${names.length}店)</summary><p class="nodata-names">${names.map((n) => (n == null || n === '' ? '該当なし' : escapeHtml(n))).join('、')}</p>`;
+  const item = (n) => {
+    const isObj = n != null && typeof n === 'object';
+    const name = isObj ? (n.name ?? n.store?.name) : n;
+    const label = name == null || name === '' ? '該当なし' : escapeHtml(name);
+    return `<li class="nodata-item"><span class="nodata-name">${label}</span>${isObj ? gapDatesHtml(n.gap) : ''}</li>`;
+  };
+  box.innerHTML = `<summary>該当なしの店(${names.length}店)</summary><ul class="nodata-names">${names.map(item).join('')}</ul>`;
   return [box];
 }
 
