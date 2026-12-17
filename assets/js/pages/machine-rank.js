@@ -79,6 +79,7 @@ export async function renderRankList(list, ctx) {
     <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順(台数と日数が少ない店は下げた順)</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ</a>` : ''}`;
+  // kishuFree5: 上位5店(MACHINE_FREE)は無料で出し、6店目以降は会員のみ(非会員には鍵 paywallBox)
   if (full) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
   } else {

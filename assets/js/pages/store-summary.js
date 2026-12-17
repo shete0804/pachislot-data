@@ -1,3 +1,4 @@
+// summary180: 既定180日・期間タブ・今の期間の表示・勝率先『n%(n勝/n日)』
 // 店ページの上部: 要約4タイルと小タブ。まとめの数字は基本直近180日(タブで切り替え)。
 // 強い機種・末尾の回数も期間(span)に合わせ「n%(n勝/n日)」の形で分母つきで出す
 import { isAnniversary, matchingPatterns } from '../events.js';
@@ -6,7 +7,7 @@ import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import {
-  avgHtml, card, sinceOf, spanName, table, value,
+  avgHtml, card, sinceOf, spanName, spanTabs, table, value,
 } from './store-parts.js';
 
 const TABS = [
@@ -98,7 +99,10 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     return { name: nameText(a.label), rate, ev: evidenceText(st.total_days, st.win_days) };
   };
   const topAim = aims.length ? aimInfo(aims[0]) : null;
+  // 期間タブと今の期間(押すと store.js が要約を作り直す)。4枚の上に1行ぶち抜きで置く
+  const periodRow = `<div class="summary-period" style="grid-column:1/-1;min-width:0">${spanTabs(span)}<p class="data-note">今の期間: ${spanText()}</p></div>`;
   return `<div class="summary-tiles">
+    ${periodRow}
     ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
     ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
     ${next && !member ? lockedNext : next
