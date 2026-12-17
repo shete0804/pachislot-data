@@ -21,10 +21,10 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
   if (DAIBAN_PAID_PERIODS.includes(p) && !isMember) {
     return card('data', 'daiban-cum', `${TITLE}(${p}日)`, chips(p, isMember)
       + table(head, [1, 2, 3].map(() => [locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))
-      + paywallBox(`${p}日の台番別累計を見る`));
+      + paywallBox(`${p}日の台番の詳細を見る`));
   }
   const list = days && Object.keys(days).length ? unitTotals(days, p) : [];
-  const actual = Object.keys(days || {}).sort().slice(-p).filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0).length; // units の無い日は数えない(表の日数と合わせる)
+  const actual = Object.keys(days || {}).sort().filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0).slice(-p).length; // units の無い日は数えない(表の日数と合わせる)
   const rows = list.map(({ unit, current }) => [
     nameText(unit), // 台番が欠けても「undefined」を出さない(store-dent.js と同じ「該当なし」)
     current.diffDays

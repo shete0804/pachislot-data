@@ -124,7 +124,7 @@ async function load(app, number) {
     if (recent) {
       const units = rows;
       if (units?.length) parts.push(summaryCard(units), machineCard(units, number), unitCard(units), chartCard(units), tailCard(units));
-      else parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表', '<p class="state">機種別の表・台番別の表: データなし</p>'));
+      else parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表', units === null ? '<p class="state">機種別の表・台番別の表を読み込めませんでした。時間をおいて開き直してください</p>' : '<p class="state">機種別の表・台番別の表: データなし</p>')); // 取得の失敗(null)を「データなし」(取得も補完もできない日)と同じ文にしない
     } else {
       // 古い日は「記録なし」ではなく、台番別の表を見られる範囲を伝える(仕様書 2026-12-14)
       parts.push(card('data', 'machines', '🎰 機種別の表・台番別の表',

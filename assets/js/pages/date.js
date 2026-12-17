@@ -222,7 +222,18 @@ app.insertAdjacentHTML('beforeend', `
 const conditionsBox = document.getElementById('conditions');
 const list = document.getElementById('list');
 
-const storeNumbers = fetchStoreNumbers();
+// 店番号の取得に失敗したら覚えない(「もう一度読み込む」で取り直せる。覚えたままだと失敗が続く)
+let storeNumbersPromise = null;
+function loadNumbers() {
+  if (!storeNumbersPromise) {
+    storeNumbersPromise = fetchStoreNumbers().catch((error) => {
+      storeNumbersPromise = null;
+      throw error;
+    });
+  }
+  return storeNumbersPromise;
+}
+loadNumbers().catch(() => {}); // 先読み。失敗は render 側で表示する
 const storesByPref = new Map();
 function loadStores(pref) {
   if (!storesByPref.has(pref)) {
@@ -349,7 +360,7 @@ async function render() {
       if (valued) t.last = valued;
       else if (!t.last && t.recent?.length) t.last = t.recent[0];
     });
-    const numbers = await storeNumbers;
+    const numbers = await loadNumbers();
     if (mine !== seq) return;
 
     // 下限: 前回の値が無い店は外す。記録が無い店は classic.html と同じく残す
