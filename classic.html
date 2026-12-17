@@ -1174,19 +1174,66 @@
             return (p + z * z / (2 * n) - z * Math.sqrt((p * (1 - p) + z * z / (4 * n)) / n)) / (1 + z * z / n);
         }
 
-        // 日数が少ない店は、順位づけの対象から外す。同じ一覧でいちばん日数が多い店の半分に満たない店は出さない
-        // （例: 4のつく日が1年で36回ある中で、2日分しかデータがない店）。
-        function enoughDays(rows) {
-            const max = Math.max(0, ...rows.map(r => r.total_days || 0));
-            return rows.filter(r => (r.total_days || 0) >= max / 2);
+        // データの抜けの店だけ順位から外す。開店が新しくて回数が少ない店(3回・4回分など)は外さない。
+        // 抜け = その店の最初の記録の日から最新のデータの日までに、条件に当たる日なのに記録(行)が無い日がある店。
+        // 最初の記録より前の日は数えない。pattern を省くと、期間内のすべての日が「当たる日」。
+        let dataLatestPromise = null;
+        function getDataLatest() {
+            if (!dataLatestPromise) {
+                dataLatestPromise = (async () => {
+                    const { data } = await sb.from('public_days_view').select('date').order('date', { ascending: false }).limit(1);
+                    return data && data[0] ? data[0].date : null;
+                })().catch(() => null);
+            }
+            return dataLatestPromise;
         }
 
-        function renderOverallRanking(sortBy) {
+        async function expectedDatesFor(periodDays, pattern) {
+            const latest = await getDataLatest() || shiftDateStr(dateToStr(new Date()), -1);
+            const out = [];
+            for (let i = periodDays - 1; i >= 0; i--) {
+                const ds = shiftDateStr(latest, -i);
+                if (!pattern || matchesEventDay(pattern, strToDate(ds))) out.push(ds);
+            }
+            return out;
+        }
+
+        // 判定できなかった(通信失敗など)店は、外さずに残す
+        async function storeHasGap(slug, expected) {
+            if (!expected.length) return false;
+            const view = daysViewName();
+            const [firstRes, rowsRes] = await Promise.all([
+                sb.from(view).select('date').eq('slug', slug).order('date', { ascending: true }).limit(1),
+                fetchAllPages(() => sb.from(view).select('date').eq('slug', slug).gte('date', expected[0]).order('date')),
+            ]);
+            if (firstRes.error || !firstRes.data || rowsRes.error) return false;
+            const first = firstRes.data[0] && firstRes.data[0].date;
+            if (!first) return false;
+            const have = new Set(rowsRes.data.map(r => r.date));
+            return expected.some(d => d >= first && !have.has(d));
+        }
+
+        // 並べ替え済みの rows の上から、抜けの無い店を n 店まで取る(上位だけ調べるので通信を増やしすぎない)
+        async function topWithoutGap(sortedRows, n, periodDays, pattern) {
+            const expected = await expectedDatesFor(periodDays, pattern);
+            const kept = [];
+            for (let i = 0; i < sortedRows.length && kept.length < n; i += 10) {
+                const chunk = sortedRows.slice(i, i + 10);
+                const gaps = await Promise.all(chunk.map(r => storeHasGap(r.slug, expected).catch(() => false)));
+                chunk.forEach((r, k) => { if (!gaps[k] && kept.length < n) kept.push(r); });
+            }
+            return kept;
+        }
+
+        let overallRankingToken = 0;
+        async function renderOverallRanking(sortBy) {
             document.getElementById('rankSortAvg').classList.toggle('off', sortBy !== 'avg');
             document.getElementById('rankSortWin').classList.toggle('off', sortBy !== 'win');
 
-            const sorted = [...enoughDays(overallRankingData)].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
-            const top10 = sorted.slice(0, 10);
+            const token = ++overallRankingToken;
+            const sorted = [...overallRankingData].sort((a, b) => sortBy === 'win' ? winScore(b) - winScore(a) : b.avg_diff - a.avg_diff);
+            const top10 = await topWithoutGap(sorted, 10, 30, null);
+            if (token !== overallRankingToken) return; // 切り替えが続いたら、古い結果は描かない
 
             const rows = top10.map((r, i) => rankCardHtml(i + 1, r.slug, r.name, r.ward, [
                 ...diffStatPairs(r),
@@ -1241,12 +1288,14 @@
                 return;
             }
             const data = results.flatMap(r => r || []);
-            // パターンごとに、日数が少ない店を外し、勝率の並び（日数を考慮）で上位3店にする
+            // パターンごとに、勝率の並び（日数を考慮）で、データの抜けの店を外した上位3店にする
             const byPattern = {};
-            COMMON_PATTERNS.forEach(p => {
-                const rows = rowsInPref(data).filter(r => r.pattern === p);
-                byPattern[p] = enoughDays(rows).sort((x, y) => winScore(y) - winScore(x)).slice(0, 3);
-            });
+            await Promise.all(COMMON_PATTERNS.map(async p => {
+                const rows = rowsInPref(data).filter(r => r.pattern === p).sort((x, y) => winScore(y) - winScore(x));
+                byPattern[p] = await topWithoutGap(rows, 3, 90, p);
+            }));
+            // 待っている間にエリアを切り替えたら、古い結果は描かない
+            if (ward !== (document.getElementById('rankingWard').value || null)) return;
             el.innerHTML = COMMON_PATTERNS.map(p => {
                 const rows = (byPattern[p] || []).map((r, i) => rankCardHtml(i + 1, r.slug, r.name, null, [
                     ...diffStatPairs(r),
@@ -1462,7 +1511,7 @@
                 if (!data) await new Promise(r => setTimeout(r, 1500));
             }
             // 平均差枚だけで選ぶと2日だけの店が1位になる。日数を考慮した勝率の並び(winScore)で1店を選ぶ
-            const top = data ? enoughDays(rowsInPref(data)).sort((x, y) => winScore(y) - winScore(x))[0] : null;
+            const top = data ? (await topWithoutGap(rowsInPref(data).sort((x, y) => winScore(y) - winScore(x)), 1, 365, pattern))[0] : null;
             if (!top) return;
             const [matched, recentMap] = await Promise.all([
                 fetchLatestMatchForStores([top.slug], (slug, dd) => matchesEventDay(pattern, dd)),
@@ -2692,7 +2741,7 @@
         // 直近1年の日別データから作る。日数が足りない値は出さない:
         //  - 全体は SUMMARY_MIN_DAYS 日未満なら、まとめごと出さない
         //  - 曜日・Nのつく日は、1グループが SUMMARY_GROUP_MIN_DAYS 日以上、かつ同じ区分で
-        //    いちばん日数が多いグループの半分以上(enoughDays と同じ考え方)のものだけ候補にする
+        //    いちばん日数が多いグループの半分以上のものだけ候補にする
         //  - 狙い目は、全体の勝率より SUMMARY_EDGE_POINTS ポイント以上高いものだけ
         const SUMMARY_PERIOD_DAYS = 365;
         const SUMMARY_MIN_DAYS = 30;
@@ -2887,10 +2936,15 @@
                 panel.innerHTML = '<p style="text-align:center;color:#999;">読み込みに失敗しました。もう一度押してください</p>';
                 return;
             }
-            // 見ている店自身は比較相手に出さない。同じ県の店だけ、日数が少なすぎる店は外す
+            // 見ている店自身は比較相手に出さない。同じ県の店だけ、データの抜けの店は外す(勝率順・平均差枚順それぞれの上位10店を調べる)
             const selfSlug = storeCalendarState.slug;
             const pref = storesBySlug[selfSlug]?.pref || currentPref;
-            recentCompareData = enoughDays(rowsInPref(data, pref).filter(r => r.slug !== selfSlug));
+            const cand = rowsInPref(data, pref).filter(r => r.slug !== selfSlug);
+            const [byWinTop, byAvgTop] = await Promise.all([
+                topWithoutGap([...cand].sort((a, b) => winScore(b) - winScore(a)), 10, 30, null),
+                topWithoutGap([...cand].sort((a, b) => b.avg_diff - a.avg_diff), 10, 30, null),
+            ]);
+            recentCompareData = [...new Set([...byWinTop, ...byAvgTop])];
             renderRecentCompare('win');
         }
 

@@ -21,8 +21,8 @@ export function strengthGrade(wins, total, kind = 'event') {
   return 'SABCD'[i < 0 ? 4 : i];
 }
 
-// 日数がいちばん多い店の半分に満たない店は順位に入れない
-export function enoughDays(rows) {
-  const max = Math.max(0, ...rows.map((r) => r.total_days || 0));
-  return rows.filter((r) => (r.total_days || 0) >= max / 2);
+// データ抜け(gap.js の findGap の結果 hasGap)の店だけ順位から外す。回数が少ないだけの店は残す。
+// gapOf(row) は findGap の結果を返す(省略時は row.gap)。
+export function withoutGap(rows, gapOf = (r) => r.gap) {
+  return rows.filter((r) => !gapOf(r)?.hasGap);
 }

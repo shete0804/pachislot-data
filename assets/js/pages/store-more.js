@@ -7,7 +7,7 @@ import { escapeHtml, NO_DATA, signedMai, slashDate, toISODate, toMMDD } from '..
 import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
-import { enoughDays, winScore } from '../rank.js';
+import { withoutGap, winScore } from '../rank.js';
 import { MARK_SPLIT, markChip } from './store-summary.js';
 import {
   average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
@@ -403,9 +403,10 @@ function winRateCell(r, prefix) {
   return `${prefix}${Math.round(Number(r.win_rate))}%`;
 }
 
-export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort) {
+// gaps: 店(slug)→gap.js の findGap の結果の Map(省略可。行に r.gap があればそれも使う)
+export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort, gaps = new Map()) {
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
-  const rows = enoughDays(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)));
+  const rows = withoutGap(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)), (r) => gaps.get(r.slug) || r.gap);
   if (sort === 'win') rows.sort((a, b) => winScore(b) - winScore(a));
   const sorts = [['win', '勝率順'], ['avg', '平均差枚順']]
     .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
