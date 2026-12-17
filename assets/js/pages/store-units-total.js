@@ -255,7 +255,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
       // 仕様書 C・A-4: 台番×日付末尾・特定日×台番末尾は、グラフ表示でも棒つきで見られるようにする(表表示と同じ中身)
       + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + tailDayBlock(days, tailCond, eventDays));
   }
-  return card('data', 'unit-totals', `${TITLE}(${ORDERS[order]})`, controls + (lockBody ?? note + (rows.length
+  return card('data', 'unit-totals', `${TITLE}(${order === 'value' ? `${METRICS[metric]}順` : ORDERS[order]})`, controls + (lockBody ?? note + (rows.length
     ? table(['台番', METRICS[metric], '機種'], rows)
     : '<p class="state">台番ごとのデータがありません</p>') + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + (lockBody ? '' : tailDayBlock(days, tailCond, eventDays))));
 }
