@@ -35,13 +35,14 @@ export async function fetchHiddenCount(number) {
 
 // 会員でない人の表示。件数と「登録より強いか」だけは本当の値、日の名前と数字はダミー
 export function lockedHiddenCard(counts) {
-  const [count, stronger] = counts || [0, 0];
-  if (!Number.isFinite(Number(count)) || !(Number(count) > 0)) return '';
+  const [rawCount, stronger] = Array.isArray(counts) ? counts : [0, 0];
+  const count = Math.floor(Number(rawCount));
+  if (!Number.isFinite(count) || !(count > 0)) return '';
   const dummy = [locked('██████', '', ''), locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', '')];
   return card('event', 'hidden-days', TITLE,
     `<p class="state">登録された特定日のほかに、店の他の日より強い日が${count}件あります${
       stronger ? '(登録された特定日より強い日を含む)' : ''}</p>`
-    + table(HEAD, Array.from({ length: count }, () => dummy))
+    + table(HEAD, Array.from({ length: Math.min(count, 5) }, () => dummy)) // ダミー行は最大5行(件数が大きくても画面を伸ばさない)
     + paywallBox('強い日と数字を見る'));
 }
 

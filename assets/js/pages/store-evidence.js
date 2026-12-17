@@ -94,7 +94,7 @@ export function evidenceCard(full, store) {
 export function lockedEvidenceCard(counts, store) {
   if (!counts?.length) return '';
   const dummy = [locked('██████', '', ''), locked('+███', '枚'), locked('-███', '枚', 'minus'), locked('██', '%', ''), locked('█', '回', '')];
-  const rows = ordered(counts, store).map(({ item: [label, md, ud], next }) => {
+  const rows = ordered(counts.filter(Array.isArray), store).map(({ item: [label, md, ud], next }) => { // 配列でない行(オブジェクト等)は分割代入で落ちるので外す
     const times = [md ? `機種${md}回` : '', ud ? `台番${ud}回` : ''].filter(Boolean).join('・');
     return `${heading(label, next, times ? ` 過去${times}` : '')}${table(MACHINE_HEAD, [dummy, dummy])}`;
   });

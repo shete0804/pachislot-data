@@ -30,7 +30,7 @@ export function lockedNewMachineCard(counts) {
 }
 
 const rate = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Math.round(Number(v))}%`);
-const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`);
+const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `<span class="${Math.round(Number(v)) >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`); // -0.4 は「±0枚」と出るので赤にしない
 
 // 勝率の書き方(仕様書 A-2)「n%(n勝/n台)」。勝ち台数(w)と延べ台数(n)がデータにあるときだけ括弧を付ける(新台は台数ベースなので分母は台)
 const rateWith = (v, w, n) => (rate(v) !== '該当なし' && Number.isFinite(Number(w)) && Number(n) > 0 && w !== null && w !== '' ? `${rate(v)}<small>(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));

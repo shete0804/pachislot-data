@@ -258,7 +258,8 @@ function syncDayNav() {
 
 // 日別の1店ぶん。並べ替えている数字を大きく、ほかの数字を札にする。値が無い店には順位を付けない
 function dayCard({ row, store, rank }, option, numbers) {
-  const g = row.avg_g == null || row.avg_g === '' || !Number.isFinite(Number(row.avg_g)) ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
+  // 0G以下は未取得と同じ扱い(直近30日の札 workPills と同じ。「0G」と出さない)
+  const g = row.avg_g == null || row.avg_g === '' || !Number.isFinite(Number(row.avg_g)) || Number(row.avg_g) <= 0 ? '該当なし' : `${Number(row.avg_g).toLocaleString('ja-JP')}G`;
   const diff = signedMai(row.avg_diff); // 値が無い・数でないときは signedMai が「該当なし」を返す
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
   const rate = row.win_rate == null || row.win_rate === '' || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;

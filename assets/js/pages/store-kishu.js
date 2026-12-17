@@ -76,7 +76,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
   const monthNo = Number(String(data?.month ?? '').slice(5));
   if (data && Number.isFinite(monthNo) && monthNo > 0) {
-    content = `<h3 class="data-sub">${monthNo}月の平均差枚が高い順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
+    content = `<h3 class="data-sub">${monthNo}月の平均差枚順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
       rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">該当なし</p>'}`;
   }
   return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full ? '' : paywallBox('4機種目以降の月間累計を見る')));
@@ -100,7 +100,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   const maxAbs = Math.max(1, ...list.map((m) => Math.abs(m.per)));
   const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
   const body = list.length
-    ? `<h3 class="data-sub">平均差枚が高い順${full ? '' : '・台数の多い3機種は無料'}（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
+    ? `<h3 class="data-sub">平均差枚順${full ? '' : '・台数の多い3機種は無料'}（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
       nameText(m.name), `${colored(m.per)}${bar(m.per)}`, gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
     : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',
@@ -204,7 +204,7 @@ function body(top, cond, period, all) {
     // 機種名が欠けても空欄にしない(仕様書 A-3)
     nameText(machine), `${colored(diff)}${bar(diff)}`, gText(g), countText(units, '台'),
   ]);
-  return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚が高い順・') || '（平均差枚が高い順）'}` : `上位3機種は無料${daysPart(hit.days)}`}</h3>${
+  return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚順・') || '（平均差枚順）'}` : `上位3機種は無料${daysPart(hit.days)}`}</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;
 }
 
