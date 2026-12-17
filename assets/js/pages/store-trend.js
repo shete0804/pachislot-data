@@ -24,10 +24,10 @@ const SECTIONS = [
 const row = (label, width, text) => `<li><span>${label}</span><i><b style="width:${width}%"></b></i><em>${text}</em></li>`;
 
 function bars(recs) {
-  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率<small>(プラスの日 ÷ 日数)</small></h3><ul class="trend-bars">${
+  return SECTIONS.map(([title, groups]) => `<h3 class="data-sub">${title}ごとの勝率<small>(平均差枚がプラスの日 ÷ 日数。差枚が取れていない日は数えない)</small></h3><ul class="trend-bars">${
     groups.map(([label, test]) => {
       const hit = recs.filter((r) => test(r.day));
-      if (!hit.length) return row(label, 0, '該当なし');
+      if (!hit.length) return row(label, 0, 'データなし');
       const wins = hit.filter((r) => r.win).length;
       const rate = Math.round((100 * wins) / hit.length);
       return row(label, rate, `${rate}%<small>(${wins}勝/${hit.length}日)</small>`);
