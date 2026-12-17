@@ -90,6 +90,7 @@ function renderNav(active) {
 }
 const goOffset = (offset) => {
   const o = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, offset));
+  if (!Number.isFinite(o) || o === currentTab().offset) return; // 同じ日の入力欄を押しただけで一覧を読み直さない
   const t = TABS.find((x) => x.key !== 'calendar' && x.offset === o);
   history.replaceState(null, '', t ? `#${t.key}` : `#d/${o}`);
   render();
