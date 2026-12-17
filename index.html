@@ -52,5 +52,25 @@
 </main>
 <script type="module" src="assets/js/nav.js"></script>
 <script type="module" src="assets/js/pages/home.js"></script>
+<script>
+setTimeout(function () {
+  var app = document.getElementById('app');
+  if (!app || app.querySelector('.sub-tabs') || document.getElementById('boot-retry')) return;
+  var box = document.createElement('div');
+  box.className = 'boot-fail';
+  box.style.cssText = 'padding:16px;text-align:center';
+  var p = document.createElement('p');
+  p.textContent = '読み込めませんでした';
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'boot-retry';
+  b.textContent = '再読み込み';
+  b.style.cssText = 'padding:10px 20px;font-size:16px';
+  b.addEventListener('click', function () { location.reload(); });
+  box.appendChild(p);
+  box.appendChild(b);
+  app.appendChild(box);
+}, 5000);
+</script>
 </body>
 </html>
