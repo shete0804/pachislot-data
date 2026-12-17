@@ -122,6 +122,8 @@ export function latestDayList(list) {
     const label = toISODate(yesterday) === date ? `昨日 ${dayLabel(when)}` : `最新 ${dayLabel(when)}`;
     const bySlug = new Map(stores.map((s) => [s.slug, s]));
     const items = rows.filter((r) => bySlug.has(r.slug)).map((r) => ({ row: r, store: bySlug.get(r.slug) }));
+    const inRows = new Set(rows.map((r) => r.slug));
+    const missing = stores.filter((s) => !inRows.has(s.slug)); // その日の記録が無い店(未取得)は、並び替えを問わず「データなし」で下にまとめる
     if (!items.length) {
       list.innerHTML = `<h2 class="list-title">${label}の結果</h2><p class="state">${escapeHtml(pref)}の${label}のデータがありません</p>`;
       return;
@@ -167,7 +169,10 @@ export function latestDayList(list) {
       const withValue = sorted.filter((item) => get(item) != null);
       const noValue = sorted.filter((item) => get(item) == null);
       moreList(cardsBox, withValue, (item) => card(item, numbers, key, pref, withValue.length, peak));
-      cardsBox.append(...noDataBox(noValue.map((i) => i.store.name)));
+      cardsBox.append(...noDataBox([
+        ...noValue.map((i) => ({ name: i.store.name, noData: !okNum(i.row.avg_diff) })),
+        ...missing.map((s) => ({ name: s.name, noData: true })),
+      ]));
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-sort]');
