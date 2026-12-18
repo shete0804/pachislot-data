@@ -74,7 +74,7 @@ async function loadDayStats(stores, dates, onEach, pref) {
   const days = all[pref] && typeof all[pref] === 'object' ? all[pref] : {}; // 県ごと { 'YYYY-MM-DD': [平均差枚, 直近差枚] }
   const nd = new Date();
   const today = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate());
-  const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
+  const num = (x) => ((typeof x === 'number' || (typeof x === 'string' && x.trim() !== '')) && Number.isFinite(Number(x)) ? Number(x) : null); // 空白・真偽値・配列を0にしない
   for (const date of dates) {
     const iso = toISODate(date);
     const v = days[iso];
