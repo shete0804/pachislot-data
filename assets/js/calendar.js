@@ -73,18 +73,20 @@ function loadDayStat(stores, date, closed, pref) {
   // 県ごとに分ける(県を切り替えても前の県の数字を出さない)。日をまたぐと「昨日以前」の扱いが変わるので、その区別も入れる
   const key = `${pref}|${iso}|${date < new Date(nowDay.getFullYear(), nowDay.getMonth(), nowDay.getDate()) ? 'p' : 'f'}`;
   if (!dayLoads.has(key)) {
-    const datePatterns = patternsForDate(date);
-    const targets = stores.filter((s) => !closed.has(s.slug)).map((s) => ({
-      store: s, anniv: isAnniversary(s, date), patterns: isAnniversary(s, date) ? matchingPatterns(s.event_days, date) : datePatterns,
-    }));
+    // 日の画面(daylist.js)と同じ: 店×その日の全条件の行。周年の店は周年の行。1行の条件は1つ(rowCond)
+    // rankByLast は店(slug)ごとに1行の作りなので、条件ごとに行の組を作って別々に集計し、あとで合わせる
+    const open = stores.filter((s) => !closed.has(s.slug));
+    const groups = [open.filter((s) => isAnniversary(s, date)).map((s) => ({ store: s, anniv: true, patterns: matchingPatterns(s.event_days, date), rowCond: null }))];
+    patternsForDate(date).forEach((c) => groups.push(open.filter((s) => !isAnniversary(s, date)).map((s) => ({ store: s, anniv: false, patterns: [c], rowCond: c }))));
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     // 日の画面(daylist.js loadDay)と同じ: 昨日以前の日はその日を含める(起点を翌日にする)。今日以降は今まで通り
     const isPast = date < today;
     const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
     const annivDates = pastAnniversaryDates(date);
-    targets.forEach((t) => { t.pastDates = t.anniv ? (isPast ? [iso, ...annivDates] : annivDates) : pastPatternDates(t.patterns, baseDate, 6); });
-    dayLoads.set(key, rankByLast(targets, baseDate).then((ranked) => {
+    groups.forEach((g) => g.forEach((t) => { t.pastDates = t.anniv ? (isPast ? [iso, ...annivDates] : annivDates) : pastPatternDates([t.rowCond], baseDate, 6); }));
+    dayLoads.set(key, Promise.all(groups.filter((g) => g.length).map((g) => rankByLast(g, baseDate))).then((lists) => {
+      const ranked = lists.flat(); // 店×全条件の行(1位の行は下で平均差枚の最高から選ぶ)
       // 日の画面(loadDay)と同じ: その日の差枚が無い店は古い日で代用せず「データなし」にして順位から外す
       if (isPast) {
         ranked.forEach((t) => { t.noData = !(t.last && t.last.date === iso && Number.isFinite(Number(t.last.avg_diff)) && t.last.avg_diff !== null); });

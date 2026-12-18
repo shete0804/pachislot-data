@@ -10,17 +10,22 @@ const V2_URL = new URL('../../', import.meta.url);
 const RECENT = 6; // 会員のカードに出す回数(周年は年数)
 
 // 記録のうち、店ごとにいちばん新しい1件(wanted はその店が見たい日付の集まり)
-function latestBySlug(rows, wanted) {
+// 行の識別子: 店×その行の条件(同じ店が条件違いで複数行出る)
+export const rowKey = (t) => `${t.store.slug}|${t.rowCond}`;
+function latestByRow(rows, targets, wanted) {
   // 差枚の値がある行を優先(計算上の前回の日が値なし・未反映なら、値のあるいちばん新しい同条件の日で出す)。
   // 値のある行が1つも無い店だけ、値なしの最新行を残す。カードの日付は t.last.date(実際に出す日)
   const hasVal = (r) => r.avg_diff !== null && r.avg_diff !== undefined && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff));
   const out = new Map();
-  for (const row of rows) {
-    if (!wanted.get(row.slug)?.has(row.date)) continue;
-    const cur = out.get(row.slug);
-    if (!cur) { out.set(row.slug, row); continue; }
-    const better = hasVal(row) !== hasVal(cur) ? hasVal(row) : cur.date < row.date;
-    if (better) out.set(row.slug, row);
+  for (const t of targets) {
+    const k = rowKey(t);
+    for (const row of rows) {
+      if (row.slug !== t.store.slug || !wanted.get(k)?.has(row.date)) continue;
+      const cur = out.get(k);
+      if (!cur) { out.set(k, row); continue; }
+      const better = hasVal(row) !== hasVal(cur) ? hasVal(row) : cur.date < row.date;
+      if (better) out.set(k, row);
+    }
   }
   return out;
 }
@@ -43,9 +48,11 @@ async function fetchOpenStores(pref) {
 async function loadDay(pref, date) {
   const stores = await fetchOpenStores(pref);
   // 閉店でない地域の全店を数える(店の event_days では絞らない)。周年の店だけ周年日で集計
-  const datePatterns = patternsForDate(date);
-  const targets = stores
-    .map((s) => ({ store: s, anniv: isAnniversary(s, date), patterns: isAnniversary(s, date) ? matchingPatterns(s.event_days, date) : datePatterns }));
+  // 全店×その日の全条件(周年を除く)で行を作る。周年の店は周年の行だけ。1行の条件(rowCond)は1つ
+  const conds = patternsForDate(date);
+  const targets = stores.flatMap((s) => (isAnniversary(s, date)
+    ? [{ store: s, anniv: true, rowCond: '周年', cardCond: '周年', patterns: ['周年'] }]
+    : conds.map((c) => ({ store: s, anniv: false, rowCond: c, cardCond: c, patterns: [c] }))));
 
   // 周年の店は前回の周年日、特定日だけの店は直近の同じ特定日を見る
   const annivDates = pastAnniversaryDates(date);
@@ -57,7 +64,7 @@ async function loadDay(pref, date) {
   const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
   const dayIso = toISODate(date);
   targets.forEach((t) => {
-    t.pastDates = t.anniv ? (isPast ? [dayIso, ...annivDates] : annivDates) : pastPatternDates(t.patterns, baseDate, RECENT);
+    t.pastDates = t.anniv ? (isPast ? [dayIso, ...annivDates] : annivDates) : pastPatternDates([t.rowCond], baseDate, RECENT); // その行の条件の日だけ
   });
   const ranked = await rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
   if (isPast) {
@@ -69,33 +76,34 @@ async function loadDay(pref, date) {
 
 // targets: [{ store, anniv, pastDates[] }]。pastDates の中でいちばん新しい記録を last に入れ、強い順に並べる
 export async function rankByLast(targets, baseDate = new Date()) {
-  const wanted = new Map(targets.map((t) => [t.store.slug, new Set(t.pastDates)]));
+  targets.forEach((t) => { if (!t.rowCond) t.rowCond = t.anniv ? '周年' : (t.patterns?.[0] || ''); });
+  const wanted = new Map(targets.map((t) => [rowKey(t), new Set(t.pastDates)]));
   // 直近6回分も同じ読み込みで取る。特定日は今日より前の6回(周年は pastDates が全年)
-  const recentDates = new Map(targets.map((t) => [t.store.slug,
-    t.anniv ? t.pastDates : pastPatternDates(t.patterns, baseDate, RECENT * 3)])); // 差枚が空の日を飛ばして直近6回に届くよう、多めに読む
+  const recentDates = new Map(targets.map((t) => [rowKey(t),
+    t.anniv ? t.pastDates : pastPatternDates([t.rowCond], baseDate, RECENT * 3)])); // 差枚が空の日を飛ばして直近6回に届くよう、多めに読む
   const query = (group) => fetchDays(
     group.map((t) => t.store.slug),
-    [...new Set(group.flatMap((t) => [...t.pastDates, ...(recentDates.get(t.store.slug) || [])]))],
+    [...new Set(group.flatMap((t) => [...t.pastDates, ...(recentDates.get(rowKey(t)) || [])]))],
   );
   const rows = (await Promise.all([query(targets.filter((t) => t.anniv)), query(targets.filter((t) => !t.anniv))])).flat();
-  const latest = latestBySlug(rows, wanted);
+  const latest = latestByRow(rows, targets, wanted);
 
   // 差枚の多い順 → 値が無い → 記録なし。同じ組の中は周年が先
   const key = (t) => {
-    const rec = latest.get(t.store.slug);
+    const rec = latest.get(rowKey(t));
     if (!rec) return -Infinity;
     // NaN・数でない値は「値なし」と同じ扱い(比較が NaN になって並びが崩れない)
     return Number.isFinite(Number(rec.avg_diff)) && rec.avg_diff !== null && rec.avg_diff !== '' ? Number(rec.avg_diff) : -Number.MAX_SAFE_INTEGER;
   };
-  targets.forEach((t) => { t.last = latest.get(t.store.slug); });
+  targets.forEach((t) => { t.last = latest.get(rowKey(t)); });
   // 抜け判定: 店の最初の記録の日から昨日までの間に、当たる日なのに数字が無い日(途中の欠落)。回数が少ないだけは抜けにしない
   targets.forEach((t) => {
-    const mine = rows.filter((r) => r.slug === t.store.slug);
+    const mine = rows.filter((r) => r.slug === t.store.slug); // 店の最初の記録日は店全体で見る
     t.gap = findGap(t.pastDates, mine, firstDateOf(mine));
   });
   targets.forEach((t) => {
-    const dates = new Set(recentDates.get(t.store.slug));
-    // 差枚が入っている日だけを、新しい順に直近6回
+    const dates = new Set(recentDates.get(rowKey(t)));
+    // その行の条件の日で、差枚が入っている日だけを、新しい順に直近6回
     t.recent = rows.filter((r) => r.slug === t.store.slug && dates.has(r.date) && finiteOrNull(r.avg_diff) != null)
       .sort((a, b) => b.date.localeCompare(a.date)).slice(0, RECENT);
   });
@@ -113,7 +121,7 @@ async function loadWeek(pref, from) {
     const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
     const pastDates = pastAnniversaryDates(date);
     stores.filter((s) => isAnniversary(s, date)).forEach((store) => targets.push({
-      store, date, pastDates, anniv: true, patterns: matchingPatterns(store.event_days, date),
+      store, date, pastDates, anniv: true, rowCond: '周年', patterns: matchingPatterns(store.event_days, date),
     }));
   }
   return rankByLast(targets);
@@ -204,13 +212,13 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? '周年日' : (patternsForDate(date)[1] || '特定日'), // 見出しは1つだけ(周年日=「周年日」、特定日=探している日付の条件1つ)
+    title: t.anniv ? '周年日' : (t.rowCond || '特定日'), // 見出しはその行の条件1つ(6回・前回・勝率もこの条件の日だけ)
     chips: [],
     name: t.store.name,
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
     rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
-    lastLabel: lastLabelFor(t),
+    lastLabel: t.anniv ? lastLabelFor(t) : `前回の${t.rowCond}`,
     figure: figureFor(t, sortKey, barMax) ?? undefined,
     barMax,
     last: t.last,

@@ -7,7 +7,7 @@ import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import {
-  avgHtml, card, sinceOf, spanName, spanTabs, table, value,
+  avgHtml, card, sinceOf, spanName, table, value,
 } from './store-parts.js';
 
 const TABS = [
@@ -59,17 +59,10 @@ export function bestCounts(report, period = 180) {
 // 強い末尾のランク: 日数に対して出た割合で決める(S 10%以上・A 6%以上・B 4%以上)。2026-12-10
 const tailGrade = (n, days) => { if (!(days > 0) || !Number.isFinite(Number(n))) return ''; const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : ''; };
 
-// 回数の行の書き方: 『n%(n勝/n日)』(2026-12-13 決定。「n回中n回プラス」は廃止)。引数は(日数, 勝ち日数, 勝率)
+// 回数の行の書き方: 『n%(n勝/n日)』(2026-12-13 決定。旧表記は廃止)。引数は(日数, 勝ち日数, 勝率)
 const timesText = (n, w, rate) => `${rate}%(${w}勝/${n}日)`;
 // タイルの根拠1行は『(n勝/n日)』のみ。大きい答えの%をもう一度書かない(T1016)
 const evidenceText = (n, w) => `(${w}勝/${n}日)`;
-// 普段(ある末尾が偶然に強い末尾へ入る割合)。全店の実測で約1.1%。ここを変えると倍率も変わる(根拠: team/out/card_rank_1216.md)
-const TAIL_BASE_PCT = 1.1;
-const tailBaseText = (n, days) => {
-  if (!(days > 0) || !Number.isFinite(Number(n))) return '';
-  const times = Math.round(n / days * 100 / TAIL_BASE_PCT);
-  return `<span class="tile__line">普段は約${Math.round(TAIL_BASE_PCT)}%・約${times}倍</span>`;
-};
 
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員は題『次の狙い目(有料)』+答え『有料』の鍵(伏せ字は出さない)
 const aheadText = (ahead) => (ahead === 0 ? '今日' : Number.isFinite(Number(ahead)) && ahead !== null && ahead !== '' ? `あと${ahead}日` : '該当なし');
@@ -100,7 +93,10 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
   };
   const topAim = aims.length ? aimInfo(aims[0]) : null;
   // 期間タブと今の期間(押すと store.js が要約を作り直す)。4枚の上に1行ぶち抜きで置く
-  const periodRow = `<div class="summary-period" style="grid-column:1/-1;min-width:0">${spanTabs(span)}<p class="data-note">今の期間: ${spanText()}</p></div>`;
+  // T1797: 上の4枚だけの期間。ページ全体の期間に見えないよう、小さいボタン・見出し・区切り線で分ける
+  const TILE_SPANS = [30, 90, 180, 365, 'all'];
+  const periodRow = `<div class="summary-period" style="grid-column:1/-1;min-width:0"><p class="tile-period__title">上の4つのカードの期間</p><div class="tile-period" role="group" aria-label="上の4つのカードの期間">${TILE_SPANS
+    .map((n) => `<button type="button" class="tile-period__btn" data-tile-span="${n}" aria-pressed="${n === span}">${spanName(n)}</button>`).join('')}</div></div>`;
   return `<div class="summary-tiles">
     ${periodRow}
     ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
@@ -109,7 +105,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails, ta
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${nameText(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`${gradeBadge(tailGrade(tail[1], tailDays))}<span class="tile__line">${evidenceText(tailDays, tail[1])}</span>${tailGrade(tail[1], tailDays) ? tailBaseText(tail[1], tailDays) : ''}` : '')}
+    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${gradeBadge(tailGrade(tail[1], tailDays))}${evidenceText(tailDays, tail[1])}</span>` : '')}
   </div>`;
 }
 

@@ -41,6 +41,14 @@ import { evidenceCard, fetchEvidenceCount, lockedEvidenceCard } from './store-ev
 
 const RECENT_DAYS = DEFAULT_SPAN; // まとめの基本期間(180日)。県平均との比較・状態バッジもこの期間
 const LIST_ROWS = 30;
+// T1797: 上の4カードの期間ボタン用のCSS(HTMLを触らずここで読み込む)
+if (typeof document !== 'undefined' && !document.querySelector('link[data-store-period]')) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL('../../css/store_period.css', import.meta.url).href;
+  link.dataset.storePeriod = '1';
+  document.head.append(link);
+}
 const COUNT_OPTIONS = [3, 6, 12, 24, 50];
 const toPeriod = (v) => (v === 'all' ? v : Number(v));
 
@@ -363,14 +371,16 @@ async function load(box) {
   // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
   const infoCards = [...app.querySelectorAll(':scope > .card[data-card]')];
   // まとめの期間(基本180日)。タブで切り替えると、要約・まとめ・数字・成績の4か所を作り直す
-  let span = member ? DEFAULT_SPAN : 30; // 2026-12-15 決定: 未課金の既定は30日、会員は180日
-  const spanBest = () => bestCounts(report, span);
+  // T1797: ページ全体(日別データ・各一覧)の期間は全期間が初期。上の4カードだけ別の期間(初期90日)を持つ
+  let span = 'all';
+  let tileSpan = 90;
+  const spanBest = () => bestCounts(report, tileSpan);
   const tiles = () => {
-    const inSpan = days.filter((r) => r.date >= sinceOf(span) && value(r) !== null);
+    const inSpan = days.filter((r) => r.date >= sinceOf(tileSpan) && value(r) !== null);
     const spanWins = inSpan.filter((r) => value(r) > 0).length;
     return summaryTiles({
       store, winRate: inSpan.length ? Math.round((spanWins / inSpan.length) * 100) : null, wins: spanWins, total: inSpan.length,
-      aims: bestAims(days, span), tails: spanBest().tails, tailDays: spanBest().days, span,
+      aims: bestAims(days, tileSpan), tails: spanBest().tails, tailDays: spanBest().days, span: tileSpan,
       // 次の狙い目のランク。周年は「周年」、特定日は表記(7のつく日など)で引く
       grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),
     });
@@ -468,10 +478,12 @@ async function load(box) {
     if (!button) return;
     const { tab, weeks, compare, sort, period, dist: distPeriod, kishuCond: cond, kishuPeriod: kSpan } = button.dataset;
     const { totalPeriod: totalSpan } = button.dataset;
-    const { rateMachine: machine, ratePeriod: rateSpan, cut, span: pickedSpan } = button.dataset;
-    if (pickedSpan) {
-      span = toSpan(pickedSpan);
+    const { rateMachine: machine, ratePeriod: rateSpan, cut, span: pickedSpan, tileSpan: pickedTile } = button.dataset;
+    if (pickedTile) {
+      tileSpan = toSpan(pickedTile);
       box.querySelector('.summary-tiles').outerHTML = tiles();
+    } else if (pickedSpan) {
+      span = toSpan(pickedSpan);
       for (const [id, html] of [['#year', yearCard(days, span)], ['#recent', recentCard(days, span)]]) {
         const old = box.querySelector(id);
         if (old && html) old.outerHTML = html;

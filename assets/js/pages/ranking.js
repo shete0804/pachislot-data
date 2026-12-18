@@ -60,7 +60,7 @@ let peak = 1000; // 棒の端: 表示中の一覧の最大値(マイナス含む
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
 const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
-// 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(0・50%の目印つき)
+// 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(勝率の黒い線は左端0%だけ。50%の目印は付けない=card.css)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, rateOf(r) == null ? '' : `${r.win_days}勝/${r.total_days}日`, barHtml('rate', rateOf(r))); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
 const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number(r.total_days) > 0 && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), peak)); // 日数が欠けても「undefined日」を出さない
@@ -174,7 +174,7 @@ const TABS = [
   },
   {
     key: 'pattern',
-    label: 'パターン別',
+    label: '日付パターン別',
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
@@ -182,7 +182,7 @@ const TABS = [
       order: byWin,
       range: (days) => patternRange(pattern, days),
       title: `${pattern.title}の強い店`,
-      sub: '日付のパターン別(Nのつく日など)・勝率が高い順(データ抜けの店は除く)',
+      sub: '勝率が高い順(データ抜けの店は除く)',
       card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
     }),
   },

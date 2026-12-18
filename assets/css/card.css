@@ -1222,3 +1222,24 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .mark-chip--green { background: #2e7d32; color: #fff; }
 .mark-chip--yellow { background: #ffd54f; color: #4a3800; }
 .mark-chip--blue { background: #1565c0; color: #fff; }
+
+/* T1798 色数と枠を減らす(2026-12-18)。経緯は team/out/card_color_reason.md。
+   色: 上の小タブは4色→1色(青系 event)、出玉の小タブも同じ色、帯の event/data は中立(soft)。強調は周年(anniv)と有料(pay)だけ残す。
+   枠: カードの太い黒3pxを細い灰1pxに、上の4枚と小タブの枠・影を細く */
+:root { --t1798-reduced: 1; } /* 検査用の目印(コメントは検査で除かれるため) */
+.card { border: 1px solid var(--line, #ccc); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.card__band--event, .card__band--data { background: var(--soft); color: var(--ink); }
+.store-tabs[role="tablist"] button:nth-child(4n+1),
+.store-tabs[role="tablist"] button:nth-child(4n+2),
+.store-tabs[role="tablist"] button:nth-child(4n+3),
+.store-tabs[role="tablist"] button:nth-child(4n) { --tab-ink: var(--event-ink); --tab-bg: var(--event-bg); }
+.store-tabs[role="tablist"] button { border-width: 1px; }
+.store-tabs[role="tablist"] button[aria-selected="true"],
+.store-tabs:not(.cuts) button[aria-selected="true"] { box-shadow: none; }
+.store-tabs.cuts button { border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
+.store-tabs.cuts button[aria-selected="true"] { background: var(--event-ink); color: #fff; }
+.summary-tiles .tile,
+.summary-tiles .tile[data-tile="next"],
+.summary-tiles .tile[data-tile="rate"],
+.summary-tiles .tile[data-tile="weekday"],
+.summary-tiles .tile[data-tile="tail"] { border-width: 1px; box-shadow: none; }
