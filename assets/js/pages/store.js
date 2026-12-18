@@ -447,8 +447,8 @@ async function load(box) {
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));
     fill('daiban', cutTabs([
-      ['units', '総合', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['tails', '末尾', tailCard(report)],
+      ['units', '総合', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));

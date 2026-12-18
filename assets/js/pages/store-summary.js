@@ -11,7 +11,8 @@ import {
 } from './store-parts.js';
 
 const TABS = [
-  ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['daiban', '台番・<span>末尾</span>'], ['trend', '傾向'],
+  // 利用者の決まり(2026-12-18): 末尾の傾向(台番・末尾)を一番上、優秀機種(機種)の記事より先に置く。画面の文字は変えず順番だけ
+  ['daiban', '台番・<span>末尾</span>'], ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['trend', '傾向'],
 ];
 
 // 今日から先で最初の周年日か特定日
@@ -67,7 +68,7 @@ const evidenceText = (n, w) => `(${w}勝/${n}日)`;
 // 次の狙い目の書き方(タイルとまとめで共通)。0日後は『今日』、未会員は題『次の狙い目(有料)』+答え『有料』の鍵(伏せ字は出さない)
 const aheadText = (ahead) => (ahead === 0 ? '今日' : Number.isFinite(Number(ahead)) && ahead !== null && ahead !== '' ? `あと${ahead}日` : '該当なし');
 
-export function summaryTiles({ store, winRate, wins, total, aims = [], tails, tailDays, span, grades = {} }) {
+export function summaryTiles({ store, winRate, wins, total, aims = [], tails = [], tailDays, span, grades = {} }) {
   // 上から: 項目名(小さめの太字) → 値(いちばん大きく) → 内訳(小さく)。値が複数のときは、名前を大きく・数字は下に小さく
   const tile = (key, tab, label, num, sub) => `<button type="button" class="tile" data-tile="${key}" data-tab="${tab}"${key === 'tail' ? ' data-open-cut="matrix"' : ''}>
     <small class="tile__label">${label}</small><b class="tile__value">${num}</b><span class="tile__sub">${sub || '&nbsp;'}</span></button>`;
