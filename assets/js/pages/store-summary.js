@@ -237,6 +237,7 @@ const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差�
 // (前回1回分の差枚は、勝率の中身の1回でしかなく重複するので出さない)
 export function annivSummary({ entries }) {
   const list = [];
+  if (!(entries || []).some((e) => e.anniv)) list.push(['周年日', '登録なし(公開された周年日が見つかっていないため)']);
   if (member) {
     entries.filter((e) => valuedOf(e.recs)).slice(0, 3).forEach((e) => {
       const n = valuedOf(e.recs); const w = winsOf(e.recs);
