@@ -63,22 +63,23 @@ const TOPS_URL = new URL('../calendar_tops.json', import.meta.url);
 let topsPromise = null;
 const loadTops = () => {
   // 読めない時は空(空欄表示)にして、DB読みには戻さない。失敗は覚えず、次の表示で取り直す
-  topsPromise ??= fetch(TOPS_URL).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${r.status}`); return r.json(); }).then((t) => (t && t.days && typeof t.days === 'object' ? t.days : {})).catch(() => {
+  topsPromise ??= fetch(TOPS_URL).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
     topsPromise = null;
     return {};
   });
   return topsPromise;
 };
 async function loadDayStats(stores, dates, onEach, pref) {
-  const days = await loadTops();
+  const all = await loadTops();
+  const days = all[pref] && typeof all[pref] === 'object' ? all[pref] : {}; // 県ごと { 'YYYY-MM-DD': [平均差枚, 直近差枚] }
   const nd = new Date();
   const today = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate());
-  const num = (x) => (x != null && Number.isFinite(Number(x)) ? Number(x) : null);
+  const num = (x) => (x != null && x !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
   for (const date of dates) {
     const iso = toISODate(date);
     const v = days[iso];
-    if (v == null) continue;
-    const obj = typeof v === 'object' ? v : { avg: v };
+    if (v == null) continue; // ファイルに無い日は空欄(画面側で計算し直さない)
+    const obj = Array.isArray(v) ? { avg: v[0], recent: v[1] } : (typeof v === 'object' ? v : { avg: v });
     dayStats.set(`${pref}|${iso}|${date < today ? 'p' : 'f'}`, { avg: num(obj.avg), recent: num(obj.recent) });
   }
   onEach?.();
@@ -98,7 +99,7 @@ function cell(date, today, stores, best, withMonth, kind, pref) {
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : '<span class="cal__anniv cal__blank" aria-hidden="true">&nbsp;</span>'}
       ${special ? `<span class="cal__all">特定${special}店</span>` : '<span class="cal__all cal__blank" aria-hidden="true">&nbsp;</span>'}
-      ${top == null ? (stat ? '<span class="cal__top cal__nodata" style="font-weight:normal;font-size:9px;white-space:nowrap;color:#777">データなし</span>' : '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>') :`<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
+      ${top == null ? (stat ? '<span class="cal__top cal__nodata" style="font-weight:normal;font-size:9px;letter-spacing:-0.03em;white-space:nowrap;max-width:100%;overflow:hidden;color:#777">データなし</span>' : '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>') :`<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
     </a>`;
 }
 
