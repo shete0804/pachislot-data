@@ -340,6 +340,10 @@ async function renderDay(mine, chosen, bySlug, place) {
   const asked = /^\d{4}-\d{2}-\d{2}$/.test(String(askedRaw ?? '')) && toISODate(parseDate(askedRaw)) === askedRaw ? askedRaw : '';
   shownDate = !asked ? latest : asked > todayISO() ? todayISO() : (asked < DAY_MIN ? DAY_MIN : asked);
   syncDayNav();
+  if (!shownDate) { // 最新日が取れない(空)とき、空の日付で取りに行かず「データがありません」(見出しが「/」だけになるのを防ぐ)
+    list.innerHTML = `<p class="state">${escapeHtml(place)}の日別データがありません</p>`;
+    return;
+  }
   const date = shownDate;
   const [rows, totals, wins, numbers] = await Promise.all([
     once(`day:${date}`, () => fetchDayAll(date)),
@@ -403,8 +407,10 @@ async function renderPick(mine, tab) {
   if (mine !== seq) return;
   const head = tab.key === 'series' ? 's:' : 'm:';
   // 選択肢は順位に入る店が多い順
-  const names = Object.keys(data.items).filter((k) => k.startsWith(head))
-    .sort((a, b) => data.items[b][0] - data.items[a][0]).map((k) => k.slice(2));
+  const items = data?.items || {}; // 順位ファイルに items が無くても落とさない
+  const countOf = (k) => (Number.isFinite(Number(items[k]?.[0])) ? Number(items[k][0]) : 0); // 件数が数でないとき並びが崩れない
+  const names = Object.keys(items).filter((k) => k.startsWith(head))
+    .sort((a, b) => countOf(b) - countOf(a)).map((k) => k.slice(2));
   let asked = '';
   try {
     asked = decodeURIComponent(location.hash.split('/')[1] || '');
@@ -420,7 +426,7 @@ async function renderPick(mine, tab) {
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
   const byNumber = new Map(Object.entries(numbers).map(([slug, no]) => [no, bySlug.get(slug)]));
   // 無料は上位5店まで(MACHINE_FREE)。公開ファイルが古くて6店目以降が入っていても、画面には出さない(会員は renderRankList が全順位を取る)
-  const entry = data.items[head + name];
+  const entry = items[head + name];
   const freeData = entry && entry[1].length > MACHINE_FREE
     ? { ...data, items: { ...data.items, [head + name]: [entry[0], entry[1].slice(0, MACHINE_FREE)] } }
     : data;
@@ -482,7 +488,8 @@ async function renderPrefRank(mine, kind, bySlug, place) {
   ]);
   if (mine !== seq) return;
   const bySlugNumber = new Map([...bySlug.values()].map((s) => [numbers[s.slug], s]));
-  const own = full?.rows || data.top || []; // 公開ファイルに top が無くても落とさない
+  const ownRaw = full?.rows || data.top || []; // 公開ファイルに top が無くても落とさない
+  const own = Array.isArray(ownRaw) ? ownRaw.filter(Array.isArray) : []; // 配列でない・行が配列でないときも落とさない
   const rows = own.filter((r) => bySlugNumber.has(r[0]));
   const sub = `${place}・${spec.sub}`;
   if (!rows.length && !(full || data.count > (data.top || []).length)) {
