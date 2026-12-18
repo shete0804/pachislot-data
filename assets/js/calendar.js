@@ -1,8 +1,7 @@
 // 月の表(①の「カレンダー」と②の一番上)。日を押すと日ページ(day/?d=)へ。各日に周年の店数と、日ページに並ぶ店数を出す
 import { fetchStores } from './api.js';
-import { loadClosedSlugs, rankByLast, sortValue } from './daylist.js';
-import { fullAverage } from './components.js';
-import { isAnniversary, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from './events.js';
+import { loadClosedSlugs } from './daylist.js';
+import { isAnniversary } from './events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from './format.js';
 
 const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
@@ -58,62 +57,31 @@ function counts(stores, date) {
   return { anniv, special };
 }
 
-// 日ごとの数字(日の画面 daylist.js と同じ計算: rankByLast の結果から、平均差枚=sortValue.avg の最高、直近差枚=sortValue.recent の最高)
-function recentValue(store, date) {
-  const s = store.store || store; // rankByLast の結果(store を持つ)でも店そのものでも受ける
-  if (!isAnniversary(s, date) && !matchingPatterns(s.event_days, date).length) return null;
-  return sortValue.recent(store);
-}
-
-const dayStats = new Map(); // 'YYYY-MM-DD' → { avg, recent }
-const dayLoads = new Map(); // 同じ日の読み込みを繰り返さない(失敗は覚えない)
-function loadDayStat(stores, date, closed, pref) {
-  const iso = toISODate(date);
-  const nowDay = new Date();
-  // 県ごとに分ける(県を切り替えても前の県の数字を出さない)。日をまたぐと「昨日以前」の扱いが変わるので、その区別も入れる
-  const key = `${pref}|${iso}|${date < new Date(nowDay.getFullYear(), nowDay.getMonth(), nowDay.getDate()) ? 'p' : 'f'}`;
-  if (!dayLoads.has(key)) {
-    // 日の画面(daylist.js)と同じ: 店×その日の全条件の行。周年の店は周年の行。1行の条件は1つ(rowCond)
-    // rankByLast は店(slug)ごとに1行の作りなので、条件ごとに行の組を作って別々に集計し、あとで合わせる
-    const open = stores.filter((s) => !closed.has(s.slug));
-    const groups = [open.filter((s) => isAnniversary(s, date)).map((s) => ({ store: s, anniv: true, patterns: matchingPatterns(s.event_days, date), rowCond: null }))];
-    patternsForDate(date).forEach((c) => groups.push(open.filter((s) => !isAnniversary(s, date)).map((s) => ({ store: s, anniv: false, patterns: [c], rowCond: c }))));
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    // 日の画面(daylist.js loadDay)と同じ: 昨日以前の日はその日を含める(起点を翌日にする)。今日以降は今まで通り
-    const isPast = date < today;
-    const baseDate = date > today ? today : isPast ? new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1) : date;
-    const annivDates = pastAnniversaryDates(date);
-    groups.forEach((g) => g.forEach((t) => { t.pastDates = t.anniv ? (isPast ? [iso, ...annivDates] : annivDates) : pastPatternDates([t.rowCond], baseDate, 6); }));
-    dayLoads.set(key, Promise.all(groups.filter((g) => g.length).map((g) => rankByLast(g, baseDate))).then((lists) => {
-      const ranked = lists.flat(); // 店×全条件の行(1位の行は下で平均差枚の最高から選ぶ)
-      // 日の画面(loadDay)と同じ: その日の差枚が無い店は古い日で代用せず「データなし」にして順位から外す
-      if (isPast) {
-        ranked.forEach((t) => { t.noData = !(t.last && t.last.date === iso && Number.isFinite(Number(t.last.avg_diff)) && t.last.avg_diff !== null); });
-      }
-      const top = (get) => ranked.reduce((p, t) => {
-        const v = get(t);
-        return Number.isFinite(v) && (p == null || v > p) ? v : p;
-      }, null);
-      // 平均差枚は日の画面の並びと同じ除外(sortValue.avg)のうえで、カードに出る丸めた平均(fullAverage)の最高
-      const avgOf = (t) => (sortValue.avg(t) == null ? null : fullAverage(t.recent || []));
-      // 直近差枚は、日の画面で1位に出る店(平均差枚が最高の店)の「前回の差枚」。全店の前回の最高にすると、同じ店の値が日をまたいで固定される
-      const first = ranked.reduce((p, t) => {
-        const v = avgOf(t);
-        return Number.isFinite(v) && (p == null || v > p.v) ? { v, t } : p;
-      }, null);
-      dayStats.set(key, { avg: top(avgOf), recent: first ? sortValue.recent(first.t) : null });
-    }).catch((error) => { dayLoads.delete(key); console.error(error); }));
-  }
-  return dayLoads.get(key);
-}
+// 日ごとの数字は静的ファイル calendar_tops.json を1回読むだけ(日ごとにDBを読まない)
+const dayStats = new Map(); // 'pref|YYYY-MM-DD|p/f' → { avg, recent }(キー形式は cell() と同じ)
+const TOPS_URL = new URL('../calendar_tops.json', import.meta.url);
+let topsPromise = null;
+const loadTops = () => {
+  // 読めない時は空(空欄表示)にして、DB読みには戻さない。失敗は覚えず、次の表示で取り直す
+  topsPromise ??= fetch(TOPS_URL).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${r.status}`); return r.json(); }).then((t) => (t && t.days && typeof t.days === 'object' ? t.days : {})).catch(() => {
+    topsPromise = null;
+    return {};
+  });
+  return topsPromise;
+};
 async function loadDayStats(stores, dates, onEach, pref) {
-  const closed = await loadClosedSlugs();
-  const queue = [...dates];
-  const worker = async () => {
-    while (queue.length) { await loadDayStat(stores, queue.shift(), closed, pref); onEach?.(); }
-  };
-  await Promise.all([worker(), worker(), worker()]);
+  const days = await loadTops();
+  const nd = new Date();
+  const today = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate());
+  const num = (x) => (x != null && Number.isFinite(Number(x)) ? Number(x) : null);
+  for (const date of dates) {
+    const iso = toISODate(date);
+    const v = days[iso];
+    if (v == null) continue;
+    const obj = typeof v === 'object' ? v : { avg: v };
+    dayStats.set(`${pref}|${iso}|${date < today ? 'p' : 'f'}`, { avg: num(obj.avg), recent: num(obj.recent) });
+  }
+  onEach?.();
 }
 
 function cell(date, today, stores, best, withMonth, kind, pref) {
@@ -124,13 +92,13 @@ function cell(date, today, stores, best, withMonth, kind, pref) {
   const stat = stores ? dayStats.get(`${pref}|${iso}|${date < new Date(nd.getFullYear(), nd.getMonth(), nd.getDate()) ? 'p' : 'f'}`) : null;
   const top = stat ? (recent ? stat.recent : stat.avg) : null;
   const topText = top == null ? '' : signedMai(top);
-  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '平均差枚'}${topText}` : ''}`;
+  const label = `${dayLabel(date)}${anniv ? ` 周年${anniv}店` : ''}${special ? ` 特定${special}店` : ''}${topText ? ` ${recent ? '直近差枚' : '平均差枚'}${topText}` : (stat ? ' データなし' : '')}`;
   return `<a class="cal__day${iso === today ? ' cal__day--today' : ''}" href="${DAY_URL}?d=${iso}" aria-label="${label}">
       <b>${withMonth ? `${date.getMonth() + 1}/` : ''}${date.getDate()}</b>
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : '<span class="cal__anniv cal__blank" aria-hidden="true">&nbsp;</span>'}
       ${special ? `<span class="cal__all">特定${special}店</span>` : '<span class="cal__all cal__blank" aria-hidden="true">&nbsp;</span>'}
-      ${top == null ? '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>' : `<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
+      ${top == null ? (stat ? '<span class="cal__top cal__nodata" style="font-weight:normal;font-size:9px;white-space:nowrap;color:#777">データなし</span>' : '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>') :`<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
     </a>`;
 }
 
