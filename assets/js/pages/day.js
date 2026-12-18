@@ -39,7 +39,7 @@ function showNationalDay() {
     const label = (d) => `${d.getMonth() + 1}/${d.getDate()}(${dayLabel(d).slice(-2, -1)})`;
     const box = document.getElementById('day-nav');
     box.innerHTML = daynavHtml(label(neighbor(-1)), label(neighbor(1)), toISODate(date));
-    setDaynavState(box, { nextDisabled: toISODate(date) >= today, max: today });
+    setDaynavState(box, {}); // 次の日は常に押せる(未来の日にも進める。日付入力にも上限を付けない)
     showDay(prefSelect.value, date);
   }
 
