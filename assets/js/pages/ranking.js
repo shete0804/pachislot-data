@@ -436,9 +436,18 @@ async function renderPick(mine, tab) {
 // 県ごとの順位ファイル(プラス台の割合・穴場)。公開ファイルは県の上位3店だけ、全順位は会員の置き場(v2_build/plus_rank.py・hole_rank.py)
 // plus の形は [店番号, 割合%, プラス台, 延べ台数, 日数]、hole の形は [店番号, 勝率%, 勝ち日, 日数, 平均G]
 const loadPrefRank = (dir, prefNo) => once(`${dir}:${prefNo}`, async () => {
-  const res = await fetch(new URL(`../../rank/${dir}/${prefNo}.json`, import.meta.url));
-  if (!res.ok) throw new Error(`${dir}: ${res.status}`);
-  return res.json();
+  const url = new URL(`../../rank/${dir}/${prefNo}.json`, import.meta.url);
+  try {
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.warn('ranking fetch failed', String(url), res.status);
+      return {};
+    }
+    return await res.json();
+  } catch (e) {
+    console.warn('ranking fetch failed', String(url), e && e.message);
+    return {};
+  }
 });
 
 const RANK_FILES = {
