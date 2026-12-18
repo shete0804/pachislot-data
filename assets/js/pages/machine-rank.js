@@ -48,10 +48,13 @@ export const pageHref = (pages, key) => (pages[key] ? new URL(`k/${pages[key]}/`
  */
 export async function renderRankList(list, ctx) {
   const { data, prefNo, pref, key, name, storeOf, current, pages = {} } = ctx;
-  const [count, top] = data.items[key] || [0, []];
-  if (!count) return false;
+  const [count0, top0] = data?.items?.[key] || [0, []];
+  const count = Number.isFinite(Number(count0)) ? Number(count0) : 0; // 件数が数でないとき「残りNaN店」にしない
+  const top = (Array.isArray(top0) ? top0 : []).filter(Array.isArray); // 行が配列でない・欠けのとき分解で落とさない
+  if (!count || !top.length) return false;
   const fullRaw = member ? (await once(`member-rank:${prefNo}`, () => fetchMemberRank(prefNo)))?.items?.[key] : null;
-  const full = Array.isArray(fullRaw) && fullRaw.length ? fullRaw : null; // 会員の全順位が空・欠けのときは公開の上位店を出す(空白にしない)
+  const fullRows = Array.isArray(fullRaw) ? fullRaw.filter(Array.isArray) : [];
+  const full = fullRows.length ? fullRows : null; // 会員の全順位が空・欠けのときは公開の上位店を出す(空白にしない)
   if (!current()) return true;
   const peak = barPeak((full || top.slice(0, MACHINE_FREE)).map((r) => r[1])); // 棒の端は一覧中の最大値(マイナス含む)を100%
   // 空文字・null・数でない値は null(Number('')=0 で「0%」「0勝」と出さない)
