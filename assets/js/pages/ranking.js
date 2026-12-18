@@ -38,7 +38,9 @@ const yearAgo = (iso) => {
 };
 
 // データ抜け(途中が抜けている店。gap.js の findGap の結果 r.gap.hasGap)の店だけ外す。回数が少ないだけの店は残す
-const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap));
+// 30日の数字が無い店(total_days が数でない・0以下)も外す。店ページは残す
+const no30 = (r) => r.total_days == null || r.total_days === '' || !Number.isFinite(Number(r.total_days)) || Number(r.total_days) <= 0; // 30日の数字が無い店
+const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap) && !no30(r));
 // winScore が NaN(日数・勝ち日数が数でない)になる店は最後に回す(NaN だと並びが崩れる)
 const scoreNum = (r) => { const s = winScore(r); return Number.isFinite(s) ? s : -Infinity; };
 const byWin = (rows) => noGap(rows).sort((a, b) => (scoreNum(a) === scoreNum(b) ? 0 : scoreNum(b) > scoreNum(a) ? 1 : -1));
@@ -162,7 +164,8 @@ const TABS = [
       // サーバーの順に頼らず、30日比(diff)の大きい順に自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
       order: (rows) => {
         const n = (r) => (r.diff == null || r.diff === '' || !Number.isFinite(Number(r.diff)) ? -Infinity : Number(r.diff));
-        return [...rows].sort((a, b) => (n(a) === n(b) ? 0 : n(b) > n(a) ? 1 : -1));
+        // 30日の数字(avg_long)が無い店は外す
+        return rows.filter((r) => r.avg_long != null && r.avg_long !== '' && Number.isFinite(Number(r.avg_long))).sort((a, b) => (n(a) === n(b) ? 0 : n(b) > n(a) ? 1 : -1));
       },
       title: '直近7日の好調の店',
       sub: '直近7日の平均差枚が過去30日より伸びた順',
