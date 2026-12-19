@@ -158,7 +158,7 @@ function periodTable(head, report, key, rankOf) {
   const actualDays = PERIODS.map((n) => bestCounts(report, n).days);
   const periodHead = (i) => {
     if (PERIODS[i] === Infinity) return Number.isFinite(actualDays[i]) ? `全期間(${actualDays[i]}日分)` : '全期間';
-    return Number.isFinite(actualDays[i]) && actualDays[i] < PERIODS[i] ? `${actualDays[i]}日分` : `${PERIODS[i]}日`;
+    return Number.isFinite(actualDays[i]) && actualDays[i] > 0 && actualDays[i] < PERIODS[i] ? `${actualDays[i]}日分` : `${PERIODS[i]}日`;
   };
   const heads = [head, ...shown.map((i) => periodHead(i))];
   if (rankOf && member) {
@@ -222,8 +222,8 @@ export const machineCard = (report) => { dayReport = report; return card('data',
   dayPicker(report) + periodTable('機種', report, 'machines')); };
 // 末尾のランク(180日の割合)。S 10%以上・A 6%以上・B 4%以上。4%未満は『基準未満』、3日未満は『該当なし』(2026-12-10)
 const tailRankCell = (n, days) => (!(days >= 3) || !Number.isFinite(Number(n)) ? '該当なし' : (() => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : '基準未満'; })());
-export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
-  dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)); // 理由の書けない誘導ボタン(狙い目・台番の詳細)は外した(利用者の決まり 2026-12-19)
+export const tailCard = (report) => (dayReport = dayReport || report, card('data', 'best-tails', '🔢 強い末尾に入った回数',
+  dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell))); // 理由の書けない誘導ボタン(狙い目・台番の詳細)は外した(利用者の決まり 2026-12-19)
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);
@@ -238,8 +238,8 @@ export function annivSummary({ entries }) {
   const list = [];
   if (!(entries || []).some((e) => e.anniv)) list.push(['周年日', '登録なし(公開された周年日が見つかっていないため)']);
   if (member) {
-    entries.filter((e) => valuedOf(e.recs)).slice(0, 3).forEach((e) => {
-      const n = valuedOf(e.recs); const w = winsOf(e.recs);
+    (entries || []).filter((e) => valuedOf(e.recs || [])).slice(0, 3).forEach((e) => {
+      const n = valuedOf(e.recs || []); const w = winsOf(e.recs || []);
       list.push([`${e.anniv ? '周年日' : (e.label ? escapeHtml(e.label) : '特定日')}の勝率`, timesText(n, w, pct(w, n))]);
     });
     if (!list.length) list.push(['勝率', '該当なし']);
