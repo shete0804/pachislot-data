@@ -99,7 +99,7 @@ function cell(date, today, stores, best, withMonth, kind, pref) {
       ${/* 周年・特定・前回最高の3段は、無い日も空欄で場所を取り、どの日も同じ高さ・同じ行にそろえる */''}
       ${anniv ? `<span class="cal__anniv">周年${anniv}店</span>` : '<span class="cal__anniv cal__blank" aria-hidden="true">&nbsp;</span>'}
       ${special ? `<span class="cal__all">特定${special}店</span>` : '<span class="cal__all cal__blank" aria-hidden="true">&nbsp;</span>'}
-      ${top == null ? (stat ? '<span class="cal__top cal__nodata" style="font-weight:normal;font-size:9px;letter-spacing:-0.03em;white-space:nowrap;max-width:100%;overflow:hidden;color:#777">データなし</span>' : '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>') :`<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}">${topText.replace('枚', '')}</span>`}
+      ${top == null ? (stat ? '<span class="cal__top cal__nodata" style="font-weight:normal;font-size:9px;letter-spacing:-0.03em;white-space:nowrap;max-width:100%;overflow:hidden;color:#777">データなし</span>' : '<span class="cal__top cal__blank" aria-hidden="true">&nbsp;</span>') :`<span class="cal__top ${Number(top) >= 0 ? 'cal__top--plus' : 'cal__top--minus'}" style="white-space:nowrap;max-width:100%;overflow:hidden;letter-spacing:-0.03em">${topText.replace('枚', '')}</span>`}
     </a>`;
 }
 
