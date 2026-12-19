@@ -38,7 +38,7 @@ export function renderKishuRank(el, rows, today) {
         + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
         + `<span class="num${cls}">平均${escapeHtml(signedMai(Math.round(x.avg)))}</span>`
         + `<span class="muted">${x.rate}%<small>(${x.wins}勝/${x.days}日)</small></span></li>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」の書き方
-    }).join('')}</ol>`;
+    }).join('')}</ol><p class="muted"><small>(直近${DAYS}日)</small></p>`; // 並び順の下に集計範囲を小さく書く(利用者の決まり)
   const out = `<section data-kishu-rank-top><h3>半年で強い機種</h3>${html}</section>`; // 機種タブの先頭に出す区画
   if (el) el.innerHTML = out;
   return out;
