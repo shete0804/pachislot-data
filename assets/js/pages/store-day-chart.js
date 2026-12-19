@@ -1,4 +1,4 @@
-// 店×日の台番・末尾のグラフ(無料)。units を受け取って描くだけ(データは読まない)。
+// 店×日の台番号のグラフ(無料)。units を受け取って描くだけ(データは読まない)。
 // 台番グラフ: 台番順に並べた差枚の棒(横にスクロール)。末尾グラフ: 末尾ごとの平均差枚の横棒。
 import { hasNoDiff } from './store-day-machines.js';
 import { card } from './store-parts.js';
@@ -67,5 +67,6 @@ export function tailChart(list) {
 export function chartCard(units) {
   const list = chartUnits(units);
   if (!list.length) return '';
-  return card('data', 'charts', '📈 台番・末尾のグラフ', `<h3 class="data-sub">台番別の差枚</h3>${unitChart(list)}${tailChart(list)}`);
+  // 末尾ごとの平均差枚は下の「台番号の末尾の表」に出すので、ここでは同じ数字を二重に載せない
+  return card('data', 'charts', '📈 台番号のグラフ', `<h3 class="data-sub">台番別の差枚</h3>${unitChart(list)}`);
 }

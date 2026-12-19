@@ -4,8 +4,9 @@ import { loadClosedSlugs } from './daylist.js';
 import { isAnniversary } from './events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from './format.js';
 
-const FIRST_MONTH = new Date(2019, 0, 1); // 日別の記録があるのは2019年から
 const MONTHS_AHEAD = 12;
+const MONTHS_BACK = 12; // 過去12か月〜先12か月を月送りで見せる
+const firstMonth = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() - MONTHS_BACK, 1); };
 // 置くページ(直下・date/)によらず同じ日ページへ飛ぶ
 const DAY_URL = new URL('../../day/', import.meta.url).pathname;
 const pad = (n) => String(n).padStart(2, '0');
@@ -32,7 +33,7 @@ export function parseMonth(text) {
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(text || '');
   const month = m && new Date(Number(m[1]), Number(m[2]) - 1, 1);
-  return month && month >= FIRST_MONTH && month <= addMonths(thisMonth, MONTHS_AHEAD) ? month : thisMonth;
+  return month && month >= firstMonth() && month <= addMonths(thisMonth, MONTHS_AHEAD) ? month : thisMonth;
 }
 
 // 日曜始まりの週の頭。'YYYY-MM-DD' が読めない・範囲の外なら今日を含む週
@@ -42,7 +43,7 @@ export function parseWeek(text) {
   const thisWeek = start(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
   const date = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const ok = date && toISODate(date) === text && date >= FIRST_MONTH
+  const ok = date && toISODate(date) === text && date >= firstMonth()
     && date <= addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
   return ok ? start(date) : thisWeek;
 }
@@ -57,30 +58,38 @@ function counts(stores, date) {
   return { anniv, special };
 }
 
-// 日ごとの数字は静的ファイル calendar_tops.json を1回読むだけ(日ごとにDBを読まない)
+// 日ごとの数字は月別の静的ファイル calendar_tops/YYYY-MM.json を、表示中の月だけ読む(日ごとにDBを読まない)
 const dayStats = new Map(); // 'pref|YYYY-MM-DD|p/f' → { avg, recent }(キー形式は cell() と同じ)
-const TOPS_URL = new URL('../calendar_tops.json', import.meta.url);
-let topsPromise = null;
-const loadTops = () => {
-  // 読めない時は空(空欄表示)にして、DB読みには戻さない。失敗は覚えず、次の表示で取り直す
-  topsPromise ??= fetch(TOPS_URL).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
-    topsPromise = null;
-    return {};
-  });
-  return topsPromise;
+const TOPS_DIR = new URL('../calendar_tops/', import.meta.url);
+const topsByMonth = new Map(); // 'YYYY-MM' → Promise(月ごとにキャッシュ)
+const loadTopsMonth = (key) => {
+  // 読めない月は空(「データなし」表示)にして、DB読みには戻さない。失敗は覚えず、次の表示で取り直す
+  if (!topsByMonth.has(key)) {
+    topsByMonth.set(key, fetch(new URL(`${key}.json`, TOPS_DIR)).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${key} ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
+      topsByMonth.delete(key);
+      return {};
+    }));
+  }
+  return topsByMonth.get(key);
 };
 async function loadDayStats(stores, dates, onEach, pref) {
-  const all = await loadTops();
-  const days = all[pref] && typeof all[pref] === 'object' ? all[pref] : {}; // 県ごと { 'YYYY-MM-DD': [平均差枚, 直近差枚] }
+  const t0 = performance.now();
+  const keys = [...new Set(dates.map((d) => monthKey(d)))]; // 週表示で月をまたぐ時は2か月分だけ
+  const files = await Promise.all(keys.map(loadTopsMonth));
+  console.debug(`calendar_tops ${keys.join(',')} ${Math.round(performance.now() - t0)}ms`);
+  const byMonth = new Map(keys.map((k, i) => [k, files[i]]));
   const nd = new Date();
   const today = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate());
   const num = (x) => ((typeof x === 'number' || (typeof x === 'string' && x.trim() !== '')) && Number.isFinite(Number(x)) ? Number(x) : null); // 空白・真偽値・配列を0にしない
   for (const date of dates) {
     const iso = toISODate(date);
+    const all = byMonth.get(monthKey(date));
+    const days = all && all[pref] && typeof all[pref] === 'object' ? all[pref] : {}; // 県ごと { 'YYYY-MM-DD': [平均差枚, 直近差枚] }
     const v = days[iso];
-    if (v == null) continue; // ファイルに無い日は空欄(画面側で計算し直さない)
+    const k = `${pref}|${iso}|${date < today ? 'p' : 'f'}`;
+    if (v == null) { dayStats.set(k, { avg: null, recent: null }); continue; } // ファイル・日が無い時は「データなし」(画面側で計算し直さない)
     const obj = Array.isArray(v) ? { avg: v[0], recent: v[1] } : (typeof v === 'object' ? v : { avg: v });
-    dayStats.set(`${pref}|${iso}|${date < today ? 'p' : 'f'}`, { avg: num(obj.avg), recent: num(obj.recent) });
+    dayStats.set(k, { avg: num(obj.avg), recent: num(obj.recent) });
   }
   onEach?.();
 }
@@ -138,7 +147,7 @@ export function calendarView(box, onMonth, onWeek) {
       const next = addDays(week, 7);
       head = `
       <div class="date-nav cal-nav cal-nav--week">
-        <button type="button" data-week="${toISODate(prev)}"${addDays(week, -1) < FIRST_MONTH ? ' disabled' : ''}>← 前の週</button>
+        <button type="button" data-week="${toISODate(prev)}"${addDays(week, -1) < firstMonth() ? ' disabled' : ''}>← 前の週</button>
         <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}~${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
         <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
       </div>`;
@@ -150,7 +159,7 @@ export function calendarView(box, onMonth, onWeek) {
       ));
       head = `
       <div class="date-nav cal-nav">
-        <button type="button" data-step="-1"${month <= FIRST_MONTH ? ' disabled' : ''}>← 前の月</button>
+        <button type="button" data-step="-1"${month <= firstMonth() ? ' disabled' : ''}>← 前の月</button>
         <h2 class="cal-nav__title">${month.getFullYear()}年${month.getMonth() + 1}月</h2>
         <button type="button" data-step="1"${month >= last ? ' disabled' : ''}>次の月 →</button>
       </div>`;

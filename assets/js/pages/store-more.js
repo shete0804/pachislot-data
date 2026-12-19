@@ -1,7 +1,7 @@
 // 店ページ: 直近1年の数字・G数×平均差枚の分布・直近5週間・日別レポート・他の店との比較・近くの店
 // 集計と有料の範囲は classic.html の店舗詳細(会員でない人の表示)と同じ。
 import { fetchDays, fetchRanking } from '../api.js';
-import { fullAverage, maiHtml } from '../components.js';
+import { fullAverage, maiHtml, sortBtnCount } from '../components.js';
 import { member } from '../auth.js';
 import { escapeHtml, NO_DATA, signedMai, slashDate, toISODate, toMMDD } from '../format.js';
 import { kmText } from '../geo.js';
@@ -409,7 +409,7 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort, gaps
   const rows = withoutGap(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)), (r) => gaps.get(r.slug) || r.gap);
   if (sort === 'win') rows.sort((a, b) => winScore(b) - winScore(a));
   const sorts = [['win', '勝率順'], ['avg', '平均差枚順']]
-    .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}</button>`).join('');
+    .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}<small class="sort-count"></small></button>`).join('');
   const items = rows.slice(0, 10).map((r, i) => {
     const store = bySlug.get(r.slug);
     const cells = [r.avg_diff_positive != null ? signedMai(r.avg_diff_positive) : '該当なし',
@@ -419,7 +419,12 @@ export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort, gaps
     return `<li><div class="rank-row__name">${i + 1}. ${storeLink(store, numbers)}${store.ward ? ` <small>${escapeHtml(store.ward)}</small>` : ''}</div>
       ${table(['プラス日の平均', '平均差枚', '勝率'], [cells])}</li>`;
   }).join('');
-  return `<div class="chips chips--two">${sorts}</div>
+  // 並び替えボタンの下に「(直近N日)」(表に出す店の日数のうち最多)。共通部品 sortBtnCount で入れる
+  const chips = document.createElement('div');
+  chips.innerHTML = sorts;
+  const topDays = Math.max(0, ...rows.slice(0, 10).map((r) => Number(r.total_days)).filter(Number.isFinite));
+  sortBtnCount(chips, { win: topDays, avg: topDays }, '日');
+  return `<div class="chips chips--two">${chips.innerHTML}</div>
     ${items ? `<ul class="rank-rows">${items}</ul>` : '<p class="state">比較できる店はありません</p>'}
     <p class="data-note">${actualDaysNote(rows.slice(0, 10))}（各店の日数は勝率の「n日」）・${sort === 'win' ? '勝率が高い順' : '平均差枚が高い順'}（この店は除く）</p>`;
 }

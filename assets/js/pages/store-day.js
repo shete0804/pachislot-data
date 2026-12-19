@@ -1,5 +1,5 @@
 // 店×日: day/?s=<店番号>&d=YYYY-MM-DD(d が無いときはいちばん新しい日)
-// その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番別・台番末尾の表。
+// その日の成績は全部無料(2026-12-09 A案): 全体の数字、強かった機種・末尾、機種別・台番別・台番号の末尾の表。
 // 有料なのは他の日と混ぜた分析(店ページ側)。
 import { fetchDayUnits, fetchStore, fetchStoreDays, fetchStoreNumbers } from '../api.js';
 import { dayLabel, escapeHtml, NO_DATA, slashDate } from '../format.js';
@@ -57,13 +57,13 @@ function totalCard(day, wins, units, total, prevDay) {
 
 // "☆機種名 ◯末尾4" の形。機種名に空白があるので、印の前だけで区切る
 function bestCard(best) {
-  const title = '🏅 強かった機種・末尾';
+  const title = '🏅 強かった機種・台番号の末尾';
   const items = (typeof best === 'string' ? best : '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean);
   const isTail = (item) => item.slice(1).startsWith('末尾');
   const group = (name, list) => (list.length
     ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${markChip(i)}</li>`).join('')}</ul>` : '');
-  const body = group('機種', items.filter((i) => !isTail(i))) + group('末尾', items.filter(isTail));
-  return card('data', 'best', title, body || '<p class="state">この日の強かった機種・末尾のデータがありません</p>');
+  const body = group('機種', items.filter((i) => !isTail(i))) + group('台番号の末尾', items.filter(isTail));
+  return card('data', 'best', title, body || '<p class="state">この日の強かった機種・台番号の末尾のデータがありません</p>');
 }
 
 function sameDayCard(number, days, date) {

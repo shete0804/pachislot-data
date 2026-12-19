@@ -1,4 +1,4 @@
-// 店ページの狙い目タブ: 熱い日の根拠カード。次の周年・特定日ごとに、過去の同じ日に強かった機種・台番末尾・台番を1枚にまとめる。
+// 店ページの狙い目タブ: 熱い日の根拠カード。次の周年・特定日ごとに、過去の同じ日に強かった機種・台番号の末尾・台番を1枚にまとめる。
 // 作り方は build_evidence.py(回数が足りない対象・項目は出さない)。
 // 無料は対象の名前と回数だけ(evidence_count/<店番号>.json = [[名前, 機種の日数, 台番の日数], ...])。機種・末尾・台番の中身は会員だけ。
 import { escapeHtml, nameText } from '../format.js';
@@ -9,7 +9,7 @@ import { card, colored, countText, locked, table } from './store-parts.js';
 const TITLE = '🔥 熱い日の根拠';
 const ANNIV = '周年';
 const MACHINE_HEAD = ['機種', '平均差枚', '他の日', '勝率', '回数'];
-const TAIL_HEAD = ['台番末尾', '平均差枚', '他の日', '勝率', '台数'];
+const TAIL_HEAD = ['台番号の末尾', '平均差枚', '他の日', '勝率', '台数'];
 const UNIT_HEAD = ['台番', '機種', '平均差枚', '勝率', '回数'];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -74,7 +74,7 @@ function section(item, next) {
       nameText(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
   }
   if (item.tails.length) {
-    parts.push(`<h4 class="data-sub">台番末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
+    parts.push(`<h4 class="data-sub">台番号の末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
       t.t === 'z' ? 'ゾロ目' : nameText(t.t), barCell(t.avg, item.tails), base(t.base), tailRate(t), countText(t.n, '台')]))}`);
   }
   if (item.units.length) {

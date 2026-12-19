@@ -1,6 +1,6 @@
-// 店ページの台番・末尾タブ: 台番末尾×日付末尾(会員向け)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
+// 店ページの台番号タブ: 台番号の末尾×日付末尾(会員向け)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
-// 11×11 の表はスマホに入らないので、日付の条件をボタンで選び、台番末尾の11行を出す。
+// 11×11 の表はスマホに入らないので、日付の条件をボタンで選び、台番号の末尾の11行を出す。
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, signedMai } from '../format.js';
 import { matchingPatterns } from '../events.js';
@@ -21,8 +21,8 @@ export function tailDays(raw) {
 }
 // 'z' はゾロ目(日付は11日と22日、台番は下2桁が同じ数字)。末尾の数字の行・日にも重ねて入れる
 export const CONDS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
-const TITLE = '🔢 台番末尾×日付末尾';
-const HEAD = ['台番末尾', '平均差枚', '勝率'];
+const TITLE = '🔢 台番号の末尾×日付末尾';
+const HEAD = ['台番号の末尾', '平均差枚', '勝率'];
 
 const dayConds = (iso) => {
   const d = Number(iso.slice(8, 10));
@@ -34,7 +34,7 @@ export const unitTails = (unit) => {
   return /(\d)\1$/.test(s) ? [s.slice(-1), 'z'] : [s.slice(-1)];
 };
 
-// cells[日付の条件][台番末尾] = {sum, n, wins}。最新の日を含む「データのある日」30日分。
+// cells[日付の条件][台番号の末尾] = {sum, n, wins}。最新の日を含む「データのある日」30日分。
 // 差枚の無い日は足さない
 // eventDays(店の特定日の表記)を渡すと、cells['s'] に「特定日に当たる日」の集計も入る(仕様書 A-4)
 export function tailMatrix(days, eventDays = '', period = PERIOD) {
@@ -82,7 +82,7 @@ const condLabel = (c) => (c === 'z' ? 'ゾロ目' : c === 's' ? '特定日' : c)
 
 // セルの色の濃淡で描くヒートマップ(SVG)。all=tailMatrix の結果、cols=日付末尾の列、cond=選択中の列
 export function tailHeatmap(all, cols, cond) {
-  // 色の濃さのヒートマップ(SVG)。行=台番末尾、列=日付末尾。赤=プラス、青=マイナス、濃いほど絶対値が大きい
+  // 色の濃さのヒートマップ(SVG)。行=台番号の末尾、列=日付末尾。赤=プラス、青=マイナス、濃いほど絶対値が大きい
   const avgOf = (c) => (c.n ? Math.round(c.sum / c.n) || 0 : null);
   const max = Math.max(1, ...cols.flatMap((k) => CONDS.map((t) => Math.abs(avgOf(all[k][t]) ?? 0))));
   const LW = 40, HH = 22, CW = 26, RH = 26;
@@ -109,7 +109,7 @@ export function tailHeatmap(all, cols, cond) {
   });
   const sel = cols.indexOf(cond);
   if (sel >= 0) g += `<rect x="${LW + sel * CW}" y="${HH - 2}" width="${CW}" height="${RH * CONDS.length + 2}" fill="none" stroke="#222" stroke-width="2"/>`;
-  return `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
+  return `<svg class="tail-matrix-chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="台番号の末尾×日付末尾の平均差枚ヒートマップ" style="display:block;max-width:100%;height:auto">${g}</svg>`;
 }
 
 // 色の濃淡の凡例(青=マイナス → 白 → 赤=プラス)。background のグラデーションで描く
@@ -118,7 +118,7 @@ export const tailHeatLegend = () => '<div class="tail-heat-legend" style="displa
 
 export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const all = tailMatrix(days, eventDays, period);
-  const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番末尾は従来どおり
+  const DATE_CONDS = CONDS.filter((c) => c !== 'z'); // 日付の選択(列・ボタン)に「ゾロ目」は出さない(ユーザー決定)。行の台番号の末尾は従来どおり
   const cols = eventDays ? [...DATE_CONDS, 's'] : DATE_CONDS;
   if (cond === 'z' || !cols.includes(String(cond))) cond = DATE_CONDS[0]; // 範囲外・特定日なしで 's' が来ても all[cond] が undefined で落ちない
   cond = String(cond);
@@ -135,7 +135,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
   return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
-    `${periodChips}<p>日付の末尾を選ぶ(縦=台番末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
+    `${periodChips}<p>日付の末尾を選ぶ(縦=台番号の末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph + tailHeatLegend()
       : '<p class="state">該当なし(この条件の日はありません)</p>'));
 }
@@ -160,4 +160,4 @@ export function mountTailMatrix(host, days, cond = String(new Date().getDate() %
 // 会員でない人の表示。台番も数字も実データを使わない
 export const lockedTailMatrixCard = () => card('data', 'tail-matrix', TITLE,
   table(HEAD, [1, 2, 3].map(() => [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')]))
-  + paywallBox('台番末尾×日付末尾の成績を見る'));
+  + paywallBox('台番号の末尾×日付末尾の成績を見る'));

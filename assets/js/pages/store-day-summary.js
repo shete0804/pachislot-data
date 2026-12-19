@@ -57,7 +57,7 @@ export function summaryCard(units) {
     ? `<h3 class="data-sub">同じ機種の揃い方(${MIN_UNITS}台以上)</h3><ul class="day-chips day-chips--wrap">${even.join('')}</ul>` : '';
 
   const tails = tailStrength(withDiff);
-  const tailLine = (name, t) => `<li><b>${name}</b> 末尾${t.tail}(${t.n}台) 平均差枚${colored(t.avg)}</li>`;
+  const tailLine = (name, t) => `<li><b>${name}</b> 末尾${t.tail}(${t.n}台)</li>`; // 平均差枚は下の「台番号の末尾の表」にあるので、同じ数字を2回載せない
   const tailHtml = tails
     ? `<h3 class="data-sub">末尾の強さ(${MIN_TAIL_UNITS}台以上の末尾)</h3><ul class="day-chips day-chips--wrap">${tailLine('最強', tails.best)}${tailLine('最弱', tails.worst)}</ul>` : '';
 

@@ -1,4 +1,4 @@
-// 店ページの狙い目タブ: 周年日の機種と台番末尾の成績(会員向け)。
+// 店ページの狙い目タブ: 周年日の機種と台番号の末尾の成績(会員向け)。
 // annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
 import { nameText } from '../format.js';
@@ -13,7 +13,7 @@ const rateText = (r) => (r.n > 0 && Number.isFinite(r.rate) ? `${r.rate}%<small>
 const FIRST_MACHINES = 10;
 const TITLE = '🎯 周年日の機種・末尾';
 const MACHINE_HEAD = ['機種', '回数', '平均差枚', '勝率']; // 仕様書 B: 機種名は左
-const TAIL_HEAD = ['台番末尾', '平均差枚', '勝率'];
+const TAIL_HEAD = ['台番号の末尾', '平均差枚', '勝率'];
 
 // 仕様書 A-6: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ)
 const tailBar = (v, max) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / max}%"></b></i>`;
@@ -76,7 +76,7 @@ export function annivCard(days) {
     (part('機種(平均差枚順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
     + (rest.length
       ? `<details><summary class="more-button">残り${rest.length}件を見る</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
-    + part('台番末尾(平均差枚順)', TAIL_HEAD, tails.map((r) => [
+    + part('台番号の末尾(平均差枚順)', TAIL_HEAD, tails.map((r) => [
       r.name === 'z' ? 'ゾロ目' : r.name, `${colored(r.avg)}${tailBar(r.avg, tailMax)}`, rateText(r)]))
     || '<p class="state">周年日の機種・末尾のデータがありません</p>'));
 }
@@ -105,6 +105,6 @@ export function lockedAnnivCard(counts) {
     ? `<h3 class="data-sub">${title}(周年日${times}回分)</h3>${table(head, [row, row, row])}` : '');
   return card('anniv', 'anniv-machines', TITLE,
     part('機種', machine, MACHINE_HEAD, [locked('██████', '', ''), locked('█', '回', ''), locked('+███', '枚'), locked('██', '%', '')])
-    + part('台番末尾', unit, TAIL_HEAD, [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')])
+    + part('台番号の末尾', unit, TAIL_HEAD, [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')])
     + paywallBox('周年日に強い機種・末尾を見る'));
 }

@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、並び替え3つ(平均差枚順・前回の差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, storeCard } from './components.js';
+import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, sortBtnCount, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { dayLabel, escapeHtml, signedMai, slashDate, toISODate } from './format.js';
 import { showShare } from './share-image.js';
@@ -45,6 +45,13 @@ async function fetchOpenStores(pref) {
   return stores.filter((s) => !closed.has(s.slug));
 }
 
+// 条件(rowCond)ごと、周年は別の組に分ける
+function groupByCond(targets) {
+  const groups = new Map();
+  targets.forEach((t) => { const g = t.anniv ? '周年' : `c:${t.rowCond}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
+  return groups;
+}
+
 async function loadDay(pref, date) {
   const stores = await fetchOpenStores(pref);
   // 閉店でない地域の全店を数える(店の event_days では絞らない)。周年の店だけ周年日で集計
@@ -66,7 +73,13 @@ async function loadDay(pref, date) {
   targets.forEach((t) => {
     t.pastDates = t.anniv ? (isPast ? [dayIso, ...annivDates] : annivDates) : pastPatternDates([t.rowCond], baseDate, RECENT); // その行の条件の日だけ
   });
-  const ranked = await rankByLast(targets, baseDate); // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
+  // 条件(rowCond)ごと、周年は別の組にして rankByLast を呼び、結果を合わせて差枚順に並べ直す(calendar_tops.json の集計の分け方と同じ)
+  const groups = groupByCond(targets);
+  // 直近の回数も「前回」と同じ起点(過去の日ページで、その日より後の記録を混ぜない)
+  const ranked = (await Promise.all([...groups.values()].map((g) => rankByLast(g, baseDate)))).flat();
+  const sortKey = (t) => (!t.last ? -Infinity
+    : Number.isFinite(Number(t.last.avg_diff)) && t.last.avg_diff !== null && t.last.avg_diff !== '' ? Number(t.last.avg_diff) : -Number.MAX_SAFE_INTEGER);
+  ranked.sort((a, b) => (sortKey(b) === sortKey(a) ? Number(b.anniv) - Number(a.anniv) : sortKey(b) - sortKey(a)));
   if (isPast) {
     // その日の差枚が無い店は、古い日で代用せず「データなし」にする
     ranked.forEach((t) => { t.noData = !(t.last && t.last.date === dayIso && finiteOrNull(t.last.avg_diff) != null); });
@@ -163,7 +176,7 @@ function attachWins(targets) {
 // 4つ以上のときは3列だと最後の1つが下の段に1つだけ残るので、個数ぶんの列にする(昨日タブの4つ)
 export const sortTabsHtml = (sorts = SORTS) => `<div class="chips chips--three" role="group" aria-label="並び替え"${
   sorts.length > 3 ? ` style="grid-template-columns:repeat(${sorts.length},minmax(0,1fr))"` : ''}>${
-  sorts.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}</button>`).join('')}</div>`;
+  sorts.map(([key, label], i) => `<button type="button" data-sort="${key}" aria-pressed="${i === 0}">${label}<small class="sort-count"></small></button>`).join('')}</div>`;
 
 // 値のある店を値の大きい順、値の無い店は後ろ(元の順を保つ)
 export function sortTargets(targets, key) {
@@ -229,6 +242,22 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
   };
 }
 
+// 店のカードの下に開く、その店の他の条件の行(条件名・期間・平均・前回・勝率)。数字は各行の直近の記録だけで出す
+function altViewsHtml(alts) {
+  if (!alts.length) return '';
+  const rows = alts.map((t) => {
+    const ds = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).map((r) => r.date).filter(Boolean).sort();
+    const span = !ds.length ? '' : t.anniv ? `${ds[0].slice(0, 4)}~${ds[ds.length - 1].slice(0, 4)}年` : `${slashDate(ds[0])}~${slashDate(ds[ds.length - 1])}`;
+    const avg = sortValue.avg(t);
+    return `<li><b>${escapeHtml(t.anniv ? '周年日' : (t.rowCond || '特定日'))}</b>`
+      + `<span>${escapeHtml(span ? `${span}(${ds.length}${t.anniv ? '年' : '回'})` : '')}</span>`
+      + `<span>平均 ${avg == null ? '該当なし' : escapeHtml(signedMai(avg))}</span>`
+      + `<span>前回 ${finiteOrNull(t.last?.avg_diff) == null ? '該当なし' : escapeHtml(signedMai(t.last.avg_diff))}</span>`
+      + `<span>勝率 ${t.winText ? escapeHtml(t.winText) : '該当なし'}</span></li>`;
+  }).join('');
+  return `<details class="alt-views"><summary><span class="alt-open">別観点で見る(${alts.length})</span><span class="alt-close">閉じる</span></summary><ul>${rows}</ul></details>`;
+}
+
 // list の中身を描く関数を返す。後から呼んだ分が勝つ
 // load で対象の店を読み、heading で見出し、empty で0店のときの文を作る
 const LOAD_TIMEOUT_MS = 15000; // load がこの時間返らなければ「読み込めませんでした」にする
@@ -265,26 +294,48 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     const cardsBox = document.createElement('div');
     const first = sortable ? 'avg' : 'recent'; // 今週の一覧は前回の差枚順
     const show = (key) => {
-      const sorted = sortTargets(targets, key);
-      const ranked = sorted.filter((t) => sortValue[key](t) != null).length;
+      const allSorted = sortTargets(targets, key);
+      // 1店1行: 店ごとに最初の1行だけを順位に載せる(周年の店は周年の行。同点は平均差枚→条件の細かさ)
+      const byStore = new Map();
+      allSorted.forEach((t) => { (byStore.get(t.store.slug) || byStore.set(t.store.slug, []).get(t.store.slug)).push(t); });
+      const val = (t) => sortValue[key](t);
+      const avgOf = (t) => sortValue.avg(t) ?? -Infinity;
+      const fine = (t) => String(t.rowCond || '').length;
+      const best = (rows) => {
+        const ann = rows.find((t) => t.anniv);
+        if (ann) return ann;
+        return rows.reduce((a, b) => {
+          const va = val(a), vb = val(b);
+          if (va == null && vb == null) return a;
+          if (va == null) return b;
+          if (vb == null) return a;
+          if (vb !== va) return vb > va ? b : a;
+          if (avgOf(b) !== avgOf(a)) return avgOf(b) > avgOf(a) ? b : a;
+          return fine(b) > fine(a) ? b : a;
+        });
+      };
+      const altOf = new Map();
+      const picks = new Set();
+      byStore.forEach((rows, slug) => { const p = best(rows); picks.add(p); altOf.set(p, sortTargets(rows.filter((t) => t !== p), key)); });
+      const sorted = allSorted.filter((t) => picks.has(t));
+      const ranked = sorted.filter((t) => val(t) != null).length;
       cardsBox.innerHTML = '';
       // 並び順の値がある店だけカードにする。値が無い店(差枚が該当なし・記録なし)は下に店名だけまとめる
-      const withValue = sorted.filter((t) => sortValue[key](t) != null);
+      const withValue = sorted.filter((t) => val(t) != null);
       // メーターの端は、この一覧の一番いい数値(前回・平均それぞれ)
       const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) };
-      moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax)), storeCard);
-      cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[key](t) == null).map((t) => ({ name: t.store.name, gap: t.gap, noData: Boolean(t.noData) }))));
+      const items = withValue.map((t, i) => ({ card: toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax), alts: altOf.get(t) || [] }));
+      moreList(cardsBox, items, (it) => `<div class="card-wrap">${storeCard(it.card)}${altViewsHtml(it.alts)}</div>`);
+      cardsBox.append(...noDataBox(sorted.filter((t) => val(t) == null).map((t) => ({ name: t.store.name, gap: t.gap, noData: Boolean(t.noData) }))));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;
-      const hint = list.querySelector('.sort-hint');
-      if (hint) {
-        const n = Math.max(0, ...targets.map((t) => (t.recent || []).length)); // 並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
-        const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので、ここも「回」でなく「年」にそろえる
-        hint.textContent = key === 'recent' ? '(前回の差枚)' : n ? `(${n}${unit}の${key === 'win' ? '勝率' : '平均差枚'})` : '';
-      }
+      // 回数はボタンの下に出す(共通部品)。並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
+      const n = Math.max(0, ...targets.map((t) => (t.recent || []).length));
+      const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので「年」にそろえる
+      sortBtnCount(list, { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n }, unit);
     };
     if (sortable) {
-      list.insertAdjacentHTML('beforeend', `${sortTabsHtml()}<p class="sort-hint"></p>`);
+      list.insertAdjacentHTML('beforeend', `${sortTabsHtml()}`);
       let current = 'avg';
       list.querySelector('.chips').addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-sort]');

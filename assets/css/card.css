@@ -287,6 +287,7 @@ summary.more-button { display: flex; align-items: center; justify-content: cente
   white-space: nowrap;
   cursor: pointer;
 }
+.chips button .sort-count { font-size: 10px; white-space: nowrap; letter-spacing: -0.02em; }
 .chips button small { display: block; color: var(--sub); font-size: 10px; font-weight: normal; }
 .chips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .chips button[aria-pressed="true"] small { color: #fff; }
@@ -1223,23 +1224,33 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .mark-chip--yellow { background: #ffd54f; color: #4a3800; }
 .mark-chip--blue { background: #1565c0; color: #fff; }
 
-/* T1798 色数と枠を減らす(2026-12-18)。経緯は team/out/card_color_reason.md。
-   色: 上の小タブは4色→1色(青系 event)、出玉の小タブも同じ色、帯の event/data は中立(soft)。強調は周年(anniv)と有料(pay)だけ残す。
-   枠: カードの太い黒3pxを細い灰1pxに、上の4枚と小タブの枠・影を細く */
-:root { --t1798-reduced: 1; } /* 検査用の目印(コメントは検査で除かれるため) */
-.card { border: 1px solid var(--line, #ccc); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-.card__band--event, .card__band--data { background: var(--soft); color: var(--ink); }
-.store-tabs[role="tablist"] button:nth-child(4n+1),
-.store-tabs[role="tablist"] button:nth-child(4n+2),
-.store-tabs[role="tablist"] button:nth-child(4n+3),
-.store-tabs[role="tablist"] button:nth-child(4n) { --tab-ink: var(--event-ink); --tab-bg: var(--event-bg); }
-.store-tabs[role="tablist"] button { border-width: 1px; }
-.store-tabs[role="tablist"] button[aria-selected="true"],
-.store-tabs:not(.cuts) button[aria-selected="true"] { box-shadow: none; }
-.store-tabs.cuts button { border-color: var(--event-ink); background: var(--event-bg); color: var(--event-ink); }
-.store-tabs.cuts button[aria-selected="true"] { background: var(--event-ink); color: #fff; }
-.summary-tiles .tile,
-.summary-tiles .tile[data-tile="next"],
-.summary-tiles .tile[data-tile="rate"],
-.summary-tiles .tile[data-tile="weekday"],
-.summary-tiles .tile[data-tile="tail"] { border-width: 1px; box-shadow: none; }
+/* 別観点で見る(n): 1店1行の下に、その店の他の条件の行を開く */
+.card-wrap { min-width: 0; }
+.alt-views { margin: 6px 0 0; font-size: 13px; }
+.alt-views summary {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.alt-views summary::-webkit-details-marker { display: none; }
+.alt-views summary::after { content: " ▼"; font-size: 11px; }
+.alt-views[open] summary::after { content: " ▲"; }
+.alt-views .alt-close, .alt-views[open] .alt-open { display: none; }
+.alt-views[open] .alt-close { display: inline; }
+.alt-views ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.alt-views li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

@@ -11,8 +11,8 @@ import {
 } from './store-parts.js';
 
 const TABS = [
-  // 利用者の決まり(2026-12-18): 末尾の傾向(台番・末尾)を一番上、優秀機種(機種)の記事より先に置く。画面の文字は変えず順番だけ
-  ['daiban', '台番・<span>末尾</span>'], ['daily', '日別<span>データ</span>'], ['aim', '狙い目'], ['kishu', '機種'], ['trend', '傾向'],
+  // 利用者の決まり(2026-12-18): 末尾の傾向(台番号の末尾)を一番上、優秀機種(機種)の記事より先に置く。画面の文字は変えず順番だけ
+  ['daily', '日別<span>データ</span>'], ['daiban', '台番号'], ['aim', '狙い目'], ['kishu', '機種'], ['trend', '傾向'],
 ];
 
 // 今日から先で最初の周年日か特定日
@@ -106,7 +106,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails = [
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${nameText(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${gradeBadge(tailGrade(tail[1], tailDays))}${evidenceText(tailDays, tail[1])}</span>` : '')}
+    ${tile('tail', 'daiban', `台番号の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${gradeBadge(tailGrade(tail[1], tailDays))}${evidenceText(tailDays, tail[1])}</span>` : '')}
   </div>`;
 }
 
@@ -223,9 +223,7 @@ export const machineCard = (report) => { dayReport = report; return card('data',
 // 末尾のランク(180日の割合)。S 10%以上・A 6%以上・B 4%以上。4%未満は『基準未満』、3日未満は『該当なし』(2026-12-10)
 const tailRankCell = (n, days) => (!(days >= 3) || !Number.isFinite(Number(n)) ? '該当なし' : (() => { const p = n / days * 100; return p >= 10 ? 'S' : p >= 6 ? 'A' : p >= 4 ? 'B' : '基準未満'; })());
 export const tailCard = (report) => card('data', 'best-tails', '🔢 強い末尾に入った回数',
-  dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)
-  + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="aim">周年日・特定日の狙い目を見る</button></div>'
-  + '<div class="chips chips--two" style="grid-template-columns:minmax(0,1fr);margin:8px 0"><button type="button" data-tab="daiban">台番の詳細を見る</button></div>');
+  dayPicker(report, 'tail') + periodTable('末尾', report, 'tails', tailRankCell)); // 理由の書けない誘導ボタン(狙い目・台番の詳細)は外した(利用者の決まり 2026-12-19)
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);

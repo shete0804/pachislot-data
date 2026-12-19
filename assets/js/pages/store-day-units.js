@@ -43,8 +43,8 @@ export function tailCard(units) {
     r.avg == null ? '該当なし' : `${colored(r.avg)}${barHtml(r.avg, maxAvg)}`,
     r.n && Number.isFinite(Number(r.wins)) ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
   ]);
-  return card('data', 'tails', '🔢 台番末尾の表(平均差枚が高い順)',
-    body.length ? `<div style="${TABLE_WRAP_STYLE}">${table(['台番末尾', '台数', '平均差枚', '勝率'], body)}</div>` : '<p class="state">この日の台番別のデータがありません</p>');
+  return card('data', 'tails', '🔢 台番号の末尾の表(平均差枚が高い順)',
+    body.length ? `<div style="${TABLE_WRAP_STYLE}">${table(['台番号の末尾', '台数', '平均差枚', '勝率'], body)}</div>` : '<p class="state">この日の台番別のデータがありません</p>');
 }
 
 // 出率(機械割)。3枚掛け: (G数*3+差枚)/(G数*3)。G数か差枚が無ければ該当なし

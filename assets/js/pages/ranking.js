@@ -10,7 +10,7 @@ import { fillTop3, top3Slot } from './top3-slot.js';
 import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchRanking, fetchStoreNumbers, fetchStores } from '../api.js';
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
-import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, storeCard } from '../components.js';
+import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, sortBtnCount, storeCard } from '../components.js';
 import { weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { winScore } from '../rank.js';
@@ -151,7 +151,7 @@ const TABS = [
       },
       order: option.order,
       title: '直近30日ランキング',
-      sub: `直近30日・${option.text}`,
+      sub: option.text, // 「直近30日」は見出しと並び替えボタン下の(直近30日)にあるので重ねない
       card: (r) => ({ lead: option.lead(r), figure: option.pills(r) }),
     }),
   },
@@ -550,8 +550,9 @@ async function render(isAuto = false) {
     ? tier(tab.key === 'pattern' ? 'cond' : 'sort', tab.key === 'pattern' ? '日付' : '並び',
       tab.key === 'pattern'
         ? `<select id="pattern-select" class="pattern-select" aria-label="日付のパターン"><optgroup label="Nのつく日">${tab.options.filter((o) => !o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${optionLabel(o.text, dayAvg[o.key])}</option>`).join('')}</optgroup><optgroup label="毎月何日">${tab.options.filter((o) => o.key.startsWith('m')).map((o) => `<option value="${o.key}"${o === option ? ' selected' : ''}>${optionLabel(o.text, dayAvg[o.key])}</option>`).join('')}</optgroup></select>`
-        : `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}</button>`).join('')}</div>`)
+        : `<div class="chips ${tab.className || ''}">${tab.options.map((o) => `<button type="button" data-key="${o.key}" aria-pressed="${o === option}">${o.label}${tab.key === 'overall' && !o.hole ? '<small class="sort-count"></small>' : ''}</button>`).join('')}</div>`)
     : '';
+  if (tab.key === 'overall') sortBtnCount(conditionsBox, { win: FREE_DAYS, avg: FREE_DAYS, recent: 1 }, '日'); // 勝率順・平均差枚順は直近30日、直近差枚順は最新日1日
   dayNav.hidden = !tab.daily;
   list.innerHTML = '<p class="state">読み込み中…</p>';
   wardSelect.parentElement.hidden = Boolean(tab.pick || tab.week); // 機種別・シリーズ別・今週の周年は県ごと

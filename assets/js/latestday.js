@@ -1,7 +1,7 @@
 // ①今日・明日の「昨日」タブ: 公開データがあるいちばん新しい日に、県内で出た店の一覧
 // 今日・明日と同じ形(並び替え3つ+右上の大きい値)。右上は前回でなく、その日の差枚(勝率順ならその日の勝率)
 import { fetchDayAll, fetchDayTotals, fetchDayWins, fetchLatestDate, fetchStoreNumbers, fetchStores } from './api.js';
-import { barHtml, barPeak, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, storeCard } from './components.js';
+import { barHtml, barPeak, diffNumberHtml, gaugeDiff, gaugeHead, gaugeRate, moreList, noDataBox, sortBtnCount, storeCard } from './components.js';
 import { dayLabel, escapeHtml, toISODate } from './format.js';
 import { loadClosedSlugs, sortTabsHtml } from './daylist.js';
 
@@ -149,6 +149,7 @@ export function latestDayList(list) {
     const value = { avg: diff, total: (i) => i.total, win: (i) => i.win, g: (i) => (okNum(i.row.avg_g) ? Number(i.row.avg_g) : null) };
     const byName = (a, b) => String(a.store.name ?? '').localeCompare(String(b.store.name ?? ''), 'ja');
     list.innerHTML = `<div class="list-band list-band--small"><h2 class="list-title">${label}の結果</h2><p class="list-sub sort-note"></p></div>${sortTabsHtml(SORTS_DAY)}`;
+    sortBtnCount(list, { avg: 1, total: 1, win: 1, g: 1 }, '日'); // 最新日1日ぶんの結果なので「(直近1日)」
     const cardsBox = document.createElement('div');
     list.append(cardsBox);
     const peaks = { avg: barPeak(items.map(diff)), total: barPeak(items.map((i) => i.total)) }; // 一覧の一番大きい数値(並び替えても変わらない)

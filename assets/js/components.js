@@ -198,6 +198,16 @@ export function gapDatesHtml(gap) {
   return `<span class="nodata-gap">${list.map((d) => `<span class="nodata-gap__d">${md(d)}</span>`).join('')}</span>`;
 }
 
+// 並び替えボタンの名前の下に、小さく「(直近N回)」を出す共通部品(今日・明日・日・日付条件で共通)
+// root: ボタンの入れ物 / counts: { avg, recent, win } = 並び替えの根拠にした回数 / unit: '回' か '年'
+export function sortBtnCount(root, counts, unit = '回') {
+  root.querySelectorAll('button[data-sort] .sort-count, button[data-key] .sort-count').forEach((el) => {
+    const btn = el.closest('button');
+    const n = counts[btn.dataset.sort ?? btn.dataset.key];
+    el.textContent = n ? `(直近${n}${unit})` : '';
+  });
+}
+
 export function noDataBox(names) {
   if (!names.length) return [];
   const box = document.createElement('details');

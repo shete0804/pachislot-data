@@ -4,4 +4,19 @@
 .tile-period { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; max-width: 100%; }
 .summary-period { max-width: 100%; box-sizing: border-box; }
 .tile-period__btn { flex: 1 1 0; min-width: 0; padding: 3px 2px; font-size: 11px; line-height: 1.3; border: 1px solid #bbb; border-radius: 4px; background: #fff; color: #444; }
+/* T1945: 店の強さ(ランク)は店名の横。375pxでは折り返して店名の下に回る */
+.status-badges--inline { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0 0 0 6px; vertical-align: middle; font-size: 12px; font-weight: 400; }
 .tile-period__btn[aria-pressed="true"] { background: #e8eefc; border-color: #5b7bd5; color: #1c3a8a; font-weight: 700; }
+/* T1946: 4枚のカード内を罫線・余白で区切る(何の期間の何の数字かを分ける)。card.css は触らず、ここで上書き */
+.summary-tiles .tile .tile__label { padding-bottom: 4px; border-bottom: 1px solid currentColor; width: 100%; box-sizing: border-box; }
+.summary-tiles .tile .tile__value { margin-top: 2px; }
+.summary-tiles .tile .tile__sub { width: 100%; box-sizing: border-box; margin-top: 2px; padding-top: 4px; border-top: 1px dotted currentColor; }
+/* 周年日と特定日: 同じ階層・同じ大きさにそろえる */
+.summary-tiles .tile[data-tab]::after,
+.summary-tiles .tile[data-tile="tail"]::after { font-size: 11px; font-weight: 700; line-height: 1.4; padding: 3px 4px; white-space: normal; }
+.summary-tiles .tile[data-tile="next"] .tile__sub,
+.summary-tiles .tile[data-tile="tail"] .tile__sub { font-size: 12px; font-weight: 700; }
+@media (max-width: 480px) {
+  .summary-tiles .tile[data-tile="next"] .tile__sub,
+  .summary-tiles .tile[data-tile="tail"] .tile__sub { font-size: 11px; }
+}

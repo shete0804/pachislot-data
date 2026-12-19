@@ -1,10 +1,10 @@
-// ② 日付条件で探す: 周年(月) / Nのつく日 / 毎月N日 / 曜日 / 月日指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
+// ② 日付条件で探す: 周年(月) / Nのつく日 / 毎月N日 / 曜日 / 日付指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
-import { barPeak, moreList, noDataBox, storeCard } from '../components.js';
-import { SORT_NOTE, figureFor, groupGrade, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
-import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
+import { barPeak, moreList, noDataBox, sortBtnCount, storeCard } from '../components.js';
+import { SORT_NOTE, dayList, figureFor, groupGrade, loadClosedSlugs, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
+import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
 import { tier } from '../tier.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
@@ -64,16 +64,26 @@ function pickAnniversary(store) {
   return next && { store, anniv: true, next, patterns: [], pastDates: pastAnniversaryDates(next) };
 }
 
+// 全店で同じ条件なので「次の日」「直近6回の日付」は条件ごとに1回だけ求める(店ごとに最大400日を探さない)
+const patternMemo = new Map();
+function patternHit(store, text) {
+  const day = isoOf(today());
+  let memo = patternMemo.get(text);
+  if (!memo || memo.day !== day) {
+    const patterns = [text];
+    const next = nextPatternDate(patterns, today());
+    memo = { day, patterns, next, pastDates: next ? pastPatternDates(patterns, upto(next), RECENT) : [] };
+    patternMemo.set(text, memo);
+  }
+  return memo.next && { store, anniv: false, next: memo.next, patterns: memo.patterns, pastDates: memo.pastDates };
+}
+
 // 全店を対象に、選んだ条件に当たる全日(直近6回)で集計する(店の event_days では絞らない)
 const patternCondition = (key, label, title, text) => ({
   key,
   label,
   title,
-  pick(store) {
-    const patterns = [text];
-    const next = nextPatternDate(patterns, today());
-    return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, upto(next), RECENT) };
-  },
+  pick: (store) => patternHit(store, text),
 });
 
 // 曜日: その曜日が特定日に設定されていない店も含めて、県の全店を出す(その曜日の過去の結果で並べる)。
@@ -84,73 +94,64 @@ const weekCondition = (i) => {
     key: `w${i}`,
     label: DOW[i],
     title: text,
-    pick(store) {
-      const patterns = [text];
-      const next = nextPatternDate(patterns, today());
-      return next && { store, anniv: false, next, patterns, pastDates: pastPatternDates(patterns, upto(next), RECENT) };
-    },
+    pick: (store) => patternHit(store, text),
   };
 };
 
-// 月日指定(classic.html の周年日検索と同じ選択肢)。URLは #date/月日4桁/前後の日数/下限
+// 日付指定: 年月日1欄。URLは #date/YYYY-MM-DD/前後の日数/下限(古い #date/MMDD/... も開ける。年は今年扱い)
 const SPANS = [0, 3, 7, 14];
 const MINS = [0, 50, 100, 150, 200, 300, 400, 500, 700, 1000];
-const monthDays = (month) => new Date(2024, month, 0).getDate(); // 2/29 も選べるようにうるう年で数える
 const pad = (n) => String(n).padStart(2, '0');
+const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// 読めない日・無い日は null
+function parseYmd(text) {
+  const full = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const short = /^(\d{2})(\d{2})$/.exec(text);
+  const [y, m, d] = full ? [Number(full[1]), Number(full[2]), Number(full[3])]
+    : short ? [today().getFullYear(), Number(short[1]), Number(short[2])] : [0, 0, 0];
+  const date = y ? new Date(y, m - 1, d) : null;
+  return date && date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+}
 
 // 無い・おかしい値は 今日・その日のみ・下限なし
 function readDate() {
   const [, md = '', span, min] = location.hash.slice(1).split('/');
-  let month = Number(md.slice(0, 2));
-  let day = Number(md.slice(2));
-  if (!(month >= 1 && month <= 12 && day >= 1 && day <= monthDays(month))) {
-    month = today().getMonth() + 1;
-    day = today().getDate();
-  }
   return {
-    month,
-    day,
+    date: parseYmd(md) || today(),
     span: SPANS.includes(Number(span)) ? Number(span) : 0,
     min: MINS.includes(Number(min)) ? Number(min) : 0,
   };
 }
 
+// 前回の平均差枚の下限: dayList が描いたカードの「前回」の数字で絞る。数字が読めないカード(該当なし)は残す
+let minObserver = null;
+const maiNumber = (text) => {
+  const m = /([+\-−±])?\s*([\d,]+)\s*枚/.exec(text || '');
+  return m ? (m[1] === '-' || m[1] === '−' ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null;
+};
+function applyMin(min) {
+  minObserver?.disconnect();
+  minObserver = null;
+  if (!min) return;
+  const filter = () => list.querySelectorAll('article.card').forEach((card) => {
+    const gauge = [...card.querySelectorAll('.gauge')].find((g) => (g.textContent || '').trim().startsWith('前回'));
+    const num = gauge ? gauge.querySelector('.gauge__num') : card.querySelector('.card__side .big-num');
+    const v = maiNumber(num?.textContent);
+    (card.closest('.card-wrap') || card).style.display = v != null && v < min ? 'none' : '';
+  });
+  minObserver = new MutationObserver(filter);
+  minObserver.observe(list, { childList: true, subtree: true });
+  filter();
+}
+
 // 「前回」を数える基準は今日まで(未来の日から数えると記録が無く「該当なし」になる)
 const upto = (d) => (d > today() ? today() : d);
-
-// 指定の月日の前後 span 日に周年がある店(年またぎも入る)。周年でなければ、その期間に当たる特定日の店も出す
-function dateCondition({ month, day, span }) {
-  const wanted = new Set(range(-span, span).map((i) => {
-    const d = new Date(2024, month - 1, day + i);
-    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  }));
-  // 特定日の判定は、指定の月日の次に来る実際の日付(曜日・Nのつく日はその年の暦で決まる)
-  const base = nextAnniversary(`${pad(month)}-${pad(day)}`, today());
-  const days = base ? range(-span, span).map((i) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)) : [];
-  return {
-    title: (() => { // 日付表示は n/n~n/n(前後の幅があるとき)
-      if (!span) return `${month}/${day}`;
-      const a = new Date(2024, month - 1, day - span);
-      const b = new Date(2024, month - 1, day + span);
-      return `${a.getMonth() + 1}/${a.getDate()}~${b.getMonth() + 1}/${b.getDate()}`;
-    })(),
-    pick(store) {
-      // 周年が先。周年でなければ、その日(期間内)に当たる特定日
-      if (wanted.has(store.anniversary_date)) return pickAnniversary(store);
-      const d = days[span] || null; // 指定の月日そのもの。全店を、その日に当たる条件の直近6回で集計する
-      if (!d) return null;
-      const patterns = patternsForDate(d);
-      return { store, anniv: false, next: d, patterns, pastDates: pastPatternDates(patterns, upto(d), RECENT) };
-    },
-  };
-}
 
 function dateFormHtml(value) {
   const select = (name, values, aria, text) => `<select id="date-${name}" name="${name}" aria-label="${aria}">${
     values.map((v) => `<option value="${v}"${v === value[name] ? ' selected' : ''}>${text(v)}</option>`).join('')}</select>`;
-  return tier('cond', '日付', `<label class="ward-pick">月日<select id="date-month" name="md" aria-label="月">${
-      range(1, 12).map((m) => `<option value="${m}"${m === value.month ? ' selected' : ''}>${m}月</option>`).join('')}</select><select id="date-day" name="md" aria-label="日">${
-      range(1, monthDays(value.month)).map((d) => `<option value="${d}"${d === value.day ? ' selected' : ''}>${d}日</option>`).join('')}</select></label>
+  return tier('cond', '日付', `<label class="ward-pick">年月日<input type="date" id="date-ymd" name="ymd" value="${isoOf(value.date)}" aria-label="年月日" style="max-width:100%;box-sizing:border-box"></label>
     <label class="ward-pick">期間の幅${select('span', SPANS, '期間の幅', (v) => (v ? `前後${v}日` : 'その日のみ'))}</label>
     <label class="ward-pick">前回周年の平均差枚${select('min', MINS, '前回周年の平均差枚の下限', (v) => (v ? `${v}枚以上` : '下限なし'))}</label>`);
 }
@@ -204,7 +205,7 @@ const TABS = [
     }],
     preferred: () => range(0, 6).map((i) => `w${(today().getDay() + i) % 7}`),
   },
-  { key: 'date', label: '月日指定' },
+  { key: 'date', label: '日付指定' },
 ];
 
 const app = document.getElementById('app');
@@ -238,7 +239,9 @@ loadNumbers().catch(() => {}); // 先読み。失敗は render 側で表示す�
 const storesByPref = new Map();
 function loadStores(pref) {
   if (!storesByPref.has(pref)) {
-    storesByPref.set(pref, fetchStores(pref).catch((error) => {
+    // T1928 原因: 条件の店を event_days(店に登録された特定日)で絞っていたため登録のある店(273店)だけになっていた。
+    // 今は pick が全店を対象にし、ここで日の画面(daylist.js の fetchOpenStores)と同じ閉店除外だけを行う
+    storesByPref.set(pref, Promise.all([fetchStores(pref), loadClosedSlugs()]).then(([stores, closed]) => stores.filter((s) => !closed.has(s.slug))).catch((error) => {
       storesByPref.delete(pref); // 失敗は覚えない
       throw error;
     }));
@@ -324,6 +327,19 @@ async function render() {
   const focused = conditionsBox.contains(document.activeElement) ? document.activeElement.id : '';
   conditionsBox.innerHTML = date ? dateFormHtml(date) : '';
   if (date && focused) document.getElementById(focused)?.focus();
+  if (date) {
+    // 日の画面と同じ部品(dayList)。幅があれば前後の日も1日ずつ並べる。数字は各行の条件だけで出る
+    list.innerHTML = '';
+    for (let i = -date.span; i <= date.span; i++) {
+      const box = document.createElement('section');
+      box.setAttribute('aria-live', 'polite');
+      list.append(box);
+      dayList(box)(pref, new Date(date.date.getFullYear(), date.date.getMonth(), date.date.getDate() + i));
+    }
+    applyMin(date.min);
+    return;
+  }
+  applyMin(0);
   list.innerHTML = '<p class="state">読み込み中…</p>';
   try {
     const stores = await loadStores(pref);
@@ -331,10 +347,7 @@ async function render() {
 
     let selected;
     let hits;
-    if (date) {
-      selected = dateCondition(date);
-      hits = stores.map((s) => selected.pick(s)).filter(Boolean);
-    } else {
+    {
       const conditions = tab.groups.flatMap((g) => g.conditions);
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
@@ -352,7 +365,7 @@ async function render() {
       }
       hits = byKey.get(selected.key);
     }
-    let targets = await rankByLast(hits);
+    const targets = await rankByLast(hits);
     // 特定日の「前回」は直近3回しか見ないが、直近の平均(recent)は6回見る。直近3回に記録が無い日が続く店は、
     // 記録のあるいちばん新しい同じ条件の日を前回にする(T962: 平均は出るのに前回だけ「該当なし」になる食い違いを防ぐ)
     // 前回の行はあるが差枚が空(非公開・未反映)の店も同じ。差枚のある直近の日に置き換える(ガイア大泉学園店: 12/13 が空)
@@ -366,8 +379,6 @@ async function render() {
     const numbers = await loadNumbers();
     if (mine !== seq) return;
 
-    // 下限: 前回の値が無い店は外す。記録が無い店は classic.html と同じく残す
-    if (date?.min) targets = targets.filter((t) => !t.last || (t.last.avg_diff == null || t.last.avg_diff === '' || !Number.isFinite(Number(t.last.avg_diff)) ? -Infinity : Number(t.last.avg_diff)) >= date.min); // 空文字・NaN も「値なし」と同じく外す
     if (!targets.length) {
       list.innerHTML = `<p class="state">${escapeHtml(pref)}の${selected.title}に当てはまる店はありません</p>`;
       return;
@@ -389,6 +400,8 @@ async function render() {
       moreList(cardsBox, withValue.map((t, i) => toCard(t, i, ranked, pref, selected, numbers, sortKey, barMax)), storeCard);
       cardsBox.append(...noDataBox(sorted.filter((t) => sortValue[sortKey](t) == null).map((t) => t.store.name)));
       list.querySelector('.sort-note').textContent = `${pref} ${targets.length}店・${SORT_NOTE[sortKey]}`;
+      const n = Math.max(0, ...targets.map((t) => (t.recent || []).length));
+      sortBtnCount(list, { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n }, targets.every((t) => t.anniv) ? '年' : '回');
     };
     list.querySelector('.chips').addEventListener('click', (event) => {
       const button = event.target.closest('button[data-sort]');
@@ -428,17 +441,15 @@ conditionsBox.addEventListener('change', (event) => {
     if (event.target.value) go(`${readHash().tab.key}/${event.target.value}`);
     return;
   }
-  const next = { ...readDate() };
-  if (event.target.name === 'md') {
-    const month = Number(document.getElementById('date-month')?.value);
-    const day = Number(document.getElementById('date-day')?.value);
-    if (!(month >= 1 && month <= 12 && day >= 1)) return;
-    next.month = month;
-    next.day = Math.min(day, monthDays(month));
+  const next = readDate();
+  if (event.target.name === 'ymd') {
+    const picked = parseYmd(event.target.value);
+    if (!picked) return; // 入力の途中(空)は何もしない
+    next.date = picked;
   } else {
     next[event.target.name] = Number(event.target.value);
   }
-  go(`date/${pad(next.month)}${pad(next.day)}/${next.span}/${next.min}`);
+  go(`date/${isoOf(next.date)}/${next.span}/${next.min}`);
 });
 window.addEventListener('hashchange', render);
 document.addEventListener('prefchange', () => {

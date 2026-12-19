@@ -1,6 +1,6 @@
-// 店ページの台番・末尾タブ: 台番別の累計(無料の見本。ログイン不要)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
+// 店ページの台番号タブ: 台番別の累計(無料の見本。ログイン不要)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days = {日付: {units}} を受け取って描くだけで、ここではデータを読まない。会員確認なしで呼んでよい
-// (台番末尾×日付末尾の分析は別ファイルで有料のまま)。
+// (台番号の末尾×日付末尾の分析は別ファイルで有料のまま)。
 import { escapeHtml, nameText, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { matchingPatterns } from '../events.js';
@@ -32,7 +32,7 @@ export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
 const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
-const TITLE = '🔢 台番の詳細';
+const TITLE = '🔢 台ごと(総合)';
 
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
@@ -96,7 +96,7 @@ const machineOptions = (machines, now, text) => {
     .map((m) => `<option value="${escapeHtml(m)}"${m === now ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('')}`;
 };
 
-// 仕様書 A-4(T297): 特定日(Nのつく日)に絞った台番末尾ごとの平均差枚。生データの日数だけで数える(実際の日数を書く)
+// 仕様書 A-4(T297): 特定日(Nのつく日)に絞った台番号の末尾ごとの平均差枚。生データの日数だけで数える(実際の日数を書く)
 export function tailByDay(days, cond, eventDays = '') {
   // cond: 数字 0〜9 = 「Nのつく日」/ 'w0'〜'w6' = 曜日(0=日)/ 's' = この店の登録された特定日(eventDays の表記に当たる日)
   // 日付は ISO(YYYY-MM-DD)を UTC で曜日にする
@@ -144,8 +144,8 @@ function tailDayBlock(days, cond, eventDays = '') {
   const rows = tails.map((t, i) => [`末尾${i}`,
     t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
     t.dayN ? `${Math.round(100 * t.dayWins / t.dayN)}%<small>(${t.dayWins}勝/${t.dayN}日)</small>` : '該当なし']); // 他の表と同じ <small> 書き(375pxで括弧が折り返せる) // 日ごとの末尾合計がプラスの日を勝ち日にする
-  return `<h3 class="data-sub">特定日 × 台番末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
-    dates ? table(['台番末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
+  return `<h3 class="data-sub">特定日 × 台番号の末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
+    dates ? table(['台番号の末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
 }
 
 // 仕様書 C(T351): 台番 × 日付末尾。選んだ1台の、日付の末尾(0〜9)ごとの平均差枚・勝率。生データにある日数だけで数える
@@ -250,9 +250,9 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
     .sort((a, b) => Number(a.unit) - Number(b.unit));
   if (view === 'chart' && !lockBody) {
     return card('data', 'unit-totals', `${TITLE}(グラフ)`, controls + note + (chartList.length
-      ? `<h3 class="data-sub">台番ごとの平均差枚</h3>${unitChart(chartList)}${tailChart(chartList)}`
+      ? `<h3 class="data-sub">台ごとの平均差枚</h3>${unitChart(chartList)}${tailChart(chartList)}`
       : '<p class="state">該当なし</p>')
-      // 仕様書 C・A-4: 台番×日付末尾・特定日×台番末尾は、グラフ表示でも棒つきで見られるようにする(表表示と同じ中身)
+      // 仕様書 C・A-4: 台番×日付末尾・特定日×台番号の末尾は、グラフ表示でも棒つきで見られるようにする(表表示と同じ中身)
       + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + tailDayBlock(days, tailCond, eventDays));
   }
   return card('data', 'unit-totals', `${TITLE}(${order === 'value' ? `${METRICS[metric]}順` : ORDERS[order]})`, controls + (lockBody ?? note + (rows.length

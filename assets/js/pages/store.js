@@ -286,7 +286,10 @@ async function showHoursCard(slug, store) {
   const meta = document.createElement('p');
   meta.className = 'store-meta';
   meta.innerHTML = parts.join('<span class="store-meta__sep"> ｜ </span>');
-  (app.querySelector('.fav-button') || app.querySelector('.page-title')).after(meta);
+  // T1945: 住所・マップは上に出さず、『店舗情報』トグルの中(データカードの本文の先頭)へ。本文ごとトグルへ移るのでここへ入れれば中に入る
+  const body = app.querySelector('[data-card="data"] .card__body') || app.querySelector('.store-info > .card__body');
+  if (body) body.prepend(meta);
+  else (app.querySelector('.fav-button') || app.querySelector('.page-title')).after(meta);
 }
 
 async function load(box) {
@@ -358,14 +361,15 @@ async function load(box) {
   const wins = recent.filter((r) => value(r) > 0).length;
   const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
   const badges = statusBadges(storeRate, recent.length, wins);
-  if (badges) app.querySelector('.page-title').insertAdjacentHTML('afterend', `<p class="status-badges">${badges}</p>`);
+  // T1945: 店の強さ(ランク)は店名の横。別の行にしない
+  if (badges) app.querySelector('.page-title').insertAdjacentHTML('beforeend', ` <span class="status-badges status-badges--inline">${badges}</span>`);
   const entries = patternEntries(store, days, annivValues);
   for (const e of entries) if (!e.anniv) e.real = real?.p?.[e.label]; // p が無い行でも落ちない
   let weeksBack = 0;
   let kishuCond;
   let kishuPeriod;
   let rateMachine = 0;
-  let totalPeriod = 'all'; // 仕様書 2026-12-15: 機種タブは左端「総合」(全期間・実際にある日数)が初期。台番・末尾と同じ
+  let totalPeriod = 'all'; // 仕様書 2026-12-15: 機種タブは左端「総合」(全期間・実際にある日数)が初期。台番号タブと同じ
   let ratePeriod;
 
   // 店舗情報と周年日のカード(ページに書いてある分)は、要約(タイル)と小タブの直後(タブ中身の上)へ移す
@@ -373,7 +377,7 @@ async function load(box) {
   // まとめの期間(基本180日)。タブで切り替えると、要約・まとめ・数字・成績の4か所を作り直す
   // T1797: ページ全体(日別データ・各一覧)の期間は全期間が初期。上の4カードだけ別の期間(初期90日)を持つ
   let span = 'all';
-  let tileSpan = 90;
+  let tileSpan = 180; // T1945: 上の4カードの初期は180日
   const spanBest = () => bestCounts(report, tileSpan);
   const tiles = () => {
     const inSpan = days.filter((r) => r.date >= sinceOf(tileSpan) && value(r) !== null);
@@ -448,9 +452,9 @@ async function load(box) {
     ]));
     fill('daiban', cutTabs([
       ['tails', '末尾', tailCard(report)],
-      ['units', '総合', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
-      ['matrix', '台番末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
-      ['dent', '凹み<span>台</span>', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
+      ['units', '台ごと<span>(総合)</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
+      ['matrix', '末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
+      ['dent', '凹み台', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
     const unitHost = box.querySelector('#unit-totals-host');
     loadUnitTotals(unitHost, slug, days, eventPatterns(store).join('、'), tailDays(tailFull)).catch((error) => { // 台番ファイルの読み込み失敗で「読み込み中…」のまま固まらない・未処理の失敗にしない
@@ -490,7 +494,7 @@ async function load(box) {
       }
     } else if (tab) {
       selectTab(box, tab);
-      // 「特定日×末尾で分析」: 台番・末尾タブの台番末尾×日付末尾を開く
+      // 「特定日×末尾で分析」: 台番号タブの台番号の末尾×日付末尾を開く
       const openCut = button.dataset.openCut && box.querySelector(`[data-panel="${tab}"] [data-cut="${button.dataset.openCut}"]`);
       if (openCut) { selectCut(openCut); openCut.closest('[data-panel]').scrollIntoView({ block: 'start' }); }
     } else if (cut) {
@@ -578,7 +582,7 @@ async function loadUnitTotals(host, slug, days, eventDays = '', tailFull = null)
     }
     return;
   }
-  // 決定: 台番末尾×日付末尾は有料(未課金には鍵カード)。無料の見本は台番別の累計だけ
+  // 決定: 台番号の末尾×日付末尾は有料(未課金には鍵カード)。無料の見本は台番別の累計だけ
   const matrixHost = document.getElementById('tail-matrix-host');
   if (matrixHost) {
     // 会員は全日数の集計済みファイル(あれば)。無ければ直近30日の台番号ファイルから数える

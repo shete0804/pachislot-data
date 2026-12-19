@@ -247,7 +247,7 @@ export const fetchMemberHidden = (number) => memberFile(`hidden/${number}.json`)
 // 特定日の本物度の根拠の数字(build_real_days.py)
 export const fetchMemberReal = (number) => memberFile(`real/${number}.json`);
 
-// 熱い日の根拠(次の周年・特定日に強かった機種・台番末尾・台番。build_evidence.py)
+// 熱い日の根拠(次の周年・特定日に強かった機種・台番号の末尾・台番。build_evidence.py)
 export const fetchMemberEvidence = (number) => memberFile(`evidence/${number}.json`);
 
 // 傾向の傾向(特定日の強さの変化・周年の翌日。build_trend_change.py)
@@ -349,5 +349,5 @@ export const fetchMemberAnniv = (number) => memberFile(`anniv/${number}.json`);
 // 周年の前日・当日・翌日の成績(build_anniv_around.py)
 export const fetchMemberAnnivAround = (number) => memberFile(`anniv_around/${number}.json`);
 
-// 台番末尾×日付末尾の会員向けの中身(build_tail_matrix_member.py。日付ごとの末尾別の集計)
+// 台番号の末尾×日付末尾の会員向けの中身(build_tail_matrix_member.py。日付ごとの末尾別の集計)
 export const fetchMemberTailMatrix = (number) => memberFile(`tail_matrix/${number}.json`);

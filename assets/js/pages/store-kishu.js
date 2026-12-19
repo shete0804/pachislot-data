@@ -99,12 +99,10 @@ export function kishuTotalCard(data, period = 'all', full = null) {
     const trail = [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((d) => (Number(d[3]) > 0 ? (Number(d[1]) || 0) / Number(d[3]) : NaN));
     return hit.length && units ? { name, units, days: hit.length, trail, per: Math.round(sum(1) / units), g: Math.round(sum(2) / units) } : null;
   }).filter(Boolean).sort((a, b) => b.per - a.per);
-  // 仕様書 A-6/B: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(台番の表と同じ .unit-bar。長さは最大絶対値との割合)
-  const maxAbs = Math.max(1, ...list.map((m) => Math.abs(m.per)));
-  const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
+  // 利用者の決まり: 同じ数字(平均差枚)を棒と文字で2回載せない。文字だけにした
   const body = list.length
     ? `<h3 class="data-sub">平均差枚順${full ? '' : '・台数の多い3機種は無料'}（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
-      nameText(m.name), `${colored(m.per)}${bar(m.per)}`, gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
+      nameText(m.name), colored(m.per), gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
     : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${
@@ -198,14 +196,10 @@ function body(top, cond, period, all) {
   const name = `${cond}のつく日`; // 「ゾロ目」は決まりで外した
   const hit = top && top[cond];
   if (!hit || !Array.isArray(hit.rows)) return `<p class="state">${spanName(period)}の${name}の台ごとのデータがありません</p>`;
-  // 仕様書 A-6: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(総合の表と同じ .unit-bar。長さは最大絶対値との割合)
-  const validRows = hit.rows.filter(Array.isArray); // 行が null でも落ちない
-  const maxAbs = Math.max(1, ...validRows.map((r) => Math.abs(Number(r[1])) || 0));
-  const bar = (v) => (Number.isFinite(Number(v)) && v !== null && v !== ''
-    ? `<i class="unit-bar${Number(v) < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(Number(v))) / maxAbs}%"></b></i>` : '');
+  const validRows = hit.rows.filter(Array.isArray); // 行が null でも落ちない(同じ数字を棒と文字で2回載せない決まりで、文字だけ)
   const rows = validRows.map(([machine, diff, g, units]) => [
     // 機種名が欠けても空欄にしない(仕様書 A-3)
-    nameText(machine), `${colored(diff)}${bar(diff)}`, gText(g), countText(units, '台'),
+    nameText(machine), colored(diff), gText(g), countText(units, '台'),
   ]);
   return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚順・') || '（平均差枚順）'}` : `上位3機種は無料${daysPart(hit.days)}`}</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;
