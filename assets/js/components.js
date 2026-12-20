@@ -163,6 +163,17 @@ function recentBody(recs, unit) {
   return `<div class="card__recent">直近${valued}${unit} ${periodText(recs)}${gap > 0 ? `<small class="recent-sample">(${gap}${unit}は差枚なし)</small>` : ''}</div>`; // 6回ぶんの棒グラフは出さない(前回・平均・勝率の3つの数字で足りる)
 }
 
+// 札が出ない店(記録が3回より少ない・差枚の数字が0日)には「ランクなし」の札を出す。理由は title に書く
+export function noGradeBadge(recs) {
+  const list = recs || [];
+  const reason = list.length < 3 ? `記録が${list.length}回のため` : '差枚の記録がないため';
+  return `<span class="grade grade--none" title="${escapeHtml(reason)}">ランクなし</span>`;
+}
+
+// 店カードの地域名は、ここ1か所から出す(コンパクト・通常で共通)
+const areaHtml = (card) => (card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : '');
+const nameHtml = (card) => `<div class="card__name">${card.name == null || card.name === '' ? '該当なし' : escapeHtml(card.name)}</div>`;
+
 // card: { kind: 'anniv'|'event'|'data', title, chips[], name, area, rank, lastLabel, last, figure, recent, summary, href }
 // href が無いカードは「タップで店の詳細」を出さない。summary(期間の集計の文)か recent(直近の記録)を下に出す。
 // figure を渡すと、前回の数字の代わりにそれを出す。
@@ -170,7 +181,7 @@ export function storeCard(card) {
   const icon = { anniv: '🎉', event: '📅', data: '🏆' }[card.kind];
   const unit = card.kind === 'anniv' ? '年' : '回';
   // 強さランクは周年・特定日のカードだけ(順位の根拠の数字を出すカード kind=data には付けない)
-  const grade = card.kind === 'data' ? '' : gradeBadge(recentGrade(card.recent));
+  const grade = card.kind === 'data' ? '' : (gradeBadge(recentGrade(card.recent)) || noGradeBadge(card.recent));
   const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.kind === 'event' ? condLabel(card.title) : card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}${grade && ` ${grade}`}</div>`;
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
@@ -181,7 +192,8 @@ export function storeCard(card) {
     ${band}
     <div class="card__body card__body--compact">
       <div class="card__main">
-        <div class="card__name">${card.name == null || card.name === '' ? '該当なし' : escapeHtml(card.name)}${card.area ? ` <span class="card__area">${escapeHtml(card.area)}</span>` : ''}</div>
+        ${nameHtml(card)}
+        ${areaHtml(card)}
         ${card.rank ? rankBadge(card.rank) : ''}
       </div>
       <div class="card__side">${right}</div>
@@ -193,8 +205,8 @@ export function storeCard(card) {
   </article>`;
   }
   const main = `${card.rank ? rankBadge(card.rank) : ''}
-      <div class="card__name">${card.name == null || card.name === '' ? '該当なし' : escapeHtml(card.name)}</div>
-      ${card.area ? `<div class="card__area">${escapeHtml(card.area)}</div>` : ''}
+      ${nameHtml(card)}
+      ${areaHtml(card)}
       ${card.figure ?? lastNumberHtml(card.lastLabel, card.last)}`;
   // lead(順位の根拠の数字)を渡すと、左に大きく出し、右に店名・ほかの数字を出す
   const body = card.lead

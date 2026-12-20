@@ -56,7 +56,7 @@
 
 .card__body { padding: 8px 10px; }
 
-.card__name { margin-top: 4px; font-size: 16px; font-weight: bold; }
+.card__name { margin-top: 4px; font-size: 16px; font-weight: bold; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .big-num { font-size: 24px; font-weight: bold; }
 
@@ -621,9 +621,9 @@ h2.chip-title { font-size: 12px; }
 .card--compact .card__band { padding: 3px 10px; font-size: 13px; }
 .card__body--compact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
 .card__main { flex: 1; min-width: 0; }
-.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .card--compact .card__main { min-width: 0; }
-.card--compact .card__area { margin-left: 4px; font-size: 11px; font-weight: normal; }
+.card--compact .card__area { margin: 2px 0 0; font-size: 11px; font-weight: normal; }
 .card--compact .pill--rank { margin-top: 2px; font-size: 10px; }
 .card__side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.2; }
 .card--compact .big-num { font-size: 22px; }
@@ -636,7 +636,7 @@ h2.chip-title { font-size: 12px; }
 .card--compact .recent-num { font-size: 1.6em; } /* 下の行の数字を少し大きく(約21px) */
 .card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
 .card--compact .card__go::after { content: none; }
-.card--compact .card__area { display: inline-block; white-space: nowrap; }
+.card--compact .card__area { display: block; white-space: normal; overflow-wrap: anywhere; }
 
 
 /* 店ページ上部(2026-12-09): 要約タイルに色、小タブを大きく色付き、押せる所はボタンらしく */
@@ -707,6 +707,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .grade--B { background: #f9a825; color: #3b2a00; }
 .grade--C { background: #546e7a; }
 .grade--D { background: #9e9e9e; }
+.grade--none { background: #e0e0e0; color: #555; }
 .day-summary dd .grade { margin: 0; padding: 0 12px; font-size: 18px; }
 .list-title .grade { font-size: 12px; }
 .real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
@@ -842,9 +843,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .card--compact .card__band { padding: 3px 10px; font-size: 13px; }
 .card__body--compact { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
 .card__main { flex: 1; min-width: 0; }
-.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card--compact .card__name { margin: 0; font-size: 15px; line-height: 1.3; white-space: normal; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .card--compact .card__main { min-width: 0; }
-.card--compact .card__area { margin-left: 4px; font-size: 11px; font-weight: normal; }
+.card--compact .card__area { margin: 2px 0 0; font-size: 11px; font-weight: normal; }
 .card--compact .pill--rank { margin-top: 2px; font-size: 10px; }
 .card__side { display: flex; flex-direction: column; align-items: flex-end; flex: none; text-align: right; line-height: 1.2; }
 .card--compact .big-num { font-size: 22px; }
@@ -857,7 +858,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .card--compact .recent-num { font-size: 1.6em; } /* 下の行の数字を少し大きく(約21px) */
 .card--compact .card__go { height: 0; padding: 0; overflow: hidden; font-size: 0; }
 .card--compact .card__go::after { content: none; }
-.card--compact .card__area { display: inline-block; white-space: nowrap; }
+.card--compact .card__area { display: block; white-space: normal; overflow-wrap: anywhere; }
 
 
 /* 店ページ上部(2026-12-09): 要約タイルに色、小タブを大きく色付き、押せる所はボタンらしく */
@@ -928,6 +929,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .grade--B { background: #f9a825; color: #3b2a00; }
 .grade--C { background: #546e7a; }
 .grade--D { background: #9e9e9e; }
+.grade--none { background: #e0e0e0; color: #555; }
 .day-summary dd .grade { margin: 0; padding: 0 12px; font-size: 18px; }
 .list-title .grade { font-size: 12px; }
 .real-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid #c62828; border-radius: 4px; color: #c62828; font-size: 10px; font-weight: bold; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
