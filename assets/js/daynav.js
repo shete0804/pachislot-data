@@ -2,7 +2,9 @@
 // 使い方: 表示したい所に dayQuickNavHtml(いま見ている日, 今日) を入れ、押された所で pickedDay(event) を読む
 // 日付入力の未来禁止は呼び出し側の入力欄で行う(明日ボタンはそのまま残す)
 
-const isoOk = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(String(iso ?? ''));
+import { dayLabel } from './format.js';
+
+const isoOk =(iso) => /^\d{4}-\d{2}-\d{2}$/.test(String(iso ?? ''));
 
 // ISO 日付(YYYY-MM-DD)に日数を足す。端末の時差に左右されないよう UTC で計算する
 export function shiftISO(iso, days) {
@@ -36,11 +38,25 @@ export function pickedDay(eventOrElement) {
 // 押されたとき: ボタンは data-daynav-step(-1 / 1)、日付入力は data-daynav-date で取り出せる
 const escAttr = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// 'YYYY-MM-DD' → '12/20(日)'
+export function dateLabel(iso) {
+  if (!isoOk(iso)) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return dayLabel(new Date(y, m - 1, d));
+}
+
+// 次の月の末日(YYYY-MM-DD)。先の日付はここまで
+export function nextMonthEndISO(now = new Date()) {
+  const t = new Date(now.getFullYear(), now.getMonth() + 2, 0);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+
 export function daynavHtml(prevLabel, nextLabel, dateValue) {
   const val = isoOk(dateValue) ? dateValue : '';
   return `<div class="daynav" style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;max-width:100%;box-sizing:border-box">`
     + `<button type="button" class="daynav__btn daynav__prev" data-daynav-step="-1" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left">← ${escAttr(prevLabel)}</button>`
-    + `<input type="date" class="daynav__date" data-daynav-date value="${val}" style="flex:0 1 auto;min-width:0;max-width:40%;box-sizing:border-box">`
+    + `<span class="daynav__datebox" style="position:relative;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid #ccc;border-radius:6px;white-space:nowrap"><span data-daynav-label>${escAttr(dateLabel(val))}</span>`
+    + `<input type="date" class="daynav__date" data-daynav-date value="${val}" aria-label="日付" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;box-sizing:border-box"></span>`
     + `<button type="button" class="daynav__btn daynav__next" data-daynav-step="1" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">${escAttr(nextLabel)} →</button>`
     + `</div>`;
 }
@@ -57,6 +73,14 @@ export function setDaynavState(root, opts = {}) {
   if (input) {
     if (isoOk(opts.min)) input.min = opts.min; else input.removeAttribute('min');
     if (isoOk(opts.max)) input.max = opts.max; else input.removeAttribute('max');
+    const label = el.querySelector('[data-daynav-label]');
+    if (label) {
+      label.textContent = dateLabel(input.value);
+      if (!input.dataset.labelBound) {
+        input.dataset.labelBound = '1';
+        input.addEventListener('change', () => { label.textContent = dateLabel(input.value); });
+      }
+    }
   }
 }
 

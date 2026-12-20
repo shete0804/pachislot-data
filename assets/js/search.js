@@ -3,6 +3,7 @@
 import { escapeHtml, nameText } from './format.js';
 
 const INDEX_URL = new URL('../search_index.json', import.meta.url);
+const CLOSED_URL = new URL('../closed_stores.json', import.meta.url);
 const STORES_URL = new URL('../../stores/', import.meta.url);
 const SUGGEST_ROWS = 8;
 
@@ -26,6 +27,16 @@ export function loadIndex() {
     const res = await fetch(INDEX_URL);
     if (!res.ok) throw new Error(`search_index: ${res.status}`);
     const data = await res.json();
+    // 閉店の店(closed_stores.json の状態が「閉店」で始まるもの。キーは店名)は検索・機種の一覧に出さない。読めない時は除かない
+    let closed = new Set();
+    try {
+      const cr = await fetch(CLOSED_URL);
+      if (cr.ok) {
+        const cj = await cr.json();
+        closed = new Set(Object.keys(cj).filter((k) => String(cj[k]?.['状態'] || '').startsWith('閉店')));
+      }
+    } catch { /* 読めなくても検索は動かす */ }
+    data.stores = data.stores.filter((s) => !closed.has(s[1]));
     return {
       machines: data.machines.map((name) => ({ name, key: fold(name) })),
       series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
@@ -122,8 +133,8 @@ export const storeUrl = (no) => new URL(`../../s/${no}/`, import.meta.url).href;
 
 export function resultItem({ store, machines, total }) {
   const area = [store.pref, store.ward].filter(Boolean).join(' ');
-  const machine = machines.length
-    ? `<span class="result__machine">${escapeHtml(machines[0].name)}${machines.length > 1 ? ` ほか${machines.length - 1}機種` : ''} <b>${total}台</b></span>`
+  const machine = machines.length && Number(total) > 0 // 台数が0・非数なら「0台」「NaN台」を出さない
+    ?`<span class="result__machine">${escapeHtml(machines[0].name)}${machines.length > 1 ? ` ほか${machines.length - 1}機種` : ''} <b>${total}台</b></span>`
     : '';
   const tag = store.no ? 'a' : 'div'; // 店番号が無い店は「s/undefined/」へ飛ばさず、押せない見た目で出す
   return `<${tag} class="result${store.no ? '' : ' result--off'}"${store.no ? ` href="${storeUrl(store.no)}"` : ''}>

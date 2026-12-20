@@ -130,10 +130,10 @@ const TABS = [
     group: 'period',
     className: 'chips--flex',
     options: [
-      { key: 'win', label: SORT_LABELS.win.tab, text: '勝率が高い順(データ抜けの店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
-      { key: 'avg', label: SORT_LABELS.avg.tab, text: '平均差枚が高い順(データ抜けの店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${rangePill()}${winPill(r)} ${plusPill(r)}` },
+      { key: 'win', label: SORT_LABELS.win.tab, text: '勝率が高い順', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
+      { key: 'avg', label: SORT_LABELS.avg.tab, text: '平均差枚が高い順', order: byAvg, lead: avgLead, pills: (r) => `${rangePill()}${winPill(r)} ${plusPill(r)}` },
       // 直近差枚順: 最新日の店ごとの平均差枚(fetchDayAll の avg_diff)が高い順。値の無い店は最後
-      { key: 'recent', label: '直近差枚順', text: '最新日の平均差枚が高い順(データ抜けの店は除く)', recent: true, order: byRecent, lead: recentLead, pills: (r) => `${datePill(r.recent_date)}${winPill(r)} ${avgPill(r)}` },
+      { key: 'recent', label: '直近差枚順', text: '最新日の平均差枚が高い順', recent: true, order: byRecent, lead: recentLead, pills: (r) => `${datePill(r.recent_date)}${winPill(r)} ${avgPill(r)}` },
       // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py
       { key: 'hole', label: '穴場', hole: true },
     ],
@@ -185,7 +185,7 @@ const TABS = [
       head: (rows) => `直近${Math.max(0, ...rows.map((t) => t.total_days || 0))}回平均`, // 回数は差枚のある日の数 N
       cond: pattern.text,
       title: `${pattern.title}の強い店`,
-      sub: '平均差枚が高い順(データ抜けの店は除く)',
+      sub: '平均差枚が高い順',
       card: (r) => ({ lead: avgLead(r), figure: winPill(r) }),
     }),
   },

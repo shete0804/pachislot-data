@@ -7,6 +7,7 @@ import { SORT_NOTE, dayList, figureFor,loadClosedSlugs, rankByLast, sortTabsHtml
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml } from '../format.js';
 import { tier } from '../tier.js';
+import { dateLabel, nextMonthEndISO } from '../daynav.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -169,7 +170,7 @@ const upto = (d) => (d > today() ? today() : d);
 function dateFormHtml(value) {
   const select = (name, values, aria, text) => `<select id="date-${name}" name="${name}" aria-label="${aria}">${
     values.map((v) => `<option value="${v}"${v === value[name] ? ' selected' : ''}>${text(v)}</option>`).join('')}</select>`;
-  return tier('cond', '日付', `<label class="ward-pick">年月日<input type="date" id="date-ymd" name="ymd" value="${isoOf(value.date)}" aria-label="年月日" style="max-width:100%;box-sizing:border-box"></label>
+  return tier('cond', '日付', `<label class="ward-pick">年月日<span style="position:relative;display:inline-flex;align-items:center;padding:6px 10px;border:1px solid #ccc;border-radius:6px;white-space:nowrap"><span data-daynav-label>${dateLabel(isoOf(value.date))}</span><input type="date" id="date-ymd" name="ymd" value="${isoOf(value.date)}" max="${nextMonthEndISO()}" aria-label="年月日" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;box-sizing:border-box"></span></label>
     <label class="ward-pick">期間の幅${select('span', SPANS, '期間の幅', (v) => (v ? `前後${v}日` : 'その日のみ'))}</label>
     <label class="ward-pick">前回周年の平均差枚${select('min', MINS, '前回周年の平均差枚の下限', (v) => (v ? `${v}枚以上` : '下限なし'))}</label>`);
 }
@@ -463,6 +464,7 @@ conditionsBox.addEventListener('change', (event) => {
   if (event.target.name === 'ymd') {
     const picked = parseYmd(event.target.value);
     if (!picked) return; // 入力の途中(空)は何もしない
+    if (event.target.value > nextMonthEndISO()) return; // 次の月末より先は受けない
     next.date = picked;
   } else {
     next[event.target.name] = Number(event.target.value);

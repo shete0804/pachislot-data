@@ -109,7 +109,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
   const note = ''; // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 高い曜日が無いときの説明文は出さない(表は勝率順に全部出ている)
   void bestDow;
-  return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}・店全体の成績は「傾向」タブの「成績」</p>${note}
+  return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${note}
     <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
 }
 
@@ -173,8 +173,7 @@ export function calendarCard(days, offset) {
       <button type="button" data-weeks="-1"${offset ? '' : ' disabled'}>次の5週間 →</button>
     </div>
     <p class="heat-label">${md(from)}〜${md(end)}</p>
-    <div class="heat-grid">${DOW.map((n) => `<div class="cal__dow">${n}</div>`).join('')}${cells.join('')}</div>
-    <p class="data-note">赤=マイナス・緑が濃いほどプラスが大きい日</p>`);
+    <div class="heat-grid">${DOW.map((n) => `<div class="cal__dow">${n}</div>`).join('')}${cells.join('')}</div>`);
 }
 
 // ---- 日別レポート(全期間)。行を押すと店×日のページへ ----

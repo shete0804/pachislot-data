@@ -121,7 +121,7 @@ function daysHtml({ anniversary_date: anniv, event_days: events }) {
   const parts = [];
   const [am, ad] = String(anniv || '').split('-').map(Number);
   if (am > 0 && ad > 0) parts.push('🎉 周年日あり'); // 周年は月日を書かない(決まり)。形が崩れた日付は出さない
-  const patterns = (events || '').split(/[、,]/).map((s) => s.trim()).filter((s) => s && s !== '情報募集中');
+  const patterns = String(events || '').split(/[、,]/).map((s) => s.trim()).filter((s) => s && s !== '情報募集中');
   if (patterns.length) parts.push(`📅 ${patterns.join('・')}`);
   return parts.length ? `<span class="result__area">${escapeHtml(parts.join(' / '))}</span>` : '';
 }
@@ -224,10 +224,11 @@ function setupGeo(root, all, stores, pref) {
   let pendingView = false; // 地図の読み込み前に押された時、読み込み後に現在地へ合わせる
   let nearSeq = 0;
   const grades = new Map(); // slug → 強さ札(空は判定不能)
+  const settled = new Set(); // 集計を試みて終わった店(札が取れなかった店は「該当なし」で出す)
   // 結果は pick3.js と同じ1行(ランク・平均差枚・回数・店名・距離)
   const nearRow = (item) => {
     const s = item.store;
-    return nearRowHtml({ href: s.no ? storeUrl(s.no) : '', name: nameText(s.name), km: item.km, stat: grades.get(s.slug) });
+    return nearRowHtml({ href: s.no ? storeUrl(s.no) : '', name: nameText(s.name), km: item.km, stat: grades.get(s.slug) || (settled.has(s.slug) ? nearStat([]) : undefined) });
   };
 
   // 強さ札の元記録は daylist.js と同じ(周年は過去の周年日、特定日は新しい順に6回分)。取れない・3回未満は札なし
@@ -250,7 +251,8 @@ function setupGeo(root, all, stores, pref) {
 
   async function locate() {
     const c = await currentPosition(); // 押すたびに取り直す(移動後に古い位置で近い順を出さない)。失敗時は前の位置を残す
-    here = { lat: c.latitude, lng: c.longitude };
+    if (!Number.isFinite(Number(c?.latitude)) || !Number.isFinite(Number(c?.longitude))) throw new Error('badposition'); // 現在地が数でないと全店の距離が NaN になる
+    here = { lat: Number(c.latitude), lng: Number(c.longitude) };
     return here;
   }
 
@@ -276,7 +278,11 @@ function setupGeo(root, all, stores, pref) {
       if (items.length) moreList(list, items, nearRow, LIST_STEP);
     };
     paint();
-    loadGrades(items.slice(0, 40)).then((changed) => { if (changed && mine === nearSeq) paint(); }).catch(() => {});
+    // 読み込みに失敗した・40店より後ろ・記録の日が無い店が、いつまでも「集計中」にならないよう、終わったら「該当なし」にする
+    loadGrades(items.slice(0, 40)).catch(() => false).then((changed) => {
+      for (const { store } of items) if (!grades.has(store.slug)) settled.add(store.slug);
+      if (mine === nearSeq) paint();
+    });
   }
 
   async function showNear() {

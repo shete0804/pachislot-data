@@ -3,7 +3,7 @@ import { calendarView, parseMonth } from '../calendar.js';
 import { dayList } from '../daylist.js';
 import { pickThreeView } from '../pick3.js';
 import { dayLabel } from '../format.js';
-import { daynavHtml, setDaynavState, daynavAction } from '../daynav.js';
+import { daynavHtml, setDaynavState, daynavAction, nextMonthEndISO } from '../daynav.js';
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
@@ -37,13 +37,20 @@ const monthView = view((box) => calendarView(box, (month) => {
 
 // #calendar/2027-01 のように、/ の後ろはカレンダーの月
 const hashParts = () => location.hash.slice(1).split('/');
-const OFFSET_MIN = -365, OFFSET_MAX = 365; // 前後とも1年まで(カレンダーと同じ範囲)
+const OFFSET_MIN = -365; // 過去は1年まで
+const OFFSET_MAX = 62; // 先の上限の目安(次の月末は最長62日先)。実際の上限は下の maxOffset(次の月末)
+// 先は次の月末まで(それより先は選べない・出さない)
+const maxOffset = () => {
+  const [y, m, d] = nextMonthEndISO().split('-').map(Number);
+  const now = new Date();
+  return Math.min(OFFSET_MAX, Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
+};
 // #d/-3 のように、昨日・今日・明日以外の日は日からのずれで持つ
 const currentTab = () => {
   const [k, n] = hashParts();
   if (k === 'd') {
     const o = Math.trunc(Number(n));
-    if (Number.isFinite(o) && o >= OFFSET_MIN && o <= OFFSET_MAX) return TABS.find((t) => t.key !== 'calendar' && t.offset === o) || { key: 'd', offset: o };
+    if (Number.isFinite(o) && o >= OFFSET_MIN && o <= maxOffset()) return TABS.find((t) => t.key !== 'calendar' && t.offset === o) || { key: 'd', offset: o };
   }
   return TABS.find((t) => t.key === k) || TABS.find((t) => t.key === 'today');
 };
@@ -63,6 +70,8 @@ function renderTabs() {
       : tab.label;
     button.setAttribute('aria-selected', String(tab === active));
   }
+  const title = document.getElementById('page-title');
+  if (title) title.textContent = active.key === 'calendar' ? 'カレンダー' : `${active.label || '日ごと'} ${dayLabel(dateOf(active))}`;
   return active;
 }
 
@@ -76,13 +85,13 @@ function renderNav(active) {
   daynav.innerHTML = daynavHtml(dayLabel(at(active.offset - 1)), dayLabel(at(active.offset + 1)), isoOf(at(active.offset)));
   setDaynavState(daynav, {
     prevDisabled: active.offset <= OFFSET_MIN,
-    nextDisabled: active.offset >= OFFSET_MAX,
+    nextDisabled: active.offset >= maxOffset(),
     min: isoOf(at(OFFSET_MIN)),
-    max: isoOf(at(OFFSET_MAX)),
+    max: isoOf(at(maxOffset())),
   });
 }
 const goOffset = (offset) => {
-  const o = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, offset));
+  const o = Math.min(maxOffset(), Math.max(OFFSET_MIN, offset));
   if (!Number.isFinite(o) || o === currentTab().offset) return; // 同じ日の入力欄を押しただけで一覧を読み直さない
   const t = TABS.find((x) => x.key !== 'calendar' && x.offset === o);
   history.replaceState(null, '', t ? `#${t.key}` : `#d/${o}`);
