@@ -1,0 +1,4 @@
+/* T2059: card.css の先頭から読み込む。傾向タブの切り口ボタンの折り返しと、機種ページ下のシリーズ全体リンクの左余白 */
+.store-tabs.cuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.store-tabs.cuts button { flex: 1 1 auto; min-width: 0; padding: 4px 10px; white-space: normal; overflow-wrap: anywhere; }
+.kishu-lead { padding-left: 12px; box-sizing: border-box; } /* series link */

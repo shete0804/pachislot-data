@@ -28,7 +28,25 @@ const longTable = (head, rows) => table(head, rows.slice(0, FIRST_ROWS)) + (rows
     table(head, rows.slice(FIRST_ROWS))}</details>` : '');
 // 仕様書 B(T381): 左端に「総合」(= 全期間。台番タブと同じ並び)、そのあと30日・90日…の順
 const periodChips = (name, period) => ['all', ...PERIODS.filter((n) => n !== 'all')].map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${
-  n === period}">${n === 'all' ? '総合' : periodName(n)}</button>`).join('');
+  n === period}">${periodName(n)}</button>`).join('');
+
+// 同じ機種の別表記を1つにまとめる(例: 「スロットバラエティー」と「バラエティ」→「バラエティ」。日ごとの差枚・G・台数は同じ日どうしで足す)
+const VARIETY_NAME = /^(?:スロット)?バラエティー?$/;
+const canonName = (name) => (VARIETY_NAME.test(String(name ?? '').normalize('NFKC').trim()) ? 'バラエティ' : name);
+function mergeSameMachine(rows) {
+  const out = new Map();
+  rows.filter(Array.isArray).forEach(([name, days]) => {
+    const key = canonName(name);
+    const list = Array.isArray(days) ? days.filter(Array.isArray) : [];
+    if (!out.has(key)) out.set(key, [key, []]);
+    const byDate = out.get(key)[1];
+    list.forEach((d) => {
+      const hit = byDate.find((x) => x[0] === d[0]);
+      if (hit) { for (let i = 1; i < 4; i += 1) hit[i] = (Number(hit[i]) || 0) + (Number(d[i]) || 0); } else byDate.push([...d]);
+    });
+  });
+  return [...out.values()];
+}
 
 async function fetchJson(dir, number) {
   try {
@@ -61,7 +79,7 @@ export function sparkline(values) {
   const span = max - min || 1;
   const y = (n) => (2 + ((max - n) / span) * 20).toFixed(1);
   const line = pts.map((n, i) => `${((i / (pts.length - 1)) * 56 + 2).toFixed(1)},${y(n)}`).join(' ');
-  const up = pts[pts.length - 1] >= pts[0];
+  const up = v.reduce((a, b) => a + b, 0) / v.length >= 0; // 色は線の傾きでなく、期間の平均差枚の正負(+が緑・−が赤)
   return `<svg class="spark ${up ? 'plus' : 'minus'}" viewBox="0 0 60 24" role="img" aria-label="平均差枚の推移"><line x1="0" x2="60" y1="${y(0)}" y2="${y(0)}" class="spark__zero"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
 
@@ -90,7 +108,7 @@ export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
 // 仕様書 B: 機種タブの左端「総合」。機種名は左、平均差枚(1台1日)。初期は「総合」(全期間・仕様書 2026-12-15 で180日から変更。store.js の totalPeriod と同じ)。日数は実際にある日数を書く
 const TOTAL_HEAD = ['機種', '平均差枚', '平均G', '台数', '推移'];
 export function kishuTotalCard(data, period = 'all', full = null) {
-  const rows = (full && period !== 'all' ? full.rate : data) || [];
+  const rows = mergeSameMachine((full && period !== 'all' ? full.rate : data) || []);
   const since = period === 'all' ? '' : sinceOf(period); // 「直近N日」は今日を含めてちょうどN日(T1015。daysAgo だと N+1 日になる)
   const list = rows.filter(Array.isArray).map(([name, days]) => { // 行そのものが欠けても(null)落ちない
     const hit = (Array.isArray(days) ? days : []).filter((d) => Array.isArray(d) && d[0] >= since && (rateWeekday === '' || weekdayOf(d[0]) === Number(rateWeekday)) && digitOk(d[0]));
@@ -187,7 +205,7 @@ export const rateOptions = (choices, now, text) => {
 
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
-  const rows = (full && period !== 'all' ? full.rate : data) || [];
+  const rows = mergeSameMachine((full && period !== 'all' ? full.rate : data) || []);
   return card('data', 'kishu-rate', '📈 出率・G数の一覧', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（上位3機種は無料）'}</h3>${tier('period', '期間', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>`)}${
     rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率・G数の一覧を見る')}`);
 }

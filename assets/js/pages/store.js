@@ -251,6 +251,7 @@ async function showClosedMark(slug) {
 // 営業時間とGoogleマップ。business_hours 列が本番に無い間は取得が失敗するので、営業時間だけ別に読む(取れない店は営業時間を出さない)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
+const HOURS_COLUMN = false; // 本番の stores に business_hours 列を足したら true にする
 async function readStore(slug, columns) {
   try {
     const params = new URLSearchParams({ select: columns, slug: `eq.${slug}` });
@@ -272,7 +273,8 @@ function formatHours(raw) {
 
 async function showHoursCard(slug, store) {
   if (app.querySelector('.store-meta')) return;
-  const [hoursRow, place] = await Promise.all([readStore(slug, 'slug,business_hours'), readStore(slug, 'slug,ward,lat,lng')]);
+  // business_hours 列は本番にまだ無い。聞くと毎回失敗(400)してエラーが残るので、列ができるまで聞かない(2026-12-20 サイト点検)
+  const [hoursRow, place] = await Promise.all([HOURS_COLUMN ? readStore(slug, 'slug,business_hours') : null, readStore(slug, 'slug,ward,lat,lng')]);
   if (app.querySelector('.store-meta')) return;
   const hours = formatHours(hoursRow?.business_hours);
   // 地図リンクは生成元(build_v2.py)のHTMLにある1つだけ。ここでは作らず、見出し下の1行へ移す

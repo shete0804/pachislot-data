@@ -1,5 +1,5 @@
 // 条件の選択肢に添える「1位の差枚」(条件ごとの1位 v2/assets/condition_tops/<県>.json)
-// 形: d0 などの key ごとに shop と avg6 を持つ。旧表記の「平均+N枚」は画面に出さない
+// 形: d0 などの key ごとに shop と avg6 を持つ
 const FILES = { 東京都: 'tokyo' };
 const BASE = new URL('../../condition_tops/', import.meta.url);
 const cache = new Map();

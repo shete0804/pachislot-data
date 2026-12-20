@@ -4,8 +4,8 @@ import { loadClosedSlugs } from './daylist.js';
 import { isAnniversary } from './events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from './format.js';
 
-const MONTHS_AHEAD = 12;
-const MONTHS_BACK = 12; // 過去12か月〜先12か月を月送りで見せる
+const MONTHS_AHEAD = 1; // 先は来月まで(2026-12-20 利用者「次の月まででいいかもね出すの」)
+const MONTHS_BACK = 12; // 過去12か月〜来月を月送りで見せる
 const firstMonth = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() - MONTHS_BACK, 1); };
 // 置くページ(直下・date/)によらず同じ日ページへ飛ぶ
 const DAY_URL = new URL('../../day/', import.meta.url).pathname;
