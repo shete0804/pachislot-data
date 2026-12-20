@@ -1,7 +1,7 @@
 // 店ページの狙い目タブ: 周年日の機種と台番号の末尾の成績(会員向け)。
 // annivCard は days = {周年の日付: {machines, units}} を受け取って描くだけで、ここではデータを読まない。会員確認の後ろで呼ぶ。
 // machines は machine_days の行、units は台番号ファイルの台(無い年は省く)。
-import { nameText } from '../format.js';
+import { annivNote, nameText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { unitTails } from './store-tail-matrix.js';
@@ -50,20 +50,13 @@ export function annivStats(days) {
   return { machines: ranked(machines), tails: ranked(tails) };
 }
 
-// T1800: 周年日が少なく古い年(4年前以上)が無い店に、理由を1行で返す(出さないときは空文字)。
-// entries = 店の周年の記録 [{recs:[{date}]}]、recordStart = 店の記録の最初の日(YYYY-MM-DD)、openYear = 店舗情報のオープン年(分からなければ省く)。
-// 店舗ページの目立たない位置に1行だけ出す。カードには出さない。
-export function annivMissingReason(entries, recordStart, openYear, now = new Date().getFullYear()) {
+// 店ページの周年の理由1行。文は format.js の annivNote 1つが作る(周年カード・店ページと同じ)。
+// entries = 店の周年の記録 [{recs:[{date}]}]、openYear = 店舗情報のオープン年(分からなければ省く)。recordStart は使わない(呼び出し側の互換のため残す)。
+export function annivMissingReason(entries, recordStart, openYear) {
   const years = (entries || []).flatMap((e) => (e?.recs || []).map((r) => Number(String(r?.date ?? '').slice(0, 4))))
     .filter((y) => Number.isFinite(y) && y > 1900);
   if (!years.length) return '';
-  const oldest = Math.min(...years);
-  if (now - oldest >= 4) return ''; // 4年前以上の周年日がある店は理由が要らない
-  const open = Number(openYear);
-  if (Number.isFinite(open) && open > 1900 && oldest <= open + 1) return `${open}年オープンのため`;
-  const start = Number(String(recordStart ?? '').slice(0, 4));
-  if (Number.isFinite(start) && start > 1900 && start < oldest) return `${oldest - 1}年以前の周年日は、取得元に記録がありません`; // 記録は古くからあるのに、その年の周年日が無い
-  return '';
+  return annivNote({ years: new Set(years).size, firstYear: Math.min(...years), openYear });
 }
 
 export function annivCard(days) {

@@ -63,13 +63,14 @@ export const condLabel = (c) => {
 
 // 周年の店で年数が少ない理由の1行(T2004)。周年カード・店ページ・周年検索・今日明日はこの1つだけを使う。
 // years=周年の記録の年数 / firstYear=記録の最初の年 / openYear=オープン年。事実だけを書く(言い訳の注釈にしない)。
-// 6年分そろっている・年数が分からない時は空
+// 6年分そろっている店はオープン年だけ(分からなければ空)。年数が分からない時は空
 export const ANNIV_SHOW_YEARS = 6;
 export function annivNote({ years, firstYear, openYear } = {}) {
   const n = Number(years);
   const first = Number(firstYear);
   const open = Number(openYear);
-  if (!Number.isFinite(n) || n < 1 || n >= ANNIV_SHOW_YEARS) return '';
+  if (!Number.isFinite(n) || n < 1) return '';
+  if (n >= ANNIV_SHOW_YEARS) return Number.isFinite(open) && open > 1800 ? `${open}年オープン` : ''; // 6年そろっている店は、オープン年が分かる時だけ
   const parts = [];
   if (Number.isFinite(open) && open > 1800) parts.push(`${open}年オープン`);
   if (Number.isFinite(first) && first > 1800) parts.push(`記録は${first}年から`);
