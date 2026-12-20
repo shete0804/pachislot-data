@@ -11,7 +11,8 @@ import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotal
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, sortBtnCount, storeCard } from '../components.js';
-import { SORT_LABELS, weekList } from '../daylist.js';
+import { SORT_LABELS, loadClosedSlugs, rankByLast, sortTargets, sortValue, weekList } from '../daylist.js';
+import { pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { winScore } from '../rank.js';
 import { fetchRealIndex, realBadge } from '../real.js';
@@ -77,25 +78,23 @@ const PATTERNS = [
   // 毎月何日(5日なら5日だけ)。サーバーの matches_event_day は「N日」(1〜31)をそのまま受ける(server/schema.sql:113)
   ...Array.from({ length: 31 }, (_, i) => ({ key: `m${i + 1}`, label: `${i + 1}日`, text: `${i + 1}日`, title: `${i + 1}日` })),
 ];
-// 日付表示「n/n~n/n(n回平均)」: 集計した期間(今日から days 日前まで)に、そのパターンの日が何回あるか
-const patternRange = (pattern, days) => {
-  const today = toISODate(new Date());
-  const want = Number(pattern.key.slice(1));
-  let n = 0;
-  for (let i = 0; i <= days; i += 1) {
-    const day = parseDate(shiftDay(today, -i)).getDate();
-    if (pattern.key.startsWith('m') ? day === want : day % 10 === want) n += 1;
+// パターン別は date.js(日付条件で探す)と同じ計算: 閉店を除く → 直近6回の日(今日より前) → rankByLast → sortTargets('avg')
+// 1位の数字は condition_tops(day-avg.js)のプルダウンと同じ集まり。ここで別の1位は計算しない
+async function loadPattern(pattern) {
+  const [stores, closed] = await Promise.all([loadPrefStores(pref()), loadClosedSlugs()]);
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const pastDates = pastPatternDates([pattern.text], base, 6);
+  const targets = stores.filter((s) => !closed.has(s.slug)).map((store) => ({ store, slug: store.slug, anniv: false, next: base, patterns: [pattern.text], pastDates }));
+  await rankByLast(targets);
+  // 回数・平均・勝率は、差枚のある日(t.recent)から出す。これを avgLead / winPill が読む
+  for (const t of targets) {
+    const v = (t.recent || []).map((r) => Number(r.avg_diff));
+    t.total_days = v.length;
+    t.win_days = v.filter((x) => x > 0).length;
+    t.avg_diff = sortValue.avg(t);
   }
-  const md = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
-  return `${md(shiftDay(today, -days))}~${md(today)}(${n}回平均)`;
-};
-
-// パターン別は直近30日で出す(他の並びと同じ期間。90日に区切る根拠が無いので外した)
-async function loadPattern(text) {
-  return {
-    days: 30,
-    rows: await fetchRanking('get_pattern_top3', { patterns: `{"${text}"}`, period_days: 30, top_n: 5000, target_pref: pref() }, COLUMNS),
-  };
+  return { rows: targets };
 }
 
 // 県で絞って取る(全県いっぺんだと時間切れになる)
@@ -181,12 +180,13 @@ const TABS = [
     options: PATTERNS,
     preferred: () => `d${new Date().getDate() % 10}`,
     view: (pattern) => ({
-      load: () => once(`${pattern.key}:${pref()}`, () => loadPattern(pattern.text), { persist: true }),
-      order: byWin,
-      range: (days) => patternRange(pattern, days),
+      load: () => once(`pattern:${pattern.key}:${pref()}`, () => loadPattern(pattern)),
+      order: (rows) => sortTargets(rows, 'avg').filter((t) => sortValue.avg(t) != null), // date.js と同じ並び。値の無い店(抜け・記録なし)は順位に入れない
+      head: (rows) => `直近${Math.max(0, ...rows.map((t) => t.total_days || 0))}回平均`, // 回数は差枚のある日の数 N
+      cond: pattern.text,
       title: `${pattern.title}の強い店`,
-      sub: '勝率が高い順(データ抜けの店は除く)',
-      card: (r) => ({ lead: winLead(r), figure: `${plusPill(r)} ${avgPill(r)}` }),
+      sub: '平均差枚が高い順(データ抜けの店は除く)',
+      card: (r) => ({ lead: avgLead(r), figure: winPill(r) }),
     }),
   },
   {
@@ -242,7 +242,8 @@ const storeNumbers = fetchStoreNumbers();
 // 特定日の本物度(店の判定。回数が少ない店は無い)。ランキングの札に添える
 let realIndex = {};
 const REAL_TITLE = '特定日に毎回プラスなら「本物」、そうでなければ「名ばかり」です';
-const realPill = (number) => realBadge(realIndex[number]?.v, '特定日の実績 ')
+// 選んだ条件(例「0のつく日」)の判定 realIndex[店番号].p[条件の表記]。無ければ空(店全体の v は使わない)
+const realPill = (number, cond) => realBadge(cond ? realIndex[number]?.p?.[cond] : null, '特定日の実績 ')
   .replace('<span ', `<span title="${REAL_TITLE}" `);
 
 // 市区は③店を探す・店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。辞書が読めなければ DB の ward
@@ -327,7 +328,7 @@ function dayCard({ row, store, rank }, option, numbers) {
     title: rank ? `第${rank}位` : none,
     name: store.name,
     area: store.ward,
-    figure: `<div class="card__figure">${figure}${realPill(numbers[row.slug])}</div>`,
+    figure: `<div class="card__figure">${figure}</div>`,
   });
 }
 
@@ -506,7 +507,7 @@ async function renderPrefRank(mine, kind, bySlug, place) {
       name: s.name,
       area: s.ward,
       lead: spec.lead(r),
-      figure: `<div class="card__figure">${spec.pills(r)}${realPill(no)}</div>`,
+      figure: `<div class="card__figure">${spec.pills(r)}</div>`,
       extra: i < FREE_TOP ? top3Slot(no) : '',
     });
   };
@@ -614,7 +615,7 @@ async function render(isAuto = false) {
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
-      return `${realPill(numbers[slug])}${Number.isFinite(Number(g)) && Number(g) > 0 ? ` <span class="pill">平均G ${Number(g).toLocaleString('ja-JP')}G</span>` : ''}${Number.isFinite(Number(units)) && Number(units) > 0 ? ` <span class="pill">${Number(units).toLocaleString('ja-JP')}台</span>` : ''}`;
+      return `${realPill(numbers[slug], view.cond)}${Number.isFinite(Number(g)) && Number(g) > 0 ? ` <span class="pill">平均G ${Number(g).toLocaleString('ja-JP')}G</span>` : ''}${Number.isFinite(Number(units)) && Number(units) > 0 ? ` <span class="pill">${Number(units).toLocaleString('ja-JP')}台</span>` : ''}`;
     };
 
     const card = (r, i) => {
@@ -631,7 +632,7 @@ async function render(isAuto = false) {
         extra: i < FREE_TOP && tab.key !== 'overall' ? top3Slot(numbers[r.slug]) : '', // 直近30日(勝率順・平均差枚順)は黄色枠を出さない
       });
     };
-    const sub = [place, data.days && (view.range ? view.range(data.days) : `過去${data.days}日`), view.sub].filter(Boolean).join('・');
+    const sub = [place, view.head ? view.head(rows) : data.days && `過去${data.days}日`, view.sub].filter(Boolean).join('・');
     const shown = member ? rows : rows.slice(0, FREE_TOP);
     list.innerHTML = `<h2 class="list-title">${view.title}${member ? '' : ` TOP${shown.length}`}</h2>
       <p class="list-sub">${escapeHtml(sub)}</p>`;

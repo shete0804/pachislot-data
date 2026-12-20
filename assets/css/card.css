@@ -1,5 +1,8 @@
 /* 店ページの札(好調・苦戦中・データ少なめ)。色は classic.html と同じ */
-@import url("style.css");
+/* T2059: 傾向タブの切り口ボタンの折り返しと、機種ページ下のシリーズ見出しリンクの左余白 */
+.store-tabs.cuts { display: flex; flex-wrap: wrap; gap: 6px; }
+.store-tabs.cuts button { flex: 1 1 auto; min-width: 0; padding: 4px 10px; white-space: normal; overflow-wrap: anywhere; }
+.kishu-lead { padding-left: 12px; box-sizing: border-box; }
 .status-badges { margin: 0 0 8px; }
 .status-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: bold; }
 .status-badge--good { background: #d32f2f; }

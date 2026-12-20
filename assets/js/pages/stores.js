@@ -474,7 +474,7 @@ async function renderMachines() {
     step.innerHTML = shown.length ? '' : `<p class="state">当てはまる${KIND}はありません</p>`;
     if (shown.length) {
       moreList(step, shown, (item) => `<button type="button" class="result result--pick" data-name="${escapeHtml(item.name)}">
-        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.units}台・${item.stores}店 →</span></button>`, LIST_STEP);
+        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.units}台・${item.stores}店 →</span></button>`, LIST_STEP, mode === 'series' ? 'シリーズ' : '機種');
     }
   };
   input.addEventListener('input', draw);

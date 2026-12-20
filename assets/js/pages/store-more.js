@@ -505,7 +505,9 @@ export async function patternCompareHtml(store, stores, entry, numbers) {
     : await countSamePattern(store, entry.label));
   if (!count) return '<p class="state">比較できるデータがありません</p>';
   const head = entry.anniv ? ['前回周年', '直近6年'] : ['平均差枚', '勝率'];
-  const cells = entry.anniv ? [lockedMai(), lockedMai()] : [lockedMai(), locked('██', '%')];
+  // 伏せ字と単位(枚・%)を1かたまりにして、単位だけが次の行へ残らないようにする
+  const nowrap = (html) => `<span style="white-space:nowrap">${html}</span>`;
+  const cells = (entry.anniv ? [lockedMai(), lockedMai()] : [lockedMai(), locked('██', '%')]).map(nowrap);
   const item = `<li><div class="rank-row__name">${locked('●●●●店', '', '')}</div>${table(head, [cells])}</li>`;
   return `<ul class="rank-rows">${item.repeat(count)}</ul>${paywallBox('他店の名前と数字を見る', '有料限定')}`;
 }

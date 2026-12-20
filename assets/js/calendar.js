@@ -22,6 +22,8 @@ const loadBest = () => {
 };
 
 const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+// 先は来月の末日まで(それより先の日は出さない)
+const lastDate = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + MONTHS_AHEAD + 1, 0); };
 const WEEKS = 2; // 週表示は「今日を含む1週間と、次の1週間」
 
 const monthKey = (month) => `${month.getFullYear()}-${pad(month.getMonth() + 1)}`;
@@ -44,7 +46,7 @@ export function parseWeek(text) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
   const date = m && new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   const ok = date && toISODate(date) === text && date >= firstMonth()
-    && date <= addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
+    && date <= lastDate();
   return ok ? start(date) : thisWeek;
 }
 
@@ -149,9 +151,9 @@ export function calendarView(box, onMonth, onWeek) {
       <div class="date-nav cal-nav cal-nav--week">
         <button type="button" data-week="${toISODate(prev)}"${addDays(week, -1) < firstMonth() ? ' disabled' : ''}>← 前の週</button>
         <h3 class="cal-nav__title">${week.getMonth() + 1}/${week.getDate()}~${lastDay.getMonth() + 1}/${lastDay.getDate()}</h3>
-        <button type="button" data-week="${toISODate(next)}"${addDays(next, WEEKS * 7 - 1) > addDays(last, 31) ? ' disabled' : ''}>次の週 →</button>
+        <button type="button" data-week="${toISODate(next)}"${next > lastDate() ? ' disabled' : ''}>次の週 →</button>
       </div>`;
-      body = `${dow}${days.map((d, i) => cell(d, today, stores, best, i === 0 || d.getDate() === 1, kind, pref)).join('')}`;
+      body = `${dow}${days.map((d, i) => (d > lastDate() ? '<span></span>' : cell(d, today, stores, best, i === 0 || d.getDate() === 1, kind, pref))).join('')}`;
     } else {
       const total = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
       const cells = Array.from({ length: total }, (_, i) => cell(
@@ -182,7 +184,7 @@ export function calendarView(box, onMonth, onWeek) {
       onMonth?.(monthKey(addMonths(month, Number(button.dataset.step))));
     }));
     box.querySelectorAll('[data-week]').forEach((button) => button.addEventListener('click', () => onWeek?.(button.dataset.week)));
-    box.querySelector('[data-more]')?.addEventListener('click', () => onMonth?.(monthKey(addDays(week, 3))));
+    box.querySelector('[data-more]')?.addEventListener('click', () => onMonth?.(monthKey(new Date(Math.max(+firstMonth(), Math.min(+addDays(week, 3), +lastDate()))))));
     box.querySelector('[data-back]')?.addEventListener('click', () => onMonth?.(null));
     box.querySelector('#retry')?.addEventListener('click', () => render(pref, month, week));
   }
@@ -199,7 +201,7 @@ export function calendarView(box, onMonth, onWeek) {
       if (mine !== seq) return;
       draw(pref, month, stores, false, week);
       const shown = week
-        ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i))
+        ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i)).filter((d) => d <= lastDate()) // 来月末より先の月ファイルは読まない
         : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
       await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref);
     } catch (error) {

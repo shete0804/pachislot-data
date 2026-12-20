@@ -77,6 +77,7 @@ export async function renderRankList(list, ctx) {
   };
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
+  // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
   list.innerHTML = `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>
     <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順(台数と日数が少ない店は下げた順)</p>

@@ -249,7 +249,8 @@ export function noDataBox(names) {
 }
 
 // 最初の step 件を出し、「もっと見る」で step 件ずつ足す
-export function moreList(root, items, render, step = 10) {
+// unit: 残りの数え方(既定は「店」。機種の一覧は「機種」)
+export function moreList(root, items, render, step = 10, unit = '店') {
   const list = document.createElement('div');
   list.className = 'card-grid';
   const button = document.createElement('button');
@@ -259,7 +260,7 @@ export function moreList(root, items, render, step = 10) {
   const grow = () => {
     list.insertAdjacentHTML('beforeend', items.slice(shown, shown + step).map(render).join(''));
     shown = Math.min(items.length, shown + step);
-    button.textContent = `もっと見る(残り${items.length - shown}店)`;
+    button.textContent = `もっと見る(残り${items.length - shown}${unit})`;
     button.hidden = shown >= items.length;
   };
   button.addEventListener('click', grow);

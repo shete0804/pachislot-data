@@ -427,7 +427,12 @@ async function load(box) {
     }
   } catch (error) { console.error(error); }
   try {
-    infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body')?.insertAdjacentHTML('beforeend', annivSummary({ entries }));
+    const annivBody = infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body');
+    // ページに周年日の行がある店は、その1行だけにする(「不明」は「登録なし」に直し、登録なし行は足さない)
+    const staticRow = [...(annivBody?.querySelectorAll('tr') || [])].find((tr) => tr.querySelector('th')?.textContent.trim() === '周年日');
+    const staticCell = staticRow?.querySelector('td');
+    if (staticCell && staticCell.textContent.trim() === '不明') staticCell.textContent = '登録なし';
+    annivBody?.insertAdjacentHTML('beforeend', annivSummary({ entries, hasRow: !!staticRow }));
   } catch (error) { console.error(error); }
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
   lateLoading.then((late) => {
