@@ -43,12 +43,7 @@ export const toISODate = (date) => `${date.getFullYear()}-${toMMDD(date)}`;
 export const dayLabel = (date) => (date instanceof Date && !Number.isNaN(date.getTime()) // 日付が読めないとき「NaN/NaN(undefined)」にしない
   ? `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})` : NO_DATA);
 
-// 並び替えの名前・集計範囲の括弧・勝率の書き方は、ここ1か所で決める(昨日・今日・明日・日の画面が daylist.js 経由で読む。T2002)
-export const SORT_LABELS = {
-  avg: { tab: '平均差枚順', note: '平均差枚が多い順' },
-  recent: { tab: '前回の差枚順', note: '前回の差枚が多い順' },
-  win: { tab: '勝率順', note: '勝率が高い順' },
-};
+// 集計範囲の括弧・勝率の書き方は、ここ1か所で決める(並び替えの名前 SORT_LABELS は daylist.js。T2002)
 export const rangeText = (n, unit = '回') => (n ? `(直近${n}${unit})` : ''); // 並び順ボタンの下の小さい括弧
 export const winText = (wins, days, unit = '日') => (days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}${unit})` : ''); // 勝率の書き方
 

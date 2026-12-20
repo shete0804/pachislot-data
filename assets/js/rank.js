@@ -1,4 +1,9 @@
 // 順位づけの共通ルール(classic.html と同じ)
+// 並び替えの名前は daylist.js の SORT_LABELS が1か所(T2002)。ここは関数の中でだけ読む(読み込みの輪を避ける)
+import { SORT_LABELS } from './daylist.js';
+export const sortLabel = (key) => SORT_LABELS[key]?.tab || '';
+export const sortNote = (key) => SORT_LABELS[key]?.note || '';
+
 // 日数を考慮した勝率(ウィルソンの下限)
 export function winScore(r) {
   const n = r.total_days || 0;

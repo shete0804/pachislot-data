@@ -1,5 +1,5 @@
 // 昨日タブは、今日・明日と同じ部品(daylist.js)で出す(T2002)。このファイルは home.js から呼ばれる入口だけ。
-// 並び替えの名前・括弧・勝率の書き方は format.js(SORT_LABELS)で1か所に決めてある。前の作りは team/out/latestday.before_unify1220.js
+// 並び替えの名前・括弧・勝率の書き方は daylist.js(SORT_LABELS)で1か所に決めてある。前の作りは team/out/latestday.before_unify1220.js
 import { dayLabel } from './format.js';
 import { dayList } from './daylist.js';
 

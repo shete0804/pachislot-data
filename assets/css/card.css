@@ -1226,7 +1226,8 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 
 /* 別観点で見る(n): 1店1行の下に、その店の他の条件の行を開く */
 .card-wrap { min-width: 0; }
-.alt-views { margin: 4px 8px 8px; font-size: 13px; }
+/* 店カード全体を覆う透明リンク(.card--link .card__go::before)より前に出す。出さないと「別観点で見る」を押しても店ページに飛ぶ(2026-12-20 利用者) */
+.alt-views { position: relative; z-index: 1; margin: 4px 8px 8px; font-size: 13px; }
 .alt-views .card--small { margin: 6px 0 0; }
 .alt-views .card--small .card__band { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .alt-views .card--small .big-num { font-size: 18px; }

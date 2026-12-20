@@ -2,7 +2,7 @@
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, sortBtnCount, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
-import { SORT_LABELS, condLabel, dayLabel, escapeHtml, signedMai, slashDate, toISODate, winText } from './format.js';
+import { condLabel, dayLabel, escapeHtml, rangeText, signedMai, slashDate, toISODate, winText } from './format.js';
 import { showShare } from './share-image.js';
 import { findGap, firstDateOf } from './gap.js';
 
@@ -146,7 +146,13 @@ async function loadWeek(pref, from) {
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 平均差枚順: 過去の記録の平均差枚の平均 / 前回の差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-// 名前は format.js の SORT_LABELS(1か所)から読む。名前: 平均差枚順・前回の差枚順・勝率順
+// 並び替えの名前は、この SORT_LABELS の1か所。括弧(直近N回)は format.js の rangeText で後ろに付く(画面の例は下の SORT_EXAMPLE)
+export const SORT_LABELS = {
+  avg: { tab: '平均差枚順', note: '平均差枚が多い順' },
+  recent: { tab: '前回の差枚順', note: '前回の差枚が多い順' },
+  win: { tab: '勝率順', note: '勝率が高い順' },
+};
+export const SORT_EXAMPLE = '前回の差枚順(直近1回)'; // 画面に出る形の見本。検査(T2002)が、括弧の書き方と名前が変わっていないか見る
 export const SORTS = Object.entries(SORT_LABELS).map(([key, v]) => [key, v.tab]);
 export const SORT_NOTE = Object.fromEntries(Object.entries(SORT_LABELS).map(([key, v]) => [key, v.note]));
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
@@ -333,7 +339,9 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       // 回数はボタンの下に出す(共通部品)。並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
       const n = Math.max(0, ...targets.map((t) => (t.recent || []).length));
       const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので「年」にそろえる
-      sortBtnCount(list, { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n }, unit);
+      sortBtnCount(list, { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n }, unit); // 共通部品(components.js)。括弧の文字は下で format.js の rangeText に統一
+      const counts = { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n };
+      list.querySelectorAll('button[data-sort] .sort-count').forEach((el) => { el.textContent = rangeText(counts[el.closest('button').dataset.sort], unit); }); // 括弧は format.js の rangeText 1か所
     };
     if (sortable) {
       list.insertAdjacentHTML('beforeend', `${sortTabsHtml()}`);
