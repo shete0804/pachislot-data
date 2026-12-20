@@ -88,12 +88,29 @@ const patternCondition = (key, label, title, text) => ({
 
 // 曜日: その曜日が特定日に設定されていない店も含めて、県の全店を出す(その曜日の過去の結果で並べる)。
 // 特定日に設定がある店(第3土曜日など)はその日の記録、設定が無い店は「その曜日」全部の記録
+// 店の event_days にある『第3金曜日』『最終金曜日』を、曜日のプルダウンの選択肢にする(key は n3-5 / nL-5)
+const nthCondition = (nth, i) => {
+  const text = `${nth === 'L' ? '最終' : `第${nth}`}${DOW[i]}曜日`;
+  return { key: `n${nth}-${i}`, label: text, title: `毎月${text}`, pick: (store) => patternHit(store, text) };
+};
+function nthConditions(stores) {
+  const found = new Set();
+  for (const s of stores) {
+    for (const p of String(s.event_days || '').split(/[、,]/)) {
+      const m = p.trim().match(/^(?:第(\d)|(最終))(日|月|火|水|木|金|土)曜日$/);
+      if (m) found.add(`${m[2] ? 'L' : m[1]}-${DOW.indexOf(m[3])}`);
+    }
+  }
+  const order = (k) => { const [n, i] = k.split('-'); return (n === 'L' ? 9 : Number(n)) * 10 + ((Number(i) + 6) % 7); };
+  return [...found].sort((a, b) => order(a) - order(b)).map((k) => { const [n, i] = k.split('-'); return nthCondition(n, Number(i)); });
+}
+
 const weekCondition = (i) => {
   const text = `${DOW[i]}曜日`;
   return {
     key: `w${i}`,
     label: DOW[i],
-    title: text,
+    title: `毎週${text}`,
     pick: (store) => patternHit(store, text),
   };
 };
@@ -160,8 +177,7 @@ const TABS = [
   {
     key: 'anniv',
     label: '周年',
-    groupTitle: '周年の月',
-    groups: [{ conditions: range(1, 12).map(annivCondition) }],
+    groups: [{ title: '周年の月', select: true, conditions: range(1, 12).map(annivCondition) }],
     // 今月から先で最初に店がある月
     preferred: () => range(0, 11).map((i) => String(((today().getMonth() + i) % 12) + 1)),
   },
@@ -196,11 +212,12 @@ const TABS = [
   {
     key: 'week',
     label: '曜日',
-    groupTitle: '曜日',
     groups: [{
-      className: 'chips--week',
-      hideCount: true,
-      // 「土曜日」には第N・最終の土曜日も入る
+      title: '曜日',
+      select: true,
+      hideCount: true, // 店数は出さない(T1683)。プルダウンの数字は平均差枚
+      // 毎週の7つ。店を読んだあと、event_days にある毎月第N・最終の曜日を後ろに足す(render が extra を入れる)
+      base: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
       conditions: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
     }],
     preferred: () => range(0, 6).map((i) => `w${(today().getDay() + i) % 7}`),
@@ -303,7 +320,7 @@ function chipsHtml(tab, counts, selected, dayAvg = {}) {
     const shown = group.conditions.filter((c) => !group.hideEmpty || counts.get(c.key));
     if (!shown.length) return '';
     if (group.select) {
-      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}>${optionLabel(tab.key === 'monthly' ? c.label : c.title, dayAvg[c.key])}</option>`).join('');
+      const options = shown.map((c) => `<option value="${c.key}"${c === selected ? ' selected' : ''}>${dayAvg[c.key] ? optionLabel(c.title, dayAvg[c.key]) : c.title}</option>`).join('');
       const blank = shown.includes(selected) ? '' : '<option value="" selected>選ぶ</option>';
       return tier('cond', group.title, `<div class="ward-pick"><select class="cond-select" aria-label="${group.title}" style="width:100%;max-width:100%">${blank}${options}</select></div>`);
     }
@@ -348,13 +365,14 @@ async function render() {
     let selected;
     let hits;
     {
+      for (const g of tab.groups) if (g.base) g.conditions = [...g.base, ...nthConditions(stores)];
       const conditions = tab.groups.flatMap((g) => g.conditions);
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));
       // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件。毎月N日は、選んだ日が0店でもその日のまま(該当なしと出す)
       const wantedKey = tab.key === 'monthly' && counts.has(key) ? key : tab.key === 'nday' && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
       selected = conditions.find((c) => c.key === wantedKey);
-      const dayAvg = tab.key === 'monthly' || tab.key === 'nday' ? await loadDayAvg(pref) : {};
+      const dayAvg = await loadDayAvg(pref);
       if (mine !== seq) return;
       conditionsBox.innerHTML = chipsHtml(tab, counts, selected, dayAvg)
         + (tab.key === 'anniv' ? `<label class="cal-past"><input type="checkbox" id="past-anniv"${SHOW_PAST_ANNIV ? ' checked' : ''}> 今月の終わった周年も表示</label>` : '');

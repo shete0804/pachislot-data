@@ -6,7 +6,10 @@ import { paywallBox } from '../paywall.js';
 import { matchingPatterns } from '../events.js';
 import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
-import { TAB_NAMES, tailChart, unitChart } from './store-day-chart.js';
+import { tailChart, unitChart } from './store-day-chart.js';
+
+// 台番号まわりのタブ名は、ここ1か所が本体(カッコ・『1234』なしの1行)。他のファイルはここを読む
+export const TAB_NAMES = { units: '🔢 台番号分析', tailMatrix: '🔢 末尾×日付', dent: '📉 へこみ台', daiban: '🔢 台番の詳細' };
 import { card, colored, locked, table } from './store-parts.js';
 
 // 静的ファイル v2/assets/units_total/<店番号>.json(build_report.py)を、画面が使う {日付: {units}} に戻す。
@@ -32,7 +35,7 @@ export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
 const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
-const TITLE = TAB_NAMES.units || '🔢 台番号分析'; // 名前の本体は store-day-chart.js の TAB_NAMES(読み込めない時の保険)
+const TITLE = TAB_NAMES.units;
 
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 

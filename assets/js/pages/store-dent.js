@@ -4,7 +4,7 @@
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, nameText, signedMai } from '../format.js';
 import { card, countText, locked, table } from './store-parts.js';
-import { TAB_NAMES } from './store-day-chart.js';
+import { TAB_NAMES } from './store-units-total.js';
 
 const TITLE = TAB_NAMES.dent;
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
