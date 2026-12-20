@@ -119,7 +119,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   }).filter(Boolean).sort((a, b) => b.per - a.per);
   // 利用者の決まり: 同じ数字(平均差枚)を棒と文字で2回載せない。文字だけにした
   const body = list.length
-    ? `<h3 class="data-sub">平均差枚順${full ? '' : '・台数の多い3機種は無料'}（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
+    ? `<h3 class="data-sub">平均差枚順（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
       nameText(m.name), colored(m.per), gText(m.g), Number.isFinite(Number(m.units)) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
     : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',

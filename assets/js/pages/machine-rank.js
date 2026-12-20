@@ -80,7 +80,7 @@ export async function renderRankList(list, ctx) {
   // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
   list.innerHTML = `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>
-    <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順(台数と日数が少ない店は下げた順)</p>
+    <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ</a>` : ''}`;
   // kishuFree5: 上位5店(MACHINE_FREE)は無料で出し、6店目以降は会員のみ(非会員には鍵 paywallBox)

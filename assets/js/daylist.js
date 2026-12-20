@@ -1,6 +1,6 @@
 // 選んだ日が周年日・特定日の店を、並び替え3つ(平均差枚順・前回の差枚順・勝率順)のリストで出す(①今日・明日と日ページで使う)
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
-import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, sortBtnCount, storeCard } from './components.js';
+import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox,sortBtnCount, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { condLabel, dayLabel, escapeHtml, rangeText, signedMai, slashDate, toISODate, winText } from './format.js';
 import { showShare } from './share-image.js';
@@ -361,17 +361,11 @@ function storeList(list, { load, heading, empty, after, sortable }) {
   };
 }
 
-// その日の強さランク: 対象の店の直近の記録(card の recent と同じ)をまとめて、プラスだった割合で決める
-export const groupGrade = (targets) => recentGrade(targets.flatMap((t) => t.recent || []));
-
 export const dayList = (list) => storeList(list, {
   load: loadDay,
   sortable: true,
-  heading: (pref, date, targets) => {
-    const grade = groupGrade(targets);
-    return `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!${
-      grade ? ` <span class="grade grade--${grade}" aria-label="強さランク${grade}">${grade}</span>` : ''}</h2><p class="list-sub sort-note">${pref}・平均差枚が多い順</p></div>`;
-  },
+  heading: (pref, date) =>
+    `<div class="list-band list-band--small"><h2 class="list-title">${dayLabel(date)} 狙うならここ!</h2><p class="list-sub sort-note">${pref}・平均差枚が多い順</p></div>`,
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 

@@ -3,9 +3,9 @@
 import { fetchStoreNumbers, fetchStores } from '../api.js';
 import { calendarView, parseMonth, parseWeek } from '../calendar.js';
 import { barPeak, moreList, noDataBox, sortBtnCount, storeCard } from '../components.js';
-import { SORT_NOTE, dayList, figureFor, groupGrade, loadClosedSlugs, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
+import { SORT_NOTE, dayList, figureFor,loadClosedSlugs, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
-import { dayLabel, escapeHtml, gradeBadge } from '../format.js';
+import { dayLabel, escapeHtml } from '../format.js';
 import { tier } from '../tier.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
 
@@ -403,8 +403,7 @@ async function render() {
       return;
     }
 
-    const grade = groupGrade(targets);
-    list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!${gradeBadge(grade)}</h2>
+    list.innerHTML = `<h2 class="list-title">${selected.title} 狙うならここ!</h2>
       <p class="list-sub sort-note"></p>${sortTabsHtml()}`;
     const cardsBox = document.createElement('div');
     list.append(cardsBox);
