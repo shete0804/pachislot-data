@@ -60,7 +60,7 @@ export function annivMissingReason(entries, recordStart, openYear, now = new Dat
   const oldest = Math.min(...years);
   if (now - oldest >= 4) return ''; // 4年前以上の周年日がある店は理由が要らない
   const open = Number(openYear);
-  if (Number.isFinite(open) && open > 1900 && oldest <= open + 1) return `オープンは${open}年のため`;
+  if (Number.isFinite(open) && open > 1900 && oldest <= open + 1) return `${open}年オープンのため`;
   const start = Number(String(recordStart ?? '').slice(0, 4));
   if (Number.isFinite(start) && start > 1900 && start < oldest) return `${oldest - 1}年以前の周年日は、取得元に記録がありません`; // 記録は古くからあるのに、その年の周年日が無い
   return '';

@@ -4,6 +4,12 @@ import { hasNoDiff } from './store-day-machines.js';
 import { card } from './store-parts.js';
 import { escapeHtml, signedMai } from '../format.js';
 
+// 台番号タブの見出しの名前はここ1か所(各ファイルはこれを読む)。カッコ・数字の羅列は使わず1行で読める短さにする
+export const TAB_NAMES = { units: '🔢 台番号分析', tailMatrix: '🔢 末尾×日付', dent: '📉 へこみ台', daiban: '🔢 台番の詳細' };
+// 末尾の並びは0〜9→ゾロ目の1つだけ。グラフ・表・プルダウンは全部これを使う
+export const TAIL_ORDER = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
+export const tailLabel = (t) => (t === 'z' ? 'ゾロ目' : `末尾${t}`);
+export const sortTails = (keys) => [...keys].sort((a, b) => TAIL_ORDER.indexOf(String(a)) - TAIL_ORDER.indexOf(String(b)));
 const BAR_W = 7;
 const CHART_H = 140;
 
@@ -35,7 +41,7 @@ export function unitChart(list) {
   const numbered = list.filter((u) => u.unit != null && u.unit !== '');
   const first = unitName(numbered[0] ?? list[0]);
   const last = unitName(numbered[numbered.length - 1] ?? list[list.length - 1]);
-  return `<div class="day-chart" role="img" aria-label="台番別の差枚の棒グラフ(台番順)">
+  return `<div class="day-chart" role="img" aria-label="台番別の差枚の棒グラフ、台番号の小さい順">
     <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
       <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}
     </svg></div>
@@ -49,15 +55,18 @@ export function tailChart(list) {
     if (!/^\d$/.test(tail)) continue; // 台番が欠けた台を「末尾d」「末尾」にしない(まとめカードと同じ)
     if (!groups.has(tail)) groups.set(tail, []);
     groups.get(tail).push(u.diff);
+    if (/(\d)\1$/.test(String(u.unit))) { // 下2桁が同じ数字の台はゾロ目にも入れる
+      if (!groups.has('z')) groups.set('z', []);
+      groups.get('z').push(u.diff);
+    }
   }
-  const rows = [...groups].map(([tail, v]) => ({ tail, avg: Math.round(v.reduce((s, x) => s + x, 0) / v.length) }))
-    .sort((a, b) => Number(a.tail) - Number(b.tail));
+  const rows = sortTails(groups.keys()).map((tail) => { const v = groups.get(tail); return { tail, avg: Math.round(v.reduce((s, x) => s + x, 0) / v.length) }; });
   if (!rows.length) return '<h3 class="data-sub">末尾別の平均差枚</h3><p class="state">該当なし</p>'; // 台番が全部欠けたとき、見出しだけで中身が空欄にならない
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.avg)));
   const lines = rows.map((r) => {
     const pct = Math.max(1, Math.round((Math.abs(r.avg) / max) * 100));
     const cls = r.avg >= 0 ? 'plus' : 'minus';
-    return `<li class="tail-row"><span class="tail-row__name">末尾${r.tail}</span>
+    return `<li class="tail-row"><span class="tail-row__name">${tailLabel(r.tail)}</span>
       <span class="tail-row__track"><i class="tail-row__bar tail-row__bar--${cls}" style="width:${pct}%"></i></span>
       <span class="tail-row__num ${cls}">${signedMai(r.avg)}</span></li>`;
   }).join('');

@@ -6,7 +6,7 @@ import { paywallBox } from '../paywall.js';
 import { matchingPatterns } from '../events.js';
 import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
-import { tailChart, unitChart } from './store-day-chart.js';
+import { TAB_NAMES, tailChart, unitChart } from './store-day-chart.js';
 import { card, colored, locked, table } from './store-parts.js';
 
 // 静的ファイル v2/assets/units_total/<店番号>.json(build_report.py)を、画面が使う {日付: {units}} に戻す。
@@ -32,7 +32,7 @@ export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
 const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
-const TITLE = '🔢 台ごと(総合)';
+const TITLE = TAB_NAMES.units || '🔢 台番号分析'; // 名前の本体は store-day-chart.js の TAB_NAMES(読み込めない時の保険)
 
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
@@ -134,7 +134,7 @@ function tailDayBlock(days, cond, eventDays = '') {
   const opt = (v, l) => `<option value="${v}"${String(v) === String(cond) ? ' selected' : ''}>${l}</option>`;
   const chipsHtml = `<select class="units-tailcond-select" aria-label="Nのつく日・曜日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
     (eventDays ? opt('s', '★ 特定日') : '')
-    + [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((i) => opt(i, `${i}のつく日`)).join('')
+    + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => opt(i, `${i}のつく日`)).join('')
     + WEEK.map((w, i) => opt(`w${i}`, `${w}曜日`)).join('')}</select>`;
   const condLabel = cond === 's' ? `特定日(${escapeHtml(eventDays)})` : typeof cond === 'string' ? `${WEEK[Number(cond.slice(1))]}曜日` : `${cond}のつく日`;
   // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、平均差枚の横に棒を付ける(台番の表と同じ .unit-bar)
@@ -249,13 +249,13 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
     .map((u) => ({ unit: u.unit, diff: Math.round(u.current.diff / u.current.diffDays) }))
     .sort((a, b) => Number(a.unit) - Number(b.unit));
   if (view === 'chart' && !lockBody) {
-    return card('data', 'unit-totals', `${TITLE}(グラフ)`, controls + note + (chartList.length
+    return card('data', 'unit-totals', TITLE, controls + note + (chartList.length
       ? `<h3 class="data-sub">台ごとの平均差枚</h3>${unitChart(chartList)}${tailChart(chartList)}`
       : '<p class="state">該当なし</p>')
       // 仕様書 C・A-4: 台番×日付末尾・特定日×台番号の末尾は、グラフ表示でも棒つきで見られるようにする(表表示と同じ中身)
       + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + tailDayBlock(days, tailCond, eventDays));
   }
-  return card('data', 'unit-totals', `${TITLE}(${order === 'value' ? `${METRICS[metric]}順` : ORDERS[order]})`, controls + (lockBody ?? note + (rows.length
+  return card('data', 'unit-totals', TITLE, controls + (lockBody ?? note + (rows.length
     ? table(['台番', METRICS[metric], '機種'], rows)
     : '<p class="state">台番ごとのデータがありません</p>') + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + (lockBody ? '' : tailDayBlock(days, tailCond, eventDays))));
 }

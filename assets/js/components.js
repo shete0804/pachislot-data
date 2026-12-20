@@ -1,6 +1,28 @@
 // アノスロ型の店カード・順位札・もっと見る
-import { NO_DATA, escapeHtml, gradeBadge, realTag, signedMai, slashDate } from './format.js';
+import { NO_DATA, annivNote, condLabel, escapeHtml, gradeBadge, loadOpenDates, openYearOf, realTag, signedMai, slashDate } from './format.js';
 import { strengthGrade } from './rank.js';
+
+loadOpenDates(); // 周年の店の「年数が少ない理由」に使うオープン年(読めなくてもカードは出る)
+
+// 周年カードの下の1行。理由の文は format.js の annivNote 1つで作る(周年検索・今日明日・日ページ共通)
+function annivNoteHtml(card) {
+  if (card.kind !== 'anniv' || card.size === 'small') return '';
+  const recs = (card.recent || []).filter((r) => r && r.date);
+  const years = recs.map((r) => Number(String(r.date).slice(0, 4))).filter(Number.isFinite);
+  const number = /\/s\/(\d+)\//.exec(String(card.href || ''))?.[1];
+  const text = annivNote({ years: recs.length, firstYear: years.length ? Math.min(...years) : null, openYear: number ? openYearOf(number) : null });
+  return text ? `<div class="card__recent" data-anniv-note="1"><small class="recent-sample">${escapeHtml(text)}</small></div>` : '';
+}
+
+// 店ページの店舗情報「データ年数」(build_v2.py が年数・最初の年・オープン年を data 属性で渡す)。同じ annivNote で文を入れる
+function fillStoreNotes() {
+  document.querySelectorAll('[data-anniv-years]').forEach((el) => {
+    const text = annivNote({ years: el.dataset.annivYears, firstYear: el.dataset.firstYear, openYear: el.dataset.openYear });
+    el.textContent = text;
+    if (!text) el.closest('tr')?.setAttribute('hidden', '');
+  });
+}
+if (typeof document !== 'undefined') fillStoreNotes();
 
 export const rankBadge = (text) => `<span class="pill pill--rank">🏆 ${escapeHtml(text)}</span>`;
 
@@ -149,13 +171,13 @@ export function storeCard(card) {
   const unit = card.kind === 'anniv' ? '年' : '回';
   // 強さランクは周年・特定日のカードだけ(順位の根拠の数字を出すカード kind=data には付けない)
   const grade = card.kind === 'data' ? '' : gradeBadge(recentGrade(card.recent));
-  const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}${grade && ` ${grade}`}</div>`;
+  const band = `<div class="card__band card__band--${card.kind}">${icon} ${escapeHtml(card.kind === 'event' ? condLabel(card.title) : card.title)}${(card.chips || []).map((c) => ` <span class="pill">${escapeHtml(c)}</span>`).join('')}${grade && ` ${grade}`}</div>`;
   if (card.compact) {
     // 低いカード: 左に店名・エリア・順位、右に前回の枚数
     const right = card.figure ?? (card.last
       ? `${isBlank(card.last.avg_diff) ? '<span class="big-num" style="font-size:16px">差枚 該当なし</span>' : diffNumberHtml(card.last.avg_diff)}<span class="pill pill--data">${escapeHtml([card.lastLabel, card.kind === 'anniv' ? lastDateText(card.last, '年') : String(card.last.date).startsWith(`${new Date().getFullYear()}-`) ? slashDate(card.last.date).replace(/^\d+\//, '') : slashDate(card.last.date)].filter(Boolean).join(' '))}</span>`
       : `<span class="pill">${escapeHtml(card.lastLabel)} 該当なし</span>`);
-    return `<article class="card card--compact${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
+    return `<article class="card card--compact${card.size === 'small' ? ' card--small' : ''}${card.href ? ' card--link' : ''}" data-kind="${card.kind}">
     ${band}
     <div class="card__body card__body--compact">
       <div class="card__main">
@@ -165,7 +187,9 @@ export function storeCard(card) {
       <div class="card__side">${right}</div>
     </div>
     ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey, card.barMax) : recentHtml(card.recent || [], unit)))}
+    ${annivNoteHtml(card)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
+    ${card.inner || ''}
   </article>`;
   }
   const main = `${card.rank ? rankBadge(card.rank) : ''}
@@ -181,6 +205,7 @@ export function storeCard(card) {
     ${body}
     ${card.extra || ''}
     ${card.below ?? (card.summary ? `<div class="card__recent">${card.summary}</div>` : (card.kind === 'data' && !card.recent && !card.sortKey ? '' : card.sortKey ? restHtml(card.recent || [], unit, card.last ?? null, card.sortKey, card.barMax) : recentHtml(card.recent || [], unit)))}
+    ${annivNoteHtml(card)}
     ${card.href ? `<a class="card__go" href="${escapeHtml(card.href)}">店の詳細</a>` : ''}
   </article>`;
 }

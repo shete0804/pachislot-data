@@ -4,8 +4,9 @@
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, nameText, signedMai } from '../format.js';
 import { card, countText, locked, table } from './store-parts.js';
+import { TAB_NAMES } from './store-day-chart.js';
 
-const TITLE = '📉 凹み台';
+const TITLE = TAB_NAMES.dent;
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
 export async function fetchDentCount(number) {
@@ -43,6 +44,6 @@ export function dentCard(full) {
     u.machine ? escapeHtml(u.machine) : '該当なし', // 機種名が欠けても空欄にしない
   ]);
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}台</p>` : '';
-  return card('data', 'dent-units', full.asof ? `${TITLE}(${md(full.asof)}まで)` : TITLE,
-    table(['台番', '連続負け', '合計差枚', '機種'], rows) + more);
+  return card('data', 'dent-units', TITLE,
+    (full.asof ? `<p class="state">${md(full.asof)}まで</p>` : '') + table(['台番', '連続負け', '合計差枚', '機種'], rows) + more);
 }

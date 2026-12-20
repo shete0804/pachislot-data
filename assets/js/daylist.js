@@ -2,7 +2,7 @@
 import { fetchDays, fetchStoreNumbers, fetchStores } from './api.js';
 import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDataBox, recentGrade, sortBtnCount, storeCard } from './components.js';
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
-import { dayLabel, escapeHtml, signedMai, slashDate, toISODate } from './format.js';
+import { SORT_LABELS, condLabel, dayLabel, escapeHtml, signedMai, slashDate, toISODate, winText } from './format.js';
 import { showShare } from './share-image.js';
 import { findGap, firstDateOf } from './gap.js';
 
@@ -84,6 +84,10 @@ async function loadDay(pref, date) {
     // その日の差枚が無い店は、古い日で代用せず「データなし」にする
     ranked.forEach((t) => { t.noData = !(t.last && t.last.date === dayIso && finiteOrNull(t.last.avg_diff) != null); });
   }
+  if (isPast && ranked.length && ranked.every((t) => t.noData)) {
+    ranked.length = 0; // その日の行が1件も無い=まだ取り込んでいない。全店の「該当なし」を並べず、直前の日の結果も出さない
+    ranked.notImported = true;
+  }
   return ranked;
 }
 
@@ -142,8 +146,9 @@ async function loadWeek(pref, from) {
 
 // 並び替えの種類(全部カードの過去の記録 t.recent / t.last から出す。追加の読み込みなし)
 // 平均差枚順: 過去の記録の平均差枚の平均 / 前回の差枚順: 前回の差枚 / 勝率順: カードの勝率(プラスの日÷記録日数)
-export const SORTS = [['avg', '平均差枚順'], ['recent', '前回の差枚順'], ['win', '勝率順']];
-export const SORT_NOTE = { avg: '平均差枚が多い順', recent: '前回の差枚が多い順', win: '勝率が高い順' };
+// 名前は format.js の SORT_LABELS(1か所)から読む。名前: 平均差枚順・前回の差枚順・勝率順
+export const SORTS = Object.entries(SORT_LABELS).map(([key, v]) => [key, v.tab]);
+export const SORT_NOTE = Object.fromEntries(Object.entries(SORT_LABELS).map(([key, v]) => [key, v.note]));
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
 const NONE_NUM = '<span class="big-num" style="font-size:16px">該当なし</span>'; // 値なしの大きい表示(右上の3か所で共通)
 const finiteOrNull = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -168,7 +173,7 @@ function attachWins(targets) {
     const days = valued.length;
     const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
     t.winRate = days && !hasYearGap(t) ? wins / days : null; // 途中の年が抜けた店は勝率を出さない
-    t.winText = days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}日)` : '';
+    t.winText = winText(wins, days, '日');
   });
 }
 
@@ -225,13 +230,13 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
   return {
     href: number ? new URL(`s/${number}/`, V2_URL).href : '',
     kind: t.anniv ? 'anniv' : 'event',
-    title: t.anniv ? '周年日' : (t.rowCond || '特定日'), // 見出しはその行の条件1つ(6回・前回・勝率もこの条件の日だけ)
+    title: t.anniv ? '周年日' : condLabel(t.rowCond || '特定日'), // 見出しはその行の条件1つ(6回・前回・勝率もこの条件の日だけ)
     chips: [],
     name: t.store.name,
     area: t.store.ward,
     // 値が無い店には順位の札を付けない
     rank: sortValue[sortKey](t) != null ? `${pref}${index + 1}位/${ranked}店` : '',
-    lastLabel: t.anniv ? lastLabelFor(t) : `前回の${t.rowCond}`,
+    lastLabel: t.anniv ? lastLabelFor(t) : `前回の${condLabel(t.rowCond)}`,
     figure: figureFor(t, sortKey, barMax) ?? undefined,
     barMax,
     last: t.last,
@@ -243,19 +248,11 @@ function toCard(t, index, ranked, pref, date, numbers, sortKey = 'avg', barMax =
 }
 
 // 店のカードの下に開く、その店の他の条件の行(条件名・期間・平均・前回・勝率)。数字は各行の直近の記録だけで出す
-function altViewsHtml(alts) {
+// 小さいカードは大きいカードと同じ storeCard に size=small を付けて出す(別の書き方を作らない)
+function altViewsHtml(alts, pref, date, numbers, sortKey, barMax) {
   if (!alts.length) return '';
-  const rows = alts.map((t) => {
-    const ds = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null).map((r) => r.date).filter(Boolean).sort();
-    const span = !ds.length ? '' : t.anniv ? `${ds[0].slice(0, 4)}~${ds[ds.length - 1].slice(0, 4)}年` : `${slashDate(ds[0])}~${slashDate(ds[ds.length - 1])}`;
-    const avg = sortValue.avg(t);
-    return `<li><b>${escapeHtml(t.anniv ? '周年日' : (t.rowCond || '特定日'))}</b>`
-      + `<span>${escapeHtml(span ? `${span}(${ds.length}${t.anniv ? '年' : '回'})` : '')}</span>`
-      + `<span>平均 ${avg == null ? '該当なし' : escapeHtml(signedMai(avg))}</span>`
-      + `<span>前回 ${finiteOrNull(t.last?.avg_diff) == null ? '該当なし' : escapeHtml(signedMai(t.last.avg_diff))}</span>`
-      + `<span>勝率 ${t.winText ? escapeHtml(t.winText) : '該当なし'}</span></li>`;
-  }).join('');
-  return `<details class="alt-views"><summary><span class="alt-open">別観点で見る(${alts.length})</span><span class="alt-close">閉じる</span></summary><ul>${rows}</ul></details>`;
+  const cards = alts.map((t) => storeCard({ ...toCard(t, 0, 0, pref, date, numbers, sortKey, barMax), rank: '', href: '', size: 'small' })).join('');
+  return `<details class="alt-views"><summary><span class="alt-open">別観点で見る(${alts.length})</span><span class="alt-close">閉じる</span></summary>${cards}</details>`;
 }
 
 // list の中身を描く関数を返す。後から呼んだ分が勝つ
@@ -285,6 +282,10 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     const numbers = await storeNumbers;
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた
 
+    if (targets.notImported) {
+      list.innerHTML = `<p class="state">${date.getMonth() + 1}/${date.getDate()} は取り込み前</p>`;
+      return;
+    }
     if (!targets.length) {
       list.innerHTML = `<p class="state">${empty(escapeHtml(pref), date)}</p>`;
       return;
@@ -325,7 +326,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       // メーターの端は、この一覧の一番いい数値(前回・平均それぞれ)
       const barMax = { day: barPeak(targets.map(sortValue.recent)), avg: barPeak(targets.map(sortValue.avg)) };
       const items = withValue.map((t, i) => ({ card: toCard(t, i, ranked, pref, t.date || date, numbers, key, barMax), alts: altOf.get(t) || [] }));
-      moreList(cardsBox, items, (it) => `<div class="card-wrap">${storeCard(it.card)}${altViewsHtml(it.alts)}</div>`);
+      moreList(cardsBox, items, (it) => `<div class="card-wrap">${storeCard({ ...it.card, inner: altViewsHtml(it.alts, pref, date, numbers, key, barMax) })}</div>`);
       cardsBox.append(...noDataBox(sorted.filter((t) => val(t) == null).map((t) => ({ name: t.store.name, gap: t.gap, noData: Boolean(t.noData) }))));
       const note = list.querySelector('.sort-note');
       if (note) note.textContent = `${pref}・${SORT_NOTE[key]}`;

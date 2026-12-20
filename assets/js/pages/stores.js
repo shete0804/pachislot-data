@@ -7,7 +7,8 @@ import { moreList, recentGrade } from '../components.js';
 import { pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
 import { escapeHtml, gradeBadge, nameText } from '../format.js';
 import { tier } from '../tier.js';
-import { currentPosition, distanceKm, kmText } from '../geo.js';
+import { currentPosition, distanceKm, kmText, nearRowHtml, nearStat } from '../geo.js';
+import { strengthGrade } from '../rank.js';
 import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLinks, tokensOf } from '../search.js';
 
 const ALL = 'all';   // 県の全部の店
@@ -223,21 +224,10 @@ function setupGeo(root, all, stores, pref) {
   let pendingView = false; // 地図の読み込み前に押された時、読み込み後に現在地へ合わせる
   let nearSeq = 0;
   const grades = new Map(); // slug → 強さ札(空は判定不能)
+  // 結果は pick3.js と同じ1行(ランク・平均差枚・回数・店名・距離)
   const nearRow = (item) => {
     const s = item.store;
-    const tag = s.no ? 'a' : 'div';
-    const [am, ad] = String(s.anniversary_date || '').split('-').map(Number);
-    const kind = am > 0 && ad > 0 ? 'anniv' : 'event';
-    const patterns = (s.event_days || '').split(/[、,]/).map((x) => x.trim()).filter((x) => x && x !== '情報募集中');
-    const label = kind === 'anniv' ? '🎉 周年日' : patterns.length ? '📅 特定日' : '店'; // 周年も特定日も無い店に「特定日」と出さない
-    const chip = kind === 'event' && patterns.length ? ` <span class="pill">${escapeHtml(patterns.join('・'))}</span>` : '';
-    return `<${tag} class="card card--compact card--near${s.no ? ' card--link' : ''}"${s.no ? ` href="${storeUrl(s.no)}"` : ''}>
-      <span class="card__band card__band--${kind}"><span class="card__band-label">${label}${chip}</span>${gradeBadge(grades.get(s.slug))}</span>
-      <span class="card__body card__body--compact">
-        <span class="card__main"><span class="card__name">${nameText(s.name)}</span>${s.ward ? `<span class="card__area">${escapeHtml(s.ward)}</span>` : ''}</span>
-        <span class="card__side"><span class="big-num near__km">${kmText(item.km)}</span></span>
-      </span>
-    </${tag}>`;
+    return nearRowHtml({ href: s.no ? storeUrl(s.no) : '', name: nameText(s.name), km: item.km, stat: grades.get(s.slug) });
   };
 
   // 強さ札の元記録は daylist.js と同じ(周年は過去の周年日、特定日は新しい順に6回分)。取れない・3回未満は札なし
@@ -253,8 +243,7 @@ function setupGeo(root, all, stores, pref) {
     const rows = await fetchDays(plans.map((p) => p.slug), dates);
     for (const p of plans) {
       const mine = new Set(p.dates);
-      const recs = rows.filter((r) => r.slug === p.slug && mine.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-      grades.set(p.slug, recentGrade(recs));
+      grades.set(p.slug, nearStat(rows.filter((r) => r.slug === p.slug && mine.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)), strengthGrade));
     }
     return true;
   }

@@ -43,5 +43,51 @@ export const toISODate = (date) => `${date.getFullYear()}-${toMMDD(date)}`;
 export const dayLabel = (date) => (date instanceof Date && !Number.isNaN(date.getTime()) // 日付が読めないとき「NaN/NaN(undefined)」にしない
   ? `${date.getMonth() + 1}/${date.getDate()}(${DOW[date.getDay()]})` : NO_DATA);
 
+// 並び替えの名前・集計範囲の括弧・勝率の書き方は、ここ1か所で決める(昨日・今日・明日・日の画面が daylist.js 経由で読む。T2002)
+export const SORT_LABELS = {
+  avg: { tab: '平均差枚順', note: '平均差枚が多い順' },
+  recent: { tab: '前回の差枚順', note: '前回の差枚が多い順' },
+  win: { tab: '勝率順', note: '勝率が高い順' },
+};
+export const rangeText = (n, unit = '回') => (n ? `(直近${n}${unit})` : ''); // 並び順ボタンの下の小さい括弧
+export const winText = (wins, days, unit = '日') => (days ? `${Math.round((wins / days) * 100)}%(${wins}勝/${days}${unit})` : ''); // 勝率の書き方
+
+// 条件名の書き方(1か所): 18日→毎月18日 / 金曜日→毎週金曜日 / 第3金曜日→毎月第3金曜日。📅の名前・小さいカード・カレンダーはこれを使う
+export const condLabel = (c) => {
+  const s = String(c ?? '');
+  if (/^\d{1,2}日$/.test(s)) return `毎月${s}`;
+  if (/^[日月火水木金土]曜日$/.test(s)) return `毎週${s}`;
+  if (/^(第\d|最終)[日月火水木金土]曜日$/.test(s)) return `毎月${s}`;
+  return s;
+};
+
+// 周年の店で年数が少ない理由の1行(T2004)。周年カード・店ページ・周年検索・今日明日はこの1つだけを使う。
+// years=周年の記録の年数 / firstYear=記録の最初の年 / openYear=オープン年。事実だけを書く(言い訳の注釈にしない)。
+// 6年分そろっている・年数が分からない時は空
+export const ANNIV_SHOW_YEARS = 6;
+export function annivNote({ years, firstYear, openYear } = {}) {
+  const n = Number(years);
+  const first = Number(firstYear);
+  const open = Number(openYear);
+  if (!Number.isFinite(n) || n < 1 || n >= ANNIV_SHOW_YEARS) return '';
+  const parts = [];
+  if (Number.isFinite(open) && open > 1800) parts.push(`${open}年オープン`);
+  if (Number.isFinite(first) && first > 1800) parts.push(`記録は${first}年から`);
+  parts.push(`周年日は${n}年分`);
+  return parts.join('・');
+}
+
+// 店のオープン日(build_v2.py が v2/assets/open_dates.json に店番号ごとに書く)。読めない時は空の表
+let openDatesLoading;
+export const openDates = new Map();
+export function loadOpenDates() {
+  openDatesLoading ||= fetch(new URL('../open_dates.json', import.meta.url))
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((json) => { Object.entries(json || {}).forEach(([k, v]) => openDates.set(String(k), String(v))); return openDates; })
+    .catch(() => openDates);
+  return openDatesLoading;
+}
+export const openYearOf = (number) => { const m = /^(\d{4})/.exec(openDates.get(String(number)) || ''); return m ? Number(m[1]) : null; };
+
 // '2025-12-07' → 2025/12/7
 export const slashDate = (iso) => (/^(\d{4}-)?\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(0, /^\d{4}-/.test(String(iso)) ? 10 : 5).split('-').map(Number).join('/') : NO_DATA); // 日付が無いとき落ちない・NaNを出さない

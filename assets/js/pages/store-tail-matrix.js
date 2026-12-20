@@ -6,6 +6,7 @@ import { escapeHtml, signedMai } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, locked, table } from './store-parts.js';
+import { TAB_NAMES, TAIL_ORDER } from './store-day-chart.js';
 
 export const PERIOD = 30;
 
@@ -20,8 +21,8 @@ export function tailDays(raw) {
   return Object.keys(out).length ? out : null;
 }
 // 'z' はゾロ目(日付は11日と22日、台番は下2桁が同じ数字)。末尾の数字の行・日にも重ねて入れる
-export const CONDS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
-const TITLE = '🔢 台番号の末尾×日付末尾';
+export const CONDS = [...TAIL_ORDER];
+const TITLE = TAB_NAMES.tailMatrix;
 const HEAD = ['台番号の末尾', '平均差枚', '勝率'];
 
 const dayConds = (iso) => {
@@ -134,7 +135,7 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
   const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
-  return card('data', 'tail-matrix', `${TITLE}(平均差枚)`,
+  return card('data', 'tail-matrix', TITLE,
     `${periodChips}<p>日付の末尾を選ぶ(縦=台番号の末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
       ? graph + tailHeatLegend()
       : '<p class="state">該当なし(この条件の日はありません)</p>'));
@@ -160,4 +161,4 @@ export function mountTailMatrix(host, days, cond = String(new Date().getDate() %
 // 会員でない人の表示。台番も数字も実データを使わない
 export const lockedTailMatrixCard = () => card('data', 'tail-matrix', TITLE,
   table(HEAD, [1, 2, 3].map(() => [locked('█', '', ''), locked('+███', '枚'), locked('██', '%', '')]))
-  + paywallBox('台番号の末尾×日付末尾の成績を見る'));
+  + paywallBox('末尾×日付の成績を見る'));

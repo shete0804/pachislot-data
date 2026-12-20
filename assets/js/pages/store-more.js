@@ -179,7 +179,7 @@ export function calendarCard(days, offset) {
 
 // ---- 日別レポート(全期間)。行を押すと店×日のページへ ----
 const PAGE = 30;
-const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const ZORO = '月と日がゾロ目の日';
 // その店の特定日に当たる絞り込みか(曜日は「金曜日」、Nのつく日は「5のつく日」・「ゾロ目」)
 const ownDow = (own) => own.map((p) => p.match(/^(日|月|火|水|木|金|土)曜日$/)).filter(Boolean).map((m) => DOW.indexOf(m[1]));
@@ -330,11 +330,12 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
       summary = `<p class="data-note">${spanText}の${label}: ${period(realOf(rows))}</p>${statTiles(stats(realOf(rows)))}`; // 日数が少なくても勝率は「n%(n勝/n日)」で日数つきで出す(「該当なし」にしない)
     }
     root.querySelector('.history-stats').innerHTML = summary;
-    const list = filtered ? rows : rows.slice(0, shown);
+    const showAll = filtered || rows.length - shown <= 1; // 残りが1件以下なら開くボタンを出さず最初から全部出す
+    const list = showAll ? rows : rows.slice(0, shown);
     root.querySelector('.history-rows').innerHTML = list.length
       ? reportTable(list, number, report)
       : `<p class="state">${spanText}に、この条件の日はありません</p>`;
-    more.hidden = filtered || shown >= days.length;
+    more.hidden = showAll;
   };
   root.addEventListener('click', (event) => {
     const button = event.target.closest('button');

@@ -1,6 +1,6 @@
 // 店ページの周年日タブ: 周年の前日・当日・翌日の成績(有料)。作り方は build_anniv_around.py。
 // 無料は取れた年数だけ(anniv_around_count/<店番号>.json = [年数])。数字は会員だけ。マイナスの日は「-」で枚数が無いので、平均差枚はプラスの日だけ。
-import { pctText } from '../format.js';
+import { loadOpenDates, openYearOf, pctText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { fetchAnniversaryValues, fetchStoreDays, fetchStoreHistory, fetchStoreNumbers } from '../api.js';
 import { annivMissingReason } from './store-anniv.js';
@@ -25,7 +25,8 @@ async function loadReason() {
   if (!slug) return '';
   const [values, history] = await Promise.all([fetchAnniversaryValues(slug), fetchStoreHistory(slug)]);
   const dates = [...(history || []), ...(await fetchStoreDays(slug))].map((r) => r.date).filter(Boolean).sort();
-  return annivMissingReason([{ recs: values || [] }], dates[0]);
+  await loadOpenDates();
+  return annivMissingReason([{ recs: values || [] }], dates[0], openYearOf(number));
 }
 
 let reasonTimer = 0;

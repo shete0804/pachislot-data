@@ -5,8 +5,8 @@ import { member } from './auth.js';
 import { periodText, storeCard } from './components.js';
 import { rankByLast } from './daylist.js';
 import { isAnniversary, lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates, patternsForDate } from './events.js';
-import { dayLabel } from './format.js';
-import { currentPosition, distanceKm, kmText } from './geo.js';
+import { dayLabel, nameText } from './format.js';
+import { currentPosition, distanceKm, kmText, nearRowHtml, nearStat } from './geo.js';
 import { once } from './pages/cache.js';
 import { mask, paywallBox } from './paywall.js';
 import { winScore } from './rank.js';
@@ -87,9 +87,13 @@ const lockBox = (count) => paywallBox(
 export function pickHtml(picks, radius, today, numbers, isMember) {
   if (!picks.length) return `<p class="state">${radius}km以内は該当なし</p>`;
   const shown = isMember ? picks : picks.slice(0, 1);
-  const cards = shown.map((t, i) => storeCard(cardOf(t, i, today, numbers))).join('');
+  // stores.js の「現在地から探す」と同じ1行(ランク・平均差枚・回数)。strengthGrade と同じ直近6回
+  const rows = shown.map((t) => {
+    const number = numbers[t.store.slug];
+    return nearRowHtml({ href: number ? new URL(`s/${number}/`, V2_URL).href : '', name: nameText(t.store.name), km: t.km, stat: nearStat([...(t.recent || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)))) });
+  }).join('');
   const lock = !isMember && picks.length > 1 ? lockBox(picks.length - 1) : '';
-  return `<div class="card-grid">${cards}</div>${lock}`;
+  return `<div class="near-list">${rows}</div>${lock}`;
 }
 
 const KM_CHOICES = [5, 10, 15, 30, 50, 100];

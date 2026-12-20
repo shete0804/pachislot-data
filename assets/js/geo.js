@@ -1,4 +1,6 @@
 // 現在地と距離(店の一覧と今日の候補3店で共通)。現在地は端末の中だけで使い、どこにも送らない・保存しない
+import { gradeBadge, signedMai } from './format.js';
+import { strengthGrade } from './rank.js';
 
 export function distanceKm(lat1, lng1, lat2, lng2) {
   const rad = Math.PI / 180;
@@ -18,3 +20,22 @@ export function currentPosition() {
 // 距離が数でない(座標が壊れている)ときは「NaNkm」にせず「該当なし」(仕様書 A-3)
 export const kmText = (km) => (km == null || km === '' || !Number.isFinite(Number(km)) ? '該当なし'
   : `${Math.round(Number(km) * 10) / 10 < 10 ? Number(km).toFixed(1) : Math.round(Number(km))}km`); // 9.96 を「10.0km」にしない(10km と出す)
+
+// ---- 「現在地から探す」の結果1行(店の一覧と今日の候補3店で共通) ----
+// 店の強さ=rank.js の strengthGrade(勝ち数/日数)。直近6回(差枚が取れた日だけ)の平均差枚。別の計算は作らない
+export function nearStat(recs, grader = strengthGrade) {
+  const valued = (recs || []).filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).slice(0, 6);
+  const n = valued.length;
+  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
+  const avg = n ? valued.reduce((s, r) => s + Number(r.avg_diff), 0) / n : null;
+  return { n, avg, grade: grader(wins, n) };
+}
+
+// 1行: [ランク] 平均差枚 回数 店名 …… 距離。折り返さない(店名だけ省略記号)。name は整形・エスケープ済みの文字
+export function nearRowHtml({ href, name, km, stat }) {
+  const tag = href ? 'a' : 'div';
+  const grade = !stat ? '' : stat.grade ? gradeBadge(stat.grade, '') : '<span class="near-row__nograde" title="3回未満はランクをつけません" aria-label="ランクなし(3回未満)">-</span>';
+  const avg = !stat ? '集計中' : stat.avg == null ? '平均 該当なし' : `平均${signedMai(stat.avg)}`;
+  const count = !stat ? '' : `<span class="near-row__n">${stat.n}回</span>`;
+  return `<${tag} class="near-row${href ? ' near-row--link' : ''}"${href ? ` href="${href}"` : ''}>${grade}<span class="near-row__avg">${avg}</span>${count}<span class="near-row__name">${name}</span><span class="near-row__km">${kmText(km)}</span></${tag}>`;
+}

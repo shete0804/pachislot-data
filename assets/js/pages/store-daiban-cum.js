@@ -4,10 +4,11 @@ import { escapeHtml, nameText, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { unitTotals } from './store-units-total.js';
 import { card, locked, table } from './store-parts.js';
+import { TAB_NAMES } from './store-day-chart.js';
 
 export const DAIBAN_FREE_PERIODS = [3, 7, 30];
 export const DAIBAN_PAID_PERIODS = [90, 180, 365];
-const TITLE = '🔢 台番の詳細';
+const TITLE = TAB_NAMES.daiban;
 
 const chips = (selected, isMember) => `<div class="chips chips--three chips--daiban">${[...DAIBAN_FREE_PERIODS, ...DAIBAN_PAID_PERIODS]
   .map((n) => (DAIBAN_PAID_PERIODS.includes(n) && !isMember
@@ -19,7 +20,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
   const p = [...DAIBAN_FREE_PERIODS, ...DAIBAN_PAID_PERIODS].includes(Number(period)) ? Number(period) : 30;
   const head = ['台番', '累計差枚', '機種'];
   if (DAIBAN_PAID_PERIODS.includes(p) && !isMember) {
-    return card('data', 'daiban-cum', `${TITLE}(${p}日)`, chips(p, isMember)
+    return card('data', 'daiban-cum', TITLE, chips(p, isMember)
       + table(head, [1, 2, 3].map(() => [locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))
       + paywallBox(`${p}日の台番の詳細を見る`));
   }
@@ -32,7 +33,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
       : '該当なし',
     nameText(current.machine),
   ]);
-  return card('data', 'daiban-cum', `${TITLE}(${p}日)`, chips(p, isMember)
+  return card('data', 'daiban-cum', TITLE, chips(p, isMember)
     + (actual > 0 ? `<p class="state">${actual}日分</p>` : '') // 0日のとき「0日分」と下の「データがありません」が食い違わない
     + (rows.length ? table(head, rows) : '<p class="state">台番ごとのデータがありません</p>'));
 }
