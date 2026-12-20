@@ -128,9 +128,9 @@ export async function rankByLast(targets, baseDate = new Date()) {
   return targets.sort((a, b) => (key(b) === key(a) ? Number(b.anniv) - Number(a.anniv) : key(b) - key(a)));
 }
 
-const weekEnd = (from) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
+const weekEnd = (from) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
 
-// 今日から7日先まで(今のサイトの「今週の周年」と同じ範囲)が周年の店。1店は1回だけ出る
+// 今日から7日間(今のサイトの「今週の周年」と同じ範囲)が周年の店。1店は1回だけ出る
 async function loadWeek(pref, from) {
   const stores = await fetchOpenStores(pref);
   const targets = [];
@@ -152,7 +152,7 @@ export const SORT_LABELS = {
   recent: { tab: '前回の差枚順', note: '前回の差枚が多い順' },
   win: { tab: '勝率順', note: '勝率が高い順' },
 };
-export const SORT_EXAMPLE = '前回の差枚順(直近1回)'; // 画面に出る形の見本。検査(T2002)が、括弧の書き方と名前が変わっていないか見る
+export const SORT_EXAMPLE = '前回の差枚順'; // 画面に出る形の見本。前回の差枚順には「直近N回」の括弧を付けない(利用者の指示 T2074)
 export const SORTS = Object.entries(SORT_LABELS).map(([key, v]) => [key, v.tab]);
 export const SORT_NOTE = Object.fromEntries(Object.entries(SORT_LABELS).map(([key, v]) => [key, v.note]));
 // 数でない値(null・''・NaN)は null。順位の札と並びで「値なし」として後ろに回す
@@ -339,8 +339,8 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       // 回数はボタンの下に出す(共通部品)。並び替えの根拠にした実際の回数(記録が1件も無いのに「直近6回」と書かない)
       const n = Math.max(0, ...targets.map((t) => (t.recent || []).length));
       const unit = targets.every((t) => t.anniv) ? '年' : '回'; // 周年だけの日はカードが「直近N年」と書くので「年」にそろえる
-      sortBtnCount(list, { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n }, unit); // 共通部品(components.js)。括弧の文字は下で format.js の rangeText に統一
-      const counts = { avg: n, recent: targets.some((t) => t.last) ? 1 : 0, win: n };
+      sortBtnCount(list, { avg: n, recent: 0, win: n }, unit); // 共通部品(components.js)。括弧の文字は下で format.js の rangeText に統一
+      const counts = { avg: n, recent: 0, win: n }; // 前回の差枚順は直近1回しか見ないので括弧は付けない
       list.querySelectorAll('button[data-sort] .sort-count').forEach((el) => { el.textContent = rangeText(counts[el.closest('button').dataset.sort], unit); }); // 括弧は format.js の rangeText 1か所
     };
     if (sortable) {
@@ -369,7 +369,7 @@ export const dayList = (list) => storeList(list, {
   empty: (pref, date) => `${pref}の${dayLabel(date)}に周年日・特定日の店はありません`,
 });
 
-// 今週(今日から7日先まで)の周年の店を、前回の差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す
+// 今週(今日から7日間)の周年の店を、前回の差枚が多い順に。上の枠に共有画像(無料で見える数字だけ)を出す
 export const weekList = (list) => storeList(list, {
   load: loadWeek,
   heading: (pref, date) => `<h2 class="list-title">今週の周年ランキング</h2>

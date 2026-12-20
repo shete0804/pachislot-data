@@ -244,14 +244,14 @@ function setupGeo(root, all, stores, pref) {
     const rows = await fetchDays(plans.map((p) => p.slug), dates);
     for (const p of plans) {
       const mine = new Set(p.dates);
-      grades.set(p.slug, nearStat(rows.filter((r) => r.slug === p.slug && mine.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)), strengthGrade));
+      grades.set(p.slug, nearStat(rows.filter((r) => r.slug === p.slug && mine.has(r.date)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))), strengthGrade));
     }
     return true;
   }
 
   async function locate() {
     const c = await currentPosition(); // 押すたびに取り直す(移動後に古い位置で近い順を出さない)。失敗時は前の位置を残す
-    if (!Number.isFinite(Number(c?.latitude)) || !Number.isFinite(Number(c?.longitude))) throw new Error('badposition'); // 現在地が数でないと全店の距離が NaN になる
+    if (c?.latitude == null || c?.longitude == null || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) throw new Error('badposition'); // 現在地が数でないと全店の距離が NaN になる
     here = { lat: Number(c.latitude), lng: Number(c.longitude) };
     return here;
   }

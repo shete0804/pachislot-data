@@ -236,7 +236,16 @@ const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差�
 // (前回1回分の差枚は、勝率の中身の1回でしかなく重複するので出さない)
 export function annivSummary({ entries, hasRow }) {
   const list = [];
-  if (!hasRow && !(entries || []).some((e) => e.anniv)) list.push(['周年日', '登録なし']);
+  // T2065 周年日の欄は1つだけ: 元の行が「不明」なら「登録なし」に1本化。周年日の成績があるなら元の「不明」行は消す
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('[data-card="anniv"] tr').forEach((tr) => {
+      if (tr.querySelector('th')?.textContent.trim() !== '周年日') return;
+      const td = tr.querySelector('td');
+      if (!td || !/^(不明|登録なし)$/.test(td.textContent.trim())) return;
+      if ((entries || []).some((e) => e.anniv)) tr.remove(); else td.textContent = '登録なし';
+    });
+  }
+  if (!hasRow &&!(entries || []).some((e) => e.anniv)) list.push(['周年日', '登録なし']);
   if (member) {
     (entries || []).filter((e) => valuedOf(e.recs || [])).slice(0, 3).forEach((e) => {
       const n = valuedOf(e.recs || []); const w = winsOf(e.recs || []);

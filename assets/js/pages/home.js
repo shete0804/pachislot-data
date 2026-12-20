@@ -71,7 +71,7 @@ function renderTabs() {
     button.setAttribute('aria-selected', String(tab === active));
   }
   const title = document.getElementById('page-title');
-  if (title) title.textContent = active.key === 'calendar' ? 'カレンダー' : `${active.label || '日ごと'} ${dayLabel(dateOf(active))}`;
+  if (title) title.textContent = active.key === 'calendar' ? '周年カレンダー' : `${active.label || '日ごと'} ${dayLabel(dateOf(active))}`;
   return active;
 }
 

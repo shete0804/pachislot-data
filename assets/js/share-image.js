@@ -31,7 +31,7 @@ export function drawWeekImage(rows, { pref, from, to }) {
   ctx.textBaseline = 'middle';
   ctx.fillText('今週の周年ランキング', 48, 50);
   ctx.font = `28px ${FONT}`;
-  ctx.fillText(`${pref}・${dayLabel(from)}〜${dayLabel(to)}・前回の平均差枚が高い順`, 48, 94);
+  ctx.fillText(`${pref}・${dayLabel(from)}〜${dayLabel(to)}・前回の差枚が多い順`, 48, 94);
 
   const rowH = 76;
   rows.slice(0, TOP).forEach((row, i) => {

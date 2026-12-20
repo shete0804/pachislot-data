@@ -159,7 +159,7 @@ function patternCard(entry, count) {
   const select = `<select class="count-select" data-id="${id}" aria-label="${escapeHtml(label)}の回数">${COUNT_OPTIONS
     .map((n) => `<option value="${n}"${n === count ? ' selected' : ''}>${n}${unit}分</option>`).join('')}</select>`;
   const compare = `<button type="button" class="more-button" data-compare="${id}">${anniv
-    ? '周年日が近い(前後7日)店と比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
+    ? '周年日が近い店と比較する' : `他の同じ${escapeHtml(label)}の店と比較する`}</button><div class="compare-panel"></div>`;
   return card(anniv ? 'anniv' : 'event', `pattern-${id}`,
     `${anniv ? '🎉' : '📌'} ${escapeHtml(label)} ${gradeBadge(entryGrade(entry))}${realBadge(entry.real)} ${select}`,
     `${summary}<ul class="day-chips">${list}</ul>${compare}`);
@@ -428,10 +428,12 @@ async function load(box) {
   } catch (error) { console.error(error); }
   try {
     const annivBody = infoCards.find((c) => c.dataset.card === 'anniv')?.querySelector('.card__body');
-    // ページに周年日の行がある店は、その1行だけにする(「不明」は「登録なし」に直し、登録なし行は足さない)
+    // T2065 ページに周年日の行がある店は、その1行だけにする(「不明」は「登録なし」に直し、登録なし行は足さない)
     const staticRow = [...(annivBody?.querySelectorAll('tr') || [])].find((tr) => tr.querySelector('th')?.textContent.trim() === '周年日');
     const staticCell = staticRow?.querySelector('td');
     if (staticCell && staticCell.textContent.trim() === '不明') staticCell.textContent = '登録なし';
+    // 周年日の値の後ろの( )・（ ）の説明文は取り除く(日付の値は残す)
+    if (staticCell && /[(（][^)）]*[)）]/.test(staticCell.textContent)) staticCell.textContent = staticCell.textContent.replace(/\s*[(（][^)）]*[)）]/g, '').trim();
     annivBody?.insertAdjacentHTML('beforeend', annivSummary({ entries, hasRow: !!staticRow }));
   } catch (error) { console.error(error); }
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま

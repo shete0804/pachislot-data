@@ -18,13 +18,13 @@ export function currentPosition() {
 }
 
 // 距離が数でない(座標が壊れている)ときは「NaNkm」にせず「該当なし」(仕様書 A-3)
-export const kmText = (km) => (km == null || km === '' || !Number.isFinite(Number(km)) ? '該当なし'
+export const kmText = (km) => (km == null || String(km).trim() === '' || !Number.isFinite(Number(km)) ? '該当なし'
   : `${Math.round(Number(km) * 10) / 10 < 10 ? Number(km).toFixed(1) : Math.round(Number(km))}km`); // 9.96 を「10.0km」にしない(10km と出す)
 
 // ---- 「現在地から探す」の結果1行(店の一覧と今日の候補3店で共通) ----
 // 店の強さ=rank.js の strengthGrade(勝ち数/日数)。直近6回(差枚が取れた日だけ)の平均差枚。別の計算は作らない
 export function nearStat(recs, grader = strengthGrade) {
-  const valued = (recs || []).filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff))).slice(0, 6);
+  const valued = (recs || []).filter((r) => r.avg_diff != null && String(r.avg_diff).trim() !== '' && Number.isFinite(Number(r.avg_diff))).slice(0, 6);
   const n = valued.length;
   const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
   const avg = n ? valued.reduce((s, r) => s + Number(r.avg_diff), 0) / n : null;
