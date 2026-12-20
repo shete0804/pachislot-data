@@ -11,7 +11,7 @@ import { fetchAvgG, fetchDayAll, fetchMemberHole, fetchMemberPlus, fetchDayTotal
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, sortBtnCount, storeCard } from '../components.js';
-import { weekList } from '../daylist.js';
+import { SORT_LABELS, weekList } from '../daylist.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { winScore } from '../rank.js';
 import { fetchRealIndex, realBadge } from '../real.js';
@@ -131,8 +131,8 @@ const TABS = [
     group: 'period',
     className: 'chips--flex',
     options: [
-      { key: 'win', label: '勝率順', text: '勝率が高い順(データ抜けの店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
-      { key: 'avg', label: '平均差枚順', text: '平均差枚が高い順(データ抜けの店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${rangePill()}${winPill(r)} ${plusPill(r)}` },
+      { key: 'win', label: SORT_LABELS.win.tab, text: '勝率が高い順(データ抜けの店は除く)', order: byWin, lead: winLead, pills: (r) => `${plusPill(r)} ${avgPill(r)}` },
+      { key: 'avg', label: SORT_LABELS.avg.tab, text: '平均差枚が高い順(データ抜けの店は除く)', order: byAvg, lead: avgLead, pills: (r) => `${rangePill()}${winPill(r)} ${plusPill(r)}` },
       // 直近差枚順: 最新日の店ごとの平均差枚(fetchDayAll の avg_diff)が高い順。値の無い店は最後
       { key: 'recent', label: '直近差枚順', text: '最新日の平均差枚が高い順(データ抜けの店は除く)', recent: true, order: byRecent, lead: recentLead, pills: (r) => `${datePill(r.recent_date)}${winPill(r)} ${avgPill(r)}` },
       // 勝率が高いのに平均Gが少ない(競争相手が少なそうな)店。順位は v2_build/hole_rank.py

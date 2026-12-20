@@ -91,7 +91,8 @@ const patternCondition = (key, label, title, text) => ({
 // 店の event_days にある『第3金曜日』『最終金曜日』を、曜日のプルダウンの選択肢にする(key は n3-5 / nL-5)
 const nthCondition = (nth, i) => {
   const text = `${nth === 'L' ? '最終' : `第${nth}`}${DOW[i]}曜日`;
-  return { key: `n${nth}-${i}`, label: text, title: `毎月${text}`, pick: (store) => patternHit(store, text) };
+  const title = nth === 'L' ? `毎月最終${DOW[i]}曜日` : `毎月第${nth}${DOW[i]}曜日`;
+  return { key: `n${nth}-${i}`, label: text, title, pick: (store) => patternHit(store, text) };
 };
 function nthConditions(stores) {
   const found = new Set();
