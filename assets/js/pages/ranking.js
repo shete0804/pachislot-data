@@ -428,7 +428,7 @@ async function renderPick(mine, tab) {
   const byNumber = new Map(Object.entries(numbers).map(([slug, no]) => [no, bySlug.get(slug)]));
   // 無料は上位5店まで(MACHINE_FREE)。公開ファイルが古くて6店目以降が入っていても、画面には出さない(会員は renderRankList が全順位を取る)
   const entry = items[head + name];
-  const freeData = entry && entry[1].length > MACHINE_FREE
+  const freeData = entry && Array.isArray(entry[1]) && entry[1].length > MACHINE_FREE // entry[1] が配列でないとき .length で落とさない(renderRankList 側が空扱いにする)
     ? { ...data, items: { ...data.items, [head + name]: [entry[0], entry[1].slice(0, MACHINE_FREE)] } }
     : data;
   const shown = await renderRankList(list, {

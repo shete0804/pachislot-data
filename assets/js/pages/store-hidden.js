@@ -9,7 +9,7 @@ const TITLE = '🔍 登録されていない強い日';
 const HEAD = ['日', '勝率','他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
 const pct = pctText;
 const pt = ptText;
-const cls = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v) >= 0 ? 'plus' : 'minus'); // 値が無いとき緑(plus)にしない
+const cls = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : Math.round(Number(v) * 100) >= 0 ? 'plus' : 'minus'); // 「-0.4pt」は「±0pt」と出るので赤にしない。 値が無いとき緑(plus)にしない
 const HIDDEN_HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数'];
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「NaN→NaN%」にせず「該当なし」(仕様書 A-3)
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
