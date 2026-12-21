@@ -36,7 +36,7 @@ export function loadIndex() {
         closed = new Set(Object.keys(cj).filter((k) => String(cj[k]?.['状態'] || '').startsWith('閉店')));
       }
     } catch { /* 読めなくても検索は動かす */ }
-    data.stores = (data.stores || []).filter((s) => !closed.has(s[1]));
+    data.stores = (data.stores || []).filter((s) => Array.isArray(s) && !closed.has(s[1])); // 行が壊れていても落ちない
     return {
       machines: (data.machines || []).map((name) => ({ name, key: fold(name) })),
       series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
@@ -145,6 +145,7 @@ export function resultItem({ store, machines, total }) {
 
 function attach(form) {
   const input = form.querySelector('input');
+  if (!input) return; // 入力欄が無い検索窓では何もしない
   const prefSelect = document.getElementById('pref') || { value: '' }; // 県の選択が無いページでも落ちない
   const box = document.createElement('div');
   box.className = 'suggest';
