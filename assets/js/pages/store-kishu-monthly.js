@@ -35,7 +35,8 @@ export function renderKishuMonthly(rows) {
   })).sort((a, b) => ((a.total === null) - (b.total === null)) || (a.total !== null && b.total !== null && b.total - a.total) || String(a.machine).localeCompare(String(b.machine), 'ja')); // 合計なしは最後(-Infinity 同士の引き算 NaN も避ける)
   const cell = (v) => {
     if (v === null || v === undefined) return `<td class="num">${NO_DATA}</td>`;
-    const cls = v > 0 ? ' plus' : v < 0 ? ' minus' : '';
+    const r = Math.round(v); // 画面は丸めた枚数。「±0枚」になる値(-0.4など)は赤にしない
+    const cls = r > 0 ? ' plus' : r < 0 ? ' minus' : '';
     return `<td class="num${cls}">${escapeHtml(signedMai(v))}</td>`;
   };
   const head = months.map((mo) => `<th scope="col">${escapeHtml(monthLabel(mo))}</th>`).join('');

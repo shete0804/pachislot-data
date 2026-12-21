@@ -36,9 +36,9 @@ export function loadIndex() {
         closed = new Set(Object.keys(cj).filter((k) => String(cj[k]?.['状態'] || '').startsWith('閉店')));
       }
     } catch { /* 読めなくても検索は動かす */ }
-    data.stores = data.stores.filter((s) => !closed.has(s[1]));
+    data.stores = (data.stores || []).filter((s) => !closed.has(s[1]));
     return {
-      machines: data.machines.map((name) => ({ name, key: fold(name) })),
+      machines: (data.machines || []).map((name) => ({ name, key: fold(name) })),
       series: (data.series || []).map(([name, ids]) => ({ name, ids, key: fold(name) })),
       stores: data.stores.map(([no, name, pref, ward, units]) => (
         { no, name, pref, ward, units: units || [], nameKey: fold(name), areaKey: fold(`${pref ?? ''}${ward ?? ''}`) })),
@@ -91,7 +91,7 @@ export async function search(query, pref) {
   // 機種名に当たる機種 + シリーズ名に当たるシリーズの全機種(「沖スロ」のように機種名に無い言葉も通る)
   const machineIds = tokens.map((t) => new Set([
     ...machines.flatMap((m, i) => (m.key.includes(t) ? [i] : [])),
-    ...series.filter((s) => s.key.includes(t)).flatMap((s) => s.ids),
+    ...series.filter((s) => s.key.includes(t)).flatMap((s) => s.ids || []),
   ]));
 
   const hits = [];
@@ -145,7 +145,7 @@ export function resultItem({ store, machines, total }) {
 
 function attach(form) {
   const input = form.querySelector('input');
-  const prefSelect = document.getElementById('pref');
+  const prefSelect = document.getElementById('pref') || { value: '' }; // 県の選択が無いページでも落ちない
   const box = document.createElement('div');
   box.className = 'suggest';
   box.hidden = true;

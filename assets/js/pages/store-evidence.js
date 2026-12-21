@@ -28,7 +28,7 @@ export function nextDate(label, store, from = new Date()) {
   for (let i = 0; i < 400; i++) {
     const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
     const hit = label === ANNIV
-      ? store.anniversary_date === `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+      ? store?.anniversary_date === `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
       : matchingPatterns(label, date).length > 0;
     if (hit) return date;
   }
@@ -68,7 +68,7 @@ const barCell = (v, list) => {
 
 function section(item, next) {
   const parts = [];
-  item = { ...item, machines: item.machines || [], tails: item.tails || [], units: item.units || [] }; // 欠けた配列で落ちない
+  item = { ...item, machines: (Array.isArray(item.machines) ? item.machines : []).filter(Boolean), tails: (Array.isArray(item.tails) ? item.tails : []).filter(Boolean), units: (Array.isArray(item.units) ? item.units : []).filter(Boolean) }; // 欠けた配列で落ちない
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
       nameText(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);

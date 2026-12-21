@@ -18,7 +18,7 @@ export function distanceKm(lat1, lng1, lat2, lng2) {
 export function currentPosition() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) { reject(new Error('unsupported')); return; }
-    navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { enableHighAccuracy: false, timeout: 10000 });
+    navigator.geolocation.getCurrentPosition((p) => (p && p.coords && hasNum(p.coords.latitude) && hasNum(p.coords.longitude) ? resolve(p.coords) : reject(new Error('invalid'))), reject, { enableHighAccuracy: false, timeout: 10000 });
   });
 }
 

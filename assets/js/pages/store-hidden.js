@@ -50,8 +50,8 @@ export function lockedHiddenCard(counts) {
 export function hiddenCard(full) {
   if (!full?.hidden?.length) return '';
   const registered = full.registered?.length
-    ? `<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.map(row))}` : '';
+    ? `<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.filter(Boolean).map((r) => row(r)))}` : '';
   return card('event', 'hidden-days', TITLE,
-    `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.map(hiddenRow))}${registered}`
+    `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.filter(Boolean).map((r) => hiddenRow(r)))}${registered}`
     + `<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
 }

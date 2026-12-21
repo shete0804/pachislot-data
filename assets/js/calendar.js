@@ -194,7 +194,9 @@ export function calendarView(box, onMonth, onWeek) {
     const mine = ++seq;
     draw(pref, month, null, false, week);
     try {
-      const [allStores, table, closed] = await Promise.all([storesOf(pref), loadBest(), loadClosedSlugs()]);
+      // 閉店一覧だけ読めない時は、全体を失敗にせず閉店なしとして数える。店の一覧は1回だけ取り直す
+      const getStores = () => storesOf(pref).catch(() => storesOf(pref));
+      const [allStores, table, closed] = await Promise.all([getStores(), loadBest(), loadClosedSlugs().catch(() => new Set())]);
       best = table;
       // 日ページに並ぶ店と同じ数にそろえる(閉店の店は店数に入れない)
       const stores = allStores.filter((s) => !closed.has(s.slug));
@@ -203,7 +205,8 @@ export function calendarView(box, onMonth, onWeek) {
       const shown = week
         ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i)).filter((d) => d <= lastDate()) // 来月末より先の月ファイルは読まない
         : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
-      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref);
+      // 数字の読み込みが失敗しても、店数つきの表は残す(「読み込めませんでした」にしない)
+      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref).catch((e) => console.error(e));
     } catch (error) {
       console.error(error);
       if (mine === seq) draw(pref, month, null, true, week);

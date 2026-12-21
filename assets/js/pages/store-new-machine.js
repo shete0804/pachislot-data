@@ -38,7 +38,7 @@ const rateWith = (v, w, n) => (rate(v) !== '該当なし' && Number.isFinite(Num
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {
   if (!full?.list?.length) return '';
-  const rows = full.list.map((m) => [
+  const rows = full.list.filter((m) => m && typeof m === 'object').map((m) => [
     `${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
     `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${Number.isFinite(Number(m.days)) && m.days !== null && m.days !== '' ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,

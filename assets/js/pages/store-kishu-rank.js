@@ -32,7 +32,8 @@ export function renderKishuRank(el, rows, today) {
   const html = !list.length
     ? `<p class="state">${NO_DATA}</p>` // 他の画面の「該当なし」と同じ class(state)にそろえる
     : `<ol class="kishu-rank" style="list-style:none;margin:0;padding:0">${list.map((x, i) => {
-      const cls = x.avg > 0 ? ' plus' : x.avg < 0 ? ' minus' : '';
+      const shown = Math.round(x.avg); // 画面は丸めた枚数。「±0枚」になる値(-0.4など)は赤にしない
+      const cls = shown > 0 ? ' plus' : shown < 0 ? ' minus' : '';
       return `<li style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid #e5e5e5">`
         + `<span class="rank-no" data-rank-no="${i + 1}" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
         + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`

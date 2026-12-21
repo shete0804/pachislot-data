@@ -14,7 +14,7 @@ import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLi
 const ALL = 'all';   // 県の全部の店
 const NONE = 'none'; // 市区が分からない店
 const LIST_STEP = 20; // 「もっと見る」1回分
-// 店数・件数の表示用。数でない(undefined・NaN・空)ときは 0 にして「NaN店」「undefined店」を出さない。正常な数はそのまま
+// 店数・件数の表示用。数でない(undefined・非数・空)ときは 0 にして、数でない値を画面に出さない。正常な数はそのまま
 const safeNum = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
 
 // 地方 → 県。ヘッダーの県の選択肢にある県だけを出す(全国に広げても表だけ足せばよい)
@@ -150,7 +150,8 @@ function setUrl(values, push = false) {
 
 // 選んでいる県の中の表示(市区町村の選択 / 店の一覧 / 絞り込みの結果)。
 // 市区町村は県が1つの時だけ。URL の ward は選んだ市区町村のカンマ区切り(all = 県の全部)
-function renderStep(stores, step, input, prefs) {
+function renderStep(storesIn, step, input, prefs) {
+  const stores = Array.isArray(storesIn) ? storesIn : []; // 配列でなくても length は必ず数
   const single = prefs.length === 1;
   const pref = prefs.join('・');
   const wards = single ? wardCounts(stores) : [];
@@ -166,8 +167,8 @@ function renderStep(stores, step, input, prefs) {
   step.innerHTML = '';
   if (single) {
     const label = `市区町村(${escapeHtml(pref)} ${safeNum(stores.length)}店・店が多い順・複数選べる)`;
-    step.insertAdjacentHTML('beforeend', `<div class="lv lv3 lv-city"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${safeNum(stores.length)}店)</button>
-      <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${safeNum(count)}店</small></button>`).join('')}</div>`)}</div></div>`);
+    step.insertAdjacentHTML('beforeend', `<div class="lv lv3 lv-city"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
+      <div class="chips chips--ward">${wards.map(([key, rawCount]) => { const count = safeNum(rawCount); return `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${count}店</small></button>`; }).join('')}</div>`)}</div></div>`);
     for (const button of step.querySelectorAll('button[data-ward]')) {
       button.addEventListener('click', () => {
         const key = button.dataset.ward;
@@ -190,7 +191,7 @@ function renderStep(stores, step, input, prefs) {
 
 // ---- 地図と現在地から近い順(現在地は端末の中だけで使い、送らない) ----
 
-// 座標が空文字・非数の店は距離が NaN になるので、地図・近い順から外す(「NaNkm」を出さない)
+// 座標が空文字・非数の店は距離が 非数 になるので、地図・近い順から外す(「非数km」を出さない)
 // 日本の外・(0,0) の座標は入力ミスなので外す(地図が世界に引き伸ばされるのを防ぐ)
 const hasPos = (s) => s.lat != null && s.lng != null && s.lat !== '' && s.lng !== ''
   && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng))
@@ -253,7 +254,7 @@ function setupGeo(root, all, stores, pref) {
 
   async function locate() {
     const c = await currentPosition(); // 押すたびに取り直す(移動後に古い位置で近い順を出さない)。失敗時は前の位置を残す
-    if (c?.latitude == null || c?.longitude == null || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) throw new Error('badposition'); // 現在地が数でないと全店の距離が NaN になる
+    if (c?.latitude == null || c?.longitude == null || !Number.isFinite(Number(c.latitude)) || !Number.isFinite(Number(c.longitude))) throw new Error('badposition'); // 現在地が数でないと全店の距離が 非数 になる
     here = { lat: Number(c.latitude), lng: Number(c.longitude) };
     return here;
   }
@@ -426,8 +427,9 @@ function holders(index, ids, pref) {
   const wanted = new Set(ids);
   return index.stores.filter((s) => s.pref === pref).map((store) => {
     const machines = [];
-    for (let i = 0; i < store.units.length; i += 2) {
-      if (wanted.has(store.units[i]) && index.machines[store.units[i]] && Number(store.units[i + 1]) > 0) machines.push({ name: index.machines[store.units[i]].name, count: Number(store.units[i + 1]) });
+    const units = Array.isArray(store.units) ? store.units : []; // 台数の表が無い店があっても落ちない
+    for (let i = 0; i < units.length; i += 2) {
+      if (wanted.has(units[i]) && index.machines[units[i]] && Number(units[i + 1]) > 0) machines.push({ name: index.machines[units[i]].name, count: Number(units[i + 1]) });
     }
     machines.sort((a, b) => b.count - a.count);
     return { store, machines, total: machines.reduce((sum, m) => sum + m.count, 0) };
