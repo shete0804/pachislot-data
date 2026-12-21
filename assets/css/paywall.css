@@ -35,6 +35,7 @@
 .paywall__mask { letter-spacing: -1px; }
 /* T2310 伏せ字の勝率「〇〇%(〇〇勝/〇〇日)」は1行に収める。見出しは上の行、値は次の行 */
 .paywall__line { display: block; white-space: nowrap; font-size: 12px; }
+.paywall__nowrap { white-space: nowrap; display: inline-block; max-width: 100%; }
 .paywall:has(.paywall__line)::before { display: block; margin: 0 0 2px; }
 
 /* ランキング3位以内の有料2項目。会員には同じ黄色枠で本物の値を出す(押せない) */

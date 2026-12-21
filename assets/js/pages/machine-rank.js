@@ -66,7 +66,7 @@ export async function renderRankList(list, ctx) {
     const wins = numOrNull(wins0);
     // 勝ちは台日の数。分母 days が実日数で勝ち数より小さいときは、勝率から台日の分母を逆算して勝ち数が分母を超えないようにする
     const w = wins ?? (rate != null && units != null ? Math.round(rate * units / 100) : null);
-    const den = w != null && days != null && w > days && rate != null && rate > 0 ? Math.max(w, Math.round(w * 100 / rate)) : days;
+    const den = w != null && days != null && w > days && rate != null && rate > 0 ? Math.max(w, Math.round(w * 100 / rate)) : (w != null && days != null ? Math.max(w, days) : days);
     return storeCard({
     href: storeHref(no),
     kind: 'data',

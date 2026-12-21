@@ -92,7 +92,7 @@ async function fillNextTargets(box, stores) {
       return;
     }
     const names = (target.hits || []).map((h) => h && h.label).filter(Boolean).join('・');
-    const head = `次の狙い目 ${target.date.getTime() === today.getTime() ? '今日' : dayLabel(target.date)} ${names}`;
+    const head = `次の狙い目 ${target.date.getTime() === today.getTime() ? '今日' : dayLabel(target.date)}${names ? ` ${names}` : ''}`;
     try {
       const record = await pastRecordFor(member, store, target.primary, () => fetchStoreDays(store.slug), today);
       if (record.locked) {

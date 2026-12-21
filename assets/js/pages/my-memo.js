@@ -6,12 +6,12 @@ import { paywallBox } from '../paywall.js';
 import { fold, loadIndex, tokensOf } from '../search.js';
 import { colored, locked } from './store-parts.js';
 
-const rateText = (t) => (t.n > 0 && Number.isFinite(t.rate) ? `${t.rate}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし');
+const rateText = (t) => (t && t.n > 0 && Number.isFinite(t.rate) ? `${t.rate}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし');
 
 function table(head, rows) {
   return `<table class="data-table memo-table">
     <thead><tr><th>${head}</th><th>勝率</th><th>合計</th><th>平均</th></tr></thead>
-    <tbody>${rows.map(([label, t]) => `<tr><th scope="row">${label}</th><td>${rateText(t)}</td><td>${colored(t.total)}</td><td>${colored(t.avg)}</td></tr>`).join('')}</tbody>
+    <tbody>${rows.map(([label, t0]) => { const t = t0 || {}; return `<tr><th scope="row">${label}</th><td>${rateText(t)}</td><td>${colored(t.total)}</td><td>${colored(t.avg)}</td></tr>`; }).join('')}</tbody>
   </table>`;
 }
 
@@ -41,6 +41,7 @@ function formHtml(today) {
 function render(box) {
   const entries = readMemo();
   const s = summarize(entries);
+  const all = s.all || {}; // 集計が空でも「undefined日」を出さない
   const list = entries.length
     ? `<details class="memo-list"><summary class="more-button">記録の一覧(${entries.length}件)</summary>
         <ul class="fav-list">${entries.map((e) => `<li><div><span class="fav-list__name">${nameText(e.name)}<small>${slashDate(e.date)}</small></span>
@@ -49,7 +50,7 @@ function render(box) {
       </details>`
     : '';
   box.querySelector('.memo-out').innerHTML = entries.length
-    ? `<p class="rate-total">通算 ${s.all.n}日 / 勝率 ${rateText(s.all)} / 合計 ${colored(s.all.total)} / 平均 ${colored(s.all.avg)}</p>
+    ? `<p class="rate-total">通算 ${Number.isFinite(all.n) ? all.n : 0}日 / 勝率 ${rateText(s.all)} / 合計 ${colored(all.total)} / 平均 ${colored(all.avg)}</p>
       <h3 class="data-sub">店別(合計の多い順)</h3>${table('店', s.stores.map((x) => [nameText(x.name), x]))}
       <h3 class="data-sub">日付パターン別</h3>${table('日', s.patterns.map((x) => [escapeHtml(x.label), x]))}${list}`
     : '<p class="state">行った日の差枚を記録すると、店別・日付パターン別に集計します</p>';

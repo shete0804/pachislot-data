@@ -254,7 +254,7 @@ export function annivSummary({ entries, hasRow }) {
     });
     if (!list.length) list.push(['勝率', '該当なし']);
   } else {
-    list.push(['勝率', paywallBox(`<span class="paywall__line">${mask('██')}%(${mask('██')}勝/${mask('██')}日)</span>`)]);
+    list.push(['勝率', paywallBox(`<span class="paywall__line"><span class="paywall__nowrap">${mask('██')}%(${mask('██')}勝/${mask('██')}日)</span></span>`)]);
   }
   return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

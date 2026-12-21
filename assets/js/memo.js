@@ -8,7 +8,9 @@ export function readMemo() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || '[]');
     return Array.isArray(list)
-      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validDate(e.date) && Number.isInteger(e.diff) && Math.abs(e.diff) <= 100000 && typeof e.name === 'string' && e.name)
+      ? list
+          .filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validDate(e.date) && Number.isInteger(e.diff) && Math.abs(e.diff) <= 100000 && typeof e.name === 'string' && e.name)
+          .map((e) => (Number.isInteger(e.no) ? e : { ...e, no: null })) // 壊れた店番号(文字・小数)は店名のみ扱いにし、集計キーに NaN を混ぜない
       : [];
   } catch {
     return [];
@@ -56,8 +58,9 @@ export function removeEntry(id) {
 export function clearMemo() {
   try {
     localStorage.removeItem(KEY);
+    return true;
   } catch {
-    // 何もしない
+    return false; // 消せなかったことを呼び出し側が分かるようにする
   }
 }
 
@@ -65,9 +68,9 @@ export function clearMemo() {
 export function patternsOf(iso) {
   const [y, m, d] = String(iso ?? '').split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  if (Number.isNaN(date.getTime())) return []; // 日付が読めないとき「undefined曜日」「NaNのつく日」を出さない(T515)
+  if (Number.isNaN(date.getTime())) return []; // 日付が読めないとき曜日やNのつく日の文字に、読めない値(未定義・NaN)を出さない(T515)
   const out = [{ group: '曜日', label: `${DOW[date.getDay()]}曜日`, order: date.getDay() || 7 }];
-  out.push({ group: 'Nのつく日', label: `${d % 10}のつく日`, order: d % 10 });
+  out.push({ group: 'Nのつく日', label: `${date.getDate() % 10}のつく日`, order: date.getDate() % 10 });
   return out;
 }
 
