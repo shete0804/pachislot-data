@@ -196,7 +196,7 @@ const TABS = [
     className: 'chips--flex',
     options: [
       { key: 'diff', label: '差枚順', text: '差枚が高い順', value: (r) => r.avg_diff },
-      { key: 'rate', label: '勝率順', text: '勝率が高い順', value: (r) => r.win_rate, optional: true },
+      { key: 'rate', label: SORT_LABELS.win.tab, text: '勝率が高い順', value: (r) => r.win_rate, optional: true },
       { key: 'g', label: '平均G順', text: '平均Gが多い順', value: (r) => r.avg_g },
       // 総差枚=店全体の差枚合計(total_diff)。無ければ 平均差枚×台数 で出す。どちらも無い行は値なし(順位を付けない)
       { key: 'total', label: '総差枚順', text: '総差枚が多い順', optional: true, value: (r) => options_total(r) },

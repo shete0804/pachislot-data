@@ -8,7 +8,7 @@ import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { tailChart, unitChart } from './store-day-chart.js';
 
-// 台番号まわりのタブ名は、ここ1か所が本体(カッコ・『1234』なしの1行)。他のファイルはここを読む
+// 台番号まわりのタブ名は、ここ1か所が本体(カッコ・番号の例なしの1行)。他のファイルはここを読む
 export const TAB_NAMES = { units: '🔢 台番号分析', tailMatrix: '🔢 末尾×日付', dent: '📉 へこみ台', daiban: '🔢 台番の詳細' };
 import { card, colored, locked, table } from './store-parts.js';
 
@@ -35,7 +35,30 @@ export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
 const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
+// 切り口ボタンは store.js が最初にカッコつきで描くので、描かれた直後にここで短い名前(TAB_NAMES)へ揃える(375pxで1行)
+const CUT_LABELS = { units: TAB_NAMES.units.replace(/^\S+\s/, ''), matrix: TAB_NAMES.tailMatrix.replace(/^\S+\s/, '') };
+function relabelCuts(root) {
+  Object.keys(CUT_LABELS).forEach((k) => root.querySelectorAll(`[data-cut="${k}"]`).forEach((b) => { if (b.textContent !== CUT_LABELS[k]) b.textContent = CUT_LABELS[k]; }));
+}
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  new MutationObserver(() => relabelCuts(document)).observe(document.documentElement, { childList: true, subtree: true });
+  relabelCuts(document);
+}
+
 const TITLE = TAB_NAMES.units;
+
+// store.js が切り口ボタンをカッコつきで描いた直後に、短い名前へ揃える(台番号タブを開いた時点で1行にする。mount を待たない)
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  const fixCuts = () => {
+    document.querySelectorAll('[data-cut="units"],[data-cut="matrix"]').forEach((b) => {
+      const t = b.dataset.cut === 'units' ? CUT_LABELS.units : CUT_LABELS.matrix;
+      if (b.textContent !== t) b.textContent = t;
+    });
+  };
+  CUT_LABELS.matrix = TAB_NAMES.tailMatrix.replace(/^\S+\s/, '');
+  new MutationObserver(fixCuts).observe(document.documentElement, { childList: true, subtree: true });
+  fixCuts();
+}
 
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
@@ -70,7 +93,7 @@ export function unitTotals(days, period) {
   return latest.map((u) => {
     const [current, ...past] = [...segments.get(u.unit)].reverse();
     return { unit: u.unit, current, past };
-  }).sort((a, b) => Number(a.unit) - Number(b.unit));
+  }).sort((a, b) => (Number(a.unit) - Number(b.unit)) || String(a.unit ?? '').localeCompare(String(b.unit ?? ''))); // 台番が数でない時に比較が NaN で並びが崩れない
 }
 
 const valueOf = (s, metric) => {
@@ -211,7 +234,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   const isAll = periodIn === 'all';
   const period = isAll ? (isMember ? Infinity : Math.max(...FREE_PERIODS)) : periodIn;
   const all = unitTotals(days, period);
-  const machines = [...new Set(all.map((u) => u.current.machine))].sort(byKana);
+  const machines = [...new Set(all.map((u) => u.current.machine).filter((m) => m != null && m !== ''))].sort(byKana); // 機種名が欠けた台で空欄・「undefined」の選択肢を作らない
   const byMachine = all.filter((u) => !machine || u.current.machine === machine);
   // 台番での絞り込み(仕様書 C): 機種で絞った中の台番から選ぶ
   const list = byMachine.filter((u) => !unitNo || String(u.unit) === String(unitNo));
@@ -227,11 +250,12 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
     const old = past.map((s) => `<small class="unit-past">前: ${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${
       text(valueOf(s, metric), metric)}</small>`).join('');
     const since = past.length ? `<small>${md(current.from)}〜</small>` : '';
-    return [escapeHtml(String(unit)), `${text(v, metric)}${bar(v)}`, `${nameText(current.machine)}${since}${old}`];
+    return [nameText(unit), `${text(v, metric)}${bar(v)}`, `${nameText(current.machine)}${since}${old}`];
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
     <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>
     <select class="unit-number" aria-label="台番で絞る"><option value="">すべての台番</option>${byMachine
+    .filter((u) => u.unit != null && u.unit !== '') // 台番が欠けた台で「undefined番」を出さない
     .map((u) => `<option value="${escapeHtml(String(u.unit))}"${String(u.unit) === String(unitNo) ? ' selected' : ''}>${escapeHtml(String(u.unit))}番</option>`).join('')}</select>`;
   const controls = chips('units-view', [['table', '表'], ['chart', 'グラフ']], view)
     + chips('units-period', [['all', '総合'], ...PERIODS.map((n) => [n, `${n}日`])], periodIn, isMember ? [] : PAID_PERIODS)
@@ -267,6 +291,11 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
 // 30日までは無料。90・180・365日は会員(isMember)だけ。未課金は鍵つきで、押すと有料の枠を出す。
 // 90日以上を見せるには、呼ぶ側(store.js)が days にその期間の台番を渡す
 export function mountUnitTotals(host, days, { isMember = false, machine = '', eventDays = '' } = {}) {
+  // 切り口ボタンの見出しは、カッコなしの短い名前(TAB_NAMES)に揃えて1行にする(375pxで折り返さない)
+  const cutBar = host.closest('[data-panel]');
+  const relabel = (key, text) => { const b = cutBar && cutBar.querySelector(`[data-cut="${key}"]`); if (b) b.textContent = text; };
+  relabel('units', CUT_LABELS.units);
+  relabel('matrix', TAB_NAMES.tailMatrix.replace(/^\S+\s/, ''));
   const state = { eventDays, tailCond: 1, period: 'all', view: 'table', metric: 'diff', order: 'unit', machine, unit: '', isMember, showLock: false };
   const eff = () => (state.period === 'all' ? (isMember ? Infinity : 30) : state.period);
   const draw = () => {

@@ -8,6 +8,7 @@ export function distanceKm(lat1, lng1, lat2, lng2) {
   // 現在地や店の座標が無い(null/undefined/空)ときは NaN にせず null を返す(kmText が「該当なし」にする)
   if (![lat1, lng1, lat2, lng2].every(hasNum)) return null;
   [lat1, lng1, lat2, lng2] = [lat1, lng1, lat2, lng2].map(Number);
+  if (Math.abs(lat1) > 90 || Math.abs(lat2) > 90 || Math.abs(lng1) > 180 || Math.abs(lng2) > 180) return null; // 範囲外の座標(壊れた値)は距離を出さない
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
   const dLng = (lng2 - lng1) * rad;

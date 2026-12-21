@@ -65,7 +65,7 @@ export const fetchAnnivCount = (number) => fetchJson('anniv_count', number);
 // 推移: 日ごとの平均差枚(1台1日)を折れ線に。点は最大12個にまとめる。0の線を引く
 const SPARK_POINTS = 12;
 export function sparkline(values) {
-  const v = values.map((x) => (x === null || x === undefined || x === '' ? NaN : Number(x))).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
+  const v = (Array.isArray(values) ? values : []).map((x) => (x === null || x === undefined || x === '' ? NaN : Number(x))).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
   if (v.length < 2) return '該当なし';
   const size = Math.ceil(v.length / SPARK_POINTS);
   const pts = [];
@@ -91,7 +91,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   // 仕様書 2026-12-15: 総差枚ではなく平均差枚。平均差枚の高い順に並べ、数でない値は最後にする
   const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
   const rows = (data?.rows || []).filter(Array.isArray).sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline(series[machine] || []),
+    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline((series || {})[machine] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
@@ -111,7 +111,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   const rows = mergeSameMachine((full && period !== 'all' ? full.rate : data) || []);
   const since = period === 'all' ? '' : sinceOf(period); // 「直近N日」は今日を含めてちょうどN日(T1015。daysAgo だと N+1 日になる)
   const list = rows.filter(Array.isArray).map(([name, days]) => { // 行そのものが欠けても(null)落ちない
-    const hit = (Array.isArray(days) ? days : []).filter((d) => Array.isArray(d) && d[0] >= since && (rateWeekday === '' || weekdayOf(d[0]) === Number(rateWeekday)) && digitOk(d[0]));
+    const hit = (Array.isArray(days) ? days : []).filter((d) => Array.isArray(d) && /^\d{4}-\d{2}-\d{2}/.test(String(d[0] ?? '')) && d[0] >= since && (rateWeekday === '' || weekdayOf(d[0]) === Number(rateWeekday)) && digitOk(d[0]));
     const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0); // 欠けた値(undefined)で NaN にしない
     const units = sum(3);
     const trail = [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((d) => (Number(d[3]) > 0 ? (Number(d[1]) || 0) / Number(d[3]) : NaN));
@@ -163,7 +163,7 @@ const weekdayPick = () => `<label class="ward-pick"><span>曜日</span><select c
 
 // 会員の1機種分。置き場の日ごとの [日付, 差枚の合計, Gの合計, 台数] から、期間内の分を出率にする
 function memberMachine([name, daysIn], period) {
-  const days = Array.isArray(daysIn) ? daysIn.filter(Array.isArray) : []; // 中の行が null でも分割代入で落ちない // 日ごとの配列が欠けた機種で落ちて、カード全体が消えないようにする(機種の総合と同じ)
+  const days = Array.isArray(daysIn) ? daysIn.filter((d) => Array.isArray(d) && /^\d{4}-\d{2}-\d{2}/.test(String(d[0] ?? ''))) : []; // 日付が読めない行は日数に数えない // 中の行が null でも分割代入で落ちない // 日ごとの配列が欠けた機種で落ちて、カード全体が消えないようにする(機種の総合と同じ)
   const byPeriod = period === 'all' ? days : days.filter(([date]) => date >= sinceOf(period));
   const hit = byPeriod.filter(([date]) => (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
   if (!hit.length) return null;
@@ -188,7 +188,7 @@ function rateList(rows, index, period) {
   // 順位は、出している期間の延べ台数が多い順
   const machines = rows.filter(Array.isArray).map((m) => memberMachine(m, period)).filter(Boolean).sort((a, b) => b.units - a.units);
   if (!machines.length) return `${weekdayPick()}<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
-  const at = index < machines.length ? index : 0;
+  const at = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) < machines.length ? Number(index) : 0; // 負・小数・NaN の番号でも machines[at] が空にならない
   // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める
   // 機種名が欠けても「undefined」・fold の落ちを出さない
   const choices = machines.map((m, i) => { const nm = m.name == null || m.name === '' ? '該当なし' : String(m.name); return [i, `${i + 1}位 ${nm}`, nm]; })
