@@ -74,12 +74,13 @@ export async function renderRankList(list, ctx) {
     name: storeOf(no)?.name || '該当なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js・他の表と同じ語。仕様書 A-3)
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
-    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
+    figure: `<div class="card__figure" style="overflow-wrap:anywhere;min-width:0"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
     });
   };
   const find = new URL('stores/', V2_URL);
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
+  list.style.overflowWrap = 'anywhere'; // 375pxで長い機種名・店名が枠からはみ出さない(会員の全順位の一覧にも効く)
   // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
   list.innerHTML = `<h2 class="list-title" style="overflow-wrap:anywhere;min-width:0">${escapeHtml(name)}の強い店</h2>
