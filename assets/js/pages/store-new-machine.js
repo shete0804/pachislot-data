@@ -5,7 +5,7 @@ import { escapeHtml, signedMai } from '../format.js';
 import { card, countText, locked, table } from './store-parts.js';
 
 const TITLE = '🆕 新台';
-const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
+const md = (iso) => { const h = /^\d{4}-(\d{1,2})-(\d{1,2})/.exec(String(iso ?? '')); return h ? `${Number(h[1])}/${Number(h[2])}` : '該当なし'; }; // 時刻付き(2026-12-05T00:00)でも「12/NaN」にしない // 日付が欠けても落ちない・NaNを出さない
 
 export async function fetchNewMachineCount(number) {
   try {

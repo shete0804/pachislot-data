@@ -95,7 +95,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
-  const monthNo = Number(String(data?.month ?? '').slice(5));
+  const monthNo = Number((/^\d{4}-(\d{1,2})/.exec(String(data?.month ?? '')) || [])[1]); // 2026-12 でも 2026-12-01 でも月を読む
   if (data && Number.isFinite(monthNo) && monthNo > 0) {
     content = `<h3 class="data-sub">${monthNo}月の平均差枚順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
       rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">該当なし</p>'}`;
@@ -145,7 +145,7 @@ function rateBody(machine, rank) {
 let rateWeekday = '';
 export const setRateWeekday = (v) => { rateWeekday = String(v); };
 const WEEK_NAMES = ['日', '月', '火', '水', '木', '金', '土'];
-const weekdayOf = (iso) => new Date(`${iso}T00:00:00`).getDay();
+const weekdayOf = (iso) => new Date(`${String(iso ?? '').slice(0, 10)}T00:00:00`).getDay(); // 時刻付きの日付でも NaN にしない
 // 機種×「Nのつく日」(仕様書 B): 日の末尾(''=すべて、0〜9)
 let rateDigit = '';
 export const setRateDigit = (v) => { rateDigit = String(v); };

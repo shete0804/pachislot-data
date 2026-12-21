@@ -611,7 +611,7 @@ async function render(isAuto = false) {
       loadIndex().catch(() => ({ stores: [] })),
     ]);
     if (mine !== seq) return;
-    const unitsOf = new Map((index.stores || []).map((s) => [s.no, (Array.isArray(s.units) ? s.units : []).reduce((sum, v, k) => (k % 2 ? sum + v : sum), 0)]));
+    const unitsOf = new Map((index.stores || []).map((s) => [s.no, (Array.isArray(s.units) ? s.units : []).reduce((sum, v, k) => (k % 2 && Number.isFinite(Number(v)) ? sum + Number(v) : sum), 0)]));
     const workPills = (slug) => {
       const g = avgG.get(slug);
       const units = unitsOf.get(numbers[slug]);
