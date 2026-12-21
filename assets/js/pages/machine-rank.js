@@ -82,7 +82,7 @@ export async function renderRankList(list, ctx) {
   find.search = new URLSearchParams({ by: key.startsWith('s:') ? 'series' : 'machine', m: name });
   // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
-  list.innerHTML = `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>
+  list.innerHTML = `<h2 class="list-title" style="overflow-wrap:anywhere;min-width:0">${escapeHtml(name)}の強い店</h2>
     <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ</a>` : ''}`;
@@ -90,7 +90,7 @@ export async function renderRankList(list, ctx) {
   if (full) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
   } else {
-    list.insertAdjacentHTML('beforeend', `<div class="card-grid">${top.slice(0, MACHINE_FREE).map(card).join('')}</div>${
+    list.insertAdjacentHTML('beforeend', `<div class="card-grid" style="overflow-wrap:anywhere;min-width:0">${top.slice(0, MACHINE_FREE).map(card).join('')}</div>${
       !member && count > MACHINE_FREE ? paywallBox(`🔒 ${MACHINE_FREE + 1}位以下(残り${count - MACHINE_FREE}店)の順位を見る`, '有料限定') : ''}`);
   }
   fillTop3(list, current);

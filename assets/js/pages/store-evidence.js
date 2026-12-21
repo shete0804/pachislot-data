@@ -42,7 +42,7 @@ const name = (label) => (label === ANNIV ? '周年日' : label);
 function ordered(items, store) {
   return items.filter((item) => item != null && typeof item === 'object') // null・不正な行で落ちない
     .map((item) => { const l = item.label ?? item[0]; return { item, next: nextDate(l == null ? '' : String(l), store) }; })
-    .sort((a, b) => (a.next?.getTime() ?? Infinity) - (b.next?.getTime() ?? Infinity));
+    .sort((a, b) => { const x = a.next?.getTime() ?? Infinity; const y = b.next?.getTime() ?? Infinity; return x === y ? 0 : x < y ? -1 : 1; }); // 日付なし同士の Infinity - Infinity(NaN)で並びが不定にならない
 }
 
 const heading = (label, next, tail = '') => `<h3 class="data-sub">${nameText(name(label))}${ // 対象名が欠けても見出しを空欄にしない(仕様書 A-3)

@@ -475,7 +475,7 @@ const RANK_FILES = {
     fetchFull: fetchMemberHole,
     title: '穴場の店ランキング',
     sub: '直近30日・勝率が高く平均Gが少ない順',
-    lead: ([, rate, wins, days]) => (Number.isFinite(rate) && Number.isFinite(wins) && Number.isFinite(days)
+    lead: ([, rate, wins, days]) => (Number.isFinite(rate) && Number.isFinite(wins) && Number.isFinite(days) && days > 0
       ? lead('勝率', `<span class="big-num">${Math.round(rate)}%</span>`, winUnit(wins, days), barHtml('rate', rate))
       : lead('勝率', '<span class="big-num" style="font-size:16px">該当なし</span>', '')),
     pills: ([, , , , g]) => `<span class="pill">平均G ${Number.isFinite(g) ? `${g.toLocaleString('ja-JP')}G` : '該当なし'}</span>`,
