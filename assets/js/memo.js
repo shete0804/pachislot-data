@@ -8,7 +8,7 @@ export function readMemo() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY) || '[]');
     return Array.isArray(list)
-      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validDate(e.date) && Number.isInteger(e.diff) && typeof e.name === 'string' && e.name)
+      ? list.filter((e) => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && validDate(e.date) && Number.isInteger(e.diff) && Math.abs(e.diff) <= 100000 && typeof e.name === 'string' && e.name)
       : [];
   } catch {
     return [];
@@ -41,7 +41,7 @@ const validDate = (iso) => {
 // entry = { date, name, no(店番号。店名が一覧に無ければ null), diff }。新しい日付順に並べて保存
 export function addEntry({ date, name, no, diff }) {
   const cleanName = String(name ?? '').trim();
-  if (!validDate(date) || !cleanName || !Number.isInteger(diff)) return false;
+  if (!validDate(date) || !cleanName || !Number.isInteger(diff) || Math.abs(diff) > 100000) return false;
   const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date, name: cleanName, no: Number.isInteger(no) ? no : null, diff };
   const list = [entry, ...readMemo()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   if (!list.slice(0, LIMIT).includes(entry)) return false; // 上限を超えて古い日が黙って消えるのに「記録しました」と出さない
@@ -49,6 +49,7 @@ export function addEntry({ date, name, no, diff }) {
 }
 
 export function removeEntry(id) {
+  if (typeof id !== 'string' || !id) return false; // id の無い古い行をまとめて消さない
   return write(readMemo().filter((e) => e.id !== id));
 }
 
@@ -62,7 +63,7 @@ export function clearMemo() {
 
 // その日に当てはまる日付パターン(店に関係なく、日付だけで決まるもの)
 export function patternsOf(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y, m, d] = String(iso ?? '').split('-').map(Number);
   const date = new Date(y, m - 1, d);
   if (Number.isNaN(date.getTime())) return []; // 日付が読めないとき「undefined曜日」「NaNのつく日」を出さない(T515)
   const out = [{ group: '曜日', label: `${DOW[date.getDay()]}曜日`, order: date.getDay() || 7 }];

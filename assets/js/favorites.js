@@ -5,8 +5,9 @@ export const loggedIn = Boolean(email);
 
 async function table() {
   const sb = await client();
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) throw new Error('ログインが切れています');
+  const { data } = await sb.auth.getSession();
+  const session = data && data.session;
+  if (!session || !session.user) throw new Error('ログインが切れています');
   return { rows: () => sb.from('favorites'), userId: session.user.id };
 }
 
@@ -31,7 +32,8 @@ function writeCache(slugs) {
 export async function fetchFavorites({ strict = false } = {}) {
   try {
     const { rows, userId } = await table();
-    const slugs = unwrap(await rows().select('slug').eq('user_id', userId)).map((r) => r.slug);
+    const data = unwrap(await rows().select('slug').eq('user_id', userId));
+    const slugs = (Array.isArray(data) ? data : []).map((r) => r && r.slug).filter((s) => typeof s === 'string' && s); // 空の返事・null行・slugなしを混ぜない
     writeCache(slugs);
     return slugs;
   } catch (error) {
@@ -42,6 +44,7 @@ export async function fetchFavorites({ strict = false } = {}) {
 }
 
 export async function setFavorite(slug, on) {
+  if (typeof slug !== 'string' || !slug) throw new Error('店の指定がありません'); // 空・数字のslugをDBへ送らない
   const { rows, userId } = await table();
   const result = await (on
     ? rows().insert({ user_id: userId, slug })

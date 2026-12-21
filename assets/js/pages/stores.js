@@ -504,7 +504,8 @@ if (mode) {
   window.addEventListener('popstate', renderMachines);
   renderMachines();
 } else if (query) {
-  document.getElementById('q').value = query;
+  const qInput = document.getElementById('q'); // 検索窓が無いページでも落ちない
+  if (qInput) qInput.value = query;
   document.addEventListener('prefchange', renderSearch);
   renderSearch();
 } else {

@@ -67,8 +67,9 @@ export function annivCard(days) {
   const rest = machineRows.slice(FIRST_MACHINES);
   // 残り1件以下なら先頭表に全部出す(「残り1件を見る」の<details>を出さない)
   const allInFirst = rest.length <= 1;
+  const fold = rest.length > 1;
   const firstRows = allInFirst ? machineRows : machineRows.slice(0, FIRST_MACHINES);
-  const hiddenRows = allInFirst ? [] : rest;
+  const hiddenRows = fold ? rest : [];
   return card('anniv', 'anniv-machines', TITLE,
     (part('機種(平均差枚順)', MACHINE_HEAD, firstRows)
     + (hiddenRows.length

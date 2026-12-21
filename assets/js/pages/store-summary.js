@@ -174,7 +174,8 @@ function periodTable(head, report, key, rankOf) {
   const chart = `<h3 class="data-sub">${Number.isFinite(actualDays[0]) && actualDays[0] < 30 ? `${actualDays[0]}日分` : '30日'}の回数(グラフ)</h3><ul class="tail-chart tail-chart--count">${top.map(([name, n]) => `<li class="tail-row"><span class="tail-row__name">${escapeHtml(name)}</span>
     <span class="tail-row__track"><i class="tail-row__bar tail-row__bar--plus" style="width:${n ? Math.max(1, Math.round((n / max) * 100)) : 0}%"></i></span>
     <span class="tail-row__num">${n}回</span></li>`).join('')}</ul>`;
-  return chart + table(heads, rows.slice(0, 10)) + (rows.length > 10
+  const cut = rows.length - 10 <= 1 ? rows.length : 10; // 残り1件以下なら全部出す(details を出さない)
+  return chart + table(heads, rows.slice(0, cut)) + (rows.length > cut
     ? `<details><summary class="more-button">残り${rows.length - 10}件を見る</summary>${table(heads, rows.slice(10))}</details>` : '')
     + (member ? '' : paywallBox('90日以上の回数とランクを見る'));
 }

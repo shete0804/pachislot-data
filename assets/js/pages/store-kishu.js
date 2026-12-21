@@ -23,7 +23,7 @@ const daysPart = (v, lead = '') => (v == null || v === '' || !Number.isFinite(Nu
 const FIRST_ROWS = 10;
 
 // 全機種の表は長いので、10件より後は開いて見る
-const longTable = (head, rows) => table(head, rows.slice(0, FIRST_ROWS)) + (rows.length > FIRST_ROWS
+const longTable = (head, rows) => rows.length <= FIRST_ROWS + 1 ? table(head, rows) : table(head, rows.slice(0, FIRST_ROWS)) + (rows.length > 11 // 残りが1件だけなら最初から全部出す
   ? `<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${
     table(head, rows.slice(FIRST_ROWS))}</details>` : '');
 // 仕様書 B(T381): 左端に「総合」(= 全期間。台番タブと同じ並び)、そのあと30日・90日…の順
