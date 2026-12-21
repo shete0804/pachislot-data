@@ -62,7 +62,7 @@ const COLUMNS ='slug,avg_diff,avg_diff_positive,total_days,win_days';
 let peak = 1000; // 棒の端: 表示中の一覧の最大値(マイナス含む)。一覧を出す前に更新する
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは数でない文字を勝率に出さず null(画面では「該当なし」)
-const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
+const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) && Number(r.win_days) <= Number(r.total_days) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(勝率の黒い線は左端0%だけ。50%の目印は付けない=card.css)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winUnit = (w, d) => `${w}勝/${d}${Number(w) > Number(d) ? '台日' : '日'}`; // 勝ちが分母を超える(台ごとの勝ちと店日の混在)ときは単位を台日にする

@@ -37,6 +37,12 @@
 .paywall__line { display: block; white-space: nowrap; font-size: 12px; }
 .paywall__nowrap { white-space: nowrap; display: inline-block; max-width: 100%; }
 .paywall:has(.paywall__line)::before { display: block; margin: 0 0 2px; }
+/* T2175 店ページの黄色枠の伏せ字「〇〇%(〇〇勝/〇〇日)」は375pxでも1行。狭い幅では字を少し小さくして収める */
+.paywall__line .paywall__mask { letter-spacing: -2px; }
+@media (max-width: 400px) {
+  .paywall:has(.paywall__line) { padding-right: 10px; }
+  .paywall__line { font-size: 11px; }
+}
 
 /* ランキング3位以内の有料2項目。会員には同じ黄色枠で本物の値を出す(押せない) */
 .paywall--open { padding-right: 10px; padding-bottom: 10px; cursor: default; }
