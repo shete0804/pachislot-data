@@ -32,7 +32,7 @@ const periodChips = (name, period) => ['all', ...PERIODS.filter((n) => n !== 'al
 
 // 同じ機種の別表記を1つにまとめる(例: 「スロットバラエティー」と「バラエティ」→「バラエティ」。日ごとの差枚・G・台数は同じ日どうしで足す)
 const VARIETY_NAME = /^(?:スロット)?バラエティー?$/;
-const canonName = (name) => (VARIETY_NAME.test(String(name ?? '').normalize('NFKC').trim()) ? 'バラエティ' : name);
+export const canonName = (name) => (VARIETY_NAME.test(String(name ?? '').normalize('NFKC').trim()) ? 'バラエティ' : name);
 function mergeSameMachine(rows) {
   const out = new Map();
   rows.filter(Array.isArray).forEach(([name, days]) => {

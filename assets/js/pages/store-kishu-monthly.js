@@ -1,6 +1,7 @@
 // 店の分析: 機種別の月間累計(差枚の月ごと合計)。描くだけで、ここではデータを読まない(配線は別作業)。
 // rows = [{machine: 機種名, month: 'YYYY-MM', diff: 差枚}] を受け取り、機種×月の差枚合計の表HTMLを返す。
 import { escapeHtml, signedMai, NO_DATA } from '../format.js';
+import { canonName } from './store-kishu.js';
 
 const monthLabel = (m) => {
   const hit = /^(\d{4})-(\d{1,2})/.exec(String(m ?? ''));
@@ -18,8 +19,9 @@ export function kishuMonthlyTotals(rows) {
     const month = `${mh[1]}-${mh[2].padStart(2, '0')}`; // 2026-1-5 のような形でも月を2桁にそろえる
     const v = num(r.diff);
     months.add(month);
-    if (!byMachine.has(r.machine)) byMachine.set(r.machine, new Map());
-    const m = byMachine.get(r.machine);
+    const key = canonName(r.machine); // 同じ機種の別表記は1つにまとめる(機種の総合と同じ)
+    if (!byMachine.has(key)) byMachine.set(key, new Map());
+    const m = byMachine.get(key);
     if (v !== null) m.set(month, (m.get(month) ?? 0) + v);
     else if (!m.has(month)) m.set(month, null);
   }

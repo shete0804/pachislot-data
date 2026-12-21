@@ -2,6 +2,7 @@
 // rows = [{machine: 機種名, date: 'YYYY-MM-DD', diff: その日のその機種の平均差枚}] を受け取る。
 // 機種ごとに 平均差枚(日ごとの平均の平均)・勝ち日数(平均差枚>0 の日)・日数 を出し、平均差枚の高い順に 1位・2位… と並べる。
 import { escapeHtml, signedMai, NO_DATA } from '../format.js';
+import { canonName } from './store-kishu.js';
 
 const DAYS = 180;
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -18,9 +19,10 @@ export function kishuRankRows(rows, today = new Date()) {
     if (!hit || v === null) continue;
     const t = new Date(Number(hit[1]), Number(hit[2]) - 1, Number(hit[3])).getTime();
     if (t < from || t >= to) continue;
-    const a = by.get(r.machine) || { machine: r.machine, sum: 0, days: 0, wins: 0 };
+    const key = canonName(r.machine); // 同じ機種の別表記(スロットバラエティー等)は1つにまとめる(機種の総合と同じ)
+    const a = by.get(key) || { machine: key, sum: 0, days: 0, wins: 0 };
     a.sum += v; a.days += 1; if (v > 0) a.wins += 1;
-    by.set(r.machine, a);
+    by.set(key, a);
   }
   return [...by.values()]
     .map((a) => ({ machine: a.machine, avg: a.sum / a.days, wins: a.wins, days: a.days, rate: Math.round((a.wins / a.days) * 100) }))
