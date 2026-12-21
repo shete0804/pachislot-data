@@ -20,7 +20,7 @@ const CACHE_KEY = 'favorites_cache';
 function readCache() {
   try {
     const list = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter((s) => typeof s === 'string' && s) : []; // 壊れた控え(null・数字)を店の指定に混ぜない
   } catch { return []; }
 }
 function writeCache(slugs) {

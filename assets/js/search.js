@@ -184,7 +184,7 @@ function attach(form) {
     box.innerHTML = result.hits.length
       ? `${terms}${result.hits.slice(0, SUGGEST_ROWS).map(resultItem).join('')}
          ${result.hits.length > SUGGEST_ROWS ? `<a class="suggest__all" href="${escapeHtml(all.href)}">すべて見る(${result.hits.length}店)</a>` : ''}`
-      : terms || '<p class="state">当てはまる店はありません</p>';
+      : `${terms}<p class="state">当てはまる店はありません</p>`;
     box.hidden = false;
   }
 

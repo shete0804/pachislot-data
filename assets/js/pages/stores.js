@@ -14,6 +14,8 @@ import { byKana, fold, loadIndex, resultItem, search, storeUrl, termItem, termLi
 const ALL = 'all';   // 県の全部の店
 const NONE = 'none'; // 市区が分からない店
 const LIST_STEP = 20; // 「もっと見る」1回分
+// 店数・件数の表示用。数でない(undefined・NaN・空)ときは 0 にして「NaN店」「undefined店」を出さない。正常な数はそのまま
+const safeNum = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
 
 // 地方 → 県。ヘッダーの県の選択肢にある県だけを出す(全国に広げても表だけ足せばよい)
 const REGIONS = [
@@ -71,7 +73,7 @@ async function renderSearch() {
     return;
   }
   box.innerHTML = `${back}<h2 class="list-title">「${escapeHtml(query)}」の店</h2>
-    <p class="list-sub">${hits.length}店${pref ? `・${escapeHtml(pref)}が先` : ''}${byMachine ? '・台数が多い順' : '・店名順'}</p>`;
+    <p class="list-sub">${safeNum(hits.length)}店${pref ? `・${escapeHtml(pref)}が先` : ''}${byMachine ? '・台数が多い順' : '・店名順'}</p>`;
   moreList(box, hits, resultItem, LIST_STEP);
 }
 
@@ -163,9 +165,9 @@ function renderStep(stores, step, input, prefs) {
 
   step.innerHTML = '';
   if (single) {
-    const label = `市区町村(${escapeHtml(pref)} ${stores.length}店・店が多い順・複数選べる)`;
-    step.insertAdjacentHTML('beforeend', `<div class="lv lv3 lv-city"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${stores.length}店)</button>
-      <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${count}店</small></button>`).join('')}</div>`)}</div></div>`);
+    const label = `市区町村(${escapeHtml(pref)} ${safeNum(stores.length)}店・店が多い順・複数選べる)`;
+    step.insertAdjacentHTML('beforeend', `<div class="lv lv3 lv-city"><div class="tiers">${tier('area', label, `<button type="button" class="more-button all-button" data-ward="${ALL}" aria-pressed="${all}">${escapeHtml(pref)}の全部の店(${safeNum(stores.length)}店)</button>
+      <div class="chips chips--ward">${wards.map(([key, count]) => `<button type="button" data-ward="${escapeHtml(key)}" aria-pressed="${picked.includes(key)}">${escapeHtml(wardLabel(key))}<small>${safeNum(count)}店</small></button>`).join('')}</div>`)}</div></div>`);
     for (const button of step.querySelectorAll('button[data-ward]')) {
       button.addEventListener('click', () => {
         const key = button.dataset.ward;
@@ -181,7 +183,7 @@ function renderStep(stores, step, input, prefs) {
     ? inWard.filter((s) => tokens.every((t) => s.nameKey.includes(t) || s.areaKey.includes(t)))
     : inWard;
   step.insertAdjacentHTML('beforeend', hits.length
-    ? `<h2 class="list-title">${escapeHtml(place)}の店</h2><p class="list-sub" data-count="${hits.length}">${hits.length}店・店名順</p>`
+    ? `<h2 class="list-title">${escapeHtml(place)}の店</h2><p class="list-sub" data-count="${safeNum(hits.length)}">${safeNum(hits.length)}店・店名順</p>`
     : `<p class="state" data-count="0">${escapeHtml(place)}に当てはまる店はありません</p>`);
   if (hits.length) moreList(step, hits, single ? storeRow : (store) => storeRow(store, true), LIST_STEP);
 }
@@ -273,7 +275,7 @@ function setupGeo(root, all, stores, pref) {
       .sort((a, b) => a.km - b.km);
     const mine = ++nearSeq;
     const paint = () => {
-      list.innerHTML = items.length ? `<p class="list-sub" data-count="${items.length}">${items.length}店・近い順</p>`
+      list.innerHTML = items.length ? `<p class="list-sub" data-count="${safeNum(items.length)}">${safeNum(items.length)}店・近い順</p>`
         : `<p class="state" data-count="0">${radius}km以内の店はありません</p>`;
       if (items.length) moreList(list, items, nearRow, LIST_STEP);
     };
@@ -373,12 +375,12 @@ async function renderBrowse() {
   const stores = all.filter((s) => prefs.includes(s.pref));
   const picks = (name) => prefs.filter((p) => (regions.find(([r]) => r === name) || [, []])[1].includes(p)).length; // 地方が見つからなくても落ちない
 
-  const mapBlock = `<section class="geo-panel" aria-labelledby="map-heading"><h2 class="geo-panel__title" id="map-heading">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${stores.filter(hasPos).length}店 / 全${stores.length}店</small></h2>
+  const mapBlock = `<section class="geo-panel" aria-labelledby="map-heading"><h2 class="geo-panel__title" id="map-heading">🗺 地図で探す<small>${escapeHtml(prefs.join('・'))}・地図に載る ${safeNum(stores.filter(hasPos).length)}店 / 全${safeNum(stores.length)}店</small></h2>
     <div class="geo-map"></div>
     <div class="geo-tools"><button type="button" class="geo-here" data-geo="near">📍 現在地から探す</button></div>
     <div class="geo-box" hidden aria-live="polite"></div></section>`;
-  box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${picks(name) ? `選択中${picks(name)}県 / ` : ''}地方全体${count(list)}店</small></button>`).join('')}</div>`)}</div></div>
-    <div class="lv lv2 lv-pref"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${count([p])}店</small></button>`).join('')}</div>`)}</div></div>
+  box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${safeNum(picks(name)) ? `選択中${safeNum(picks(name))}県 / ` : ''}地方全体${safeNum(count(list))}店</small></button>`).join('')}</div>`)}</div></div>
+    <div class="lv lv2 lv-pref"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${safeNum(count([p]))}店</small></button>`).join('')}</div>`)}</div></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
   setupGeo(box.querySelector('.geo-panel'), all, stores, prefs.join('・'));
@@ -455,7 +457,7 @@ async function renderMachines() {
     rank.hash = `${mode}/${encodeURIComponent(chosen.name)}`;
     box.innerHTML = `<button type="button" class="back-button">← ${KIND}を選び直す</button>
       <h2 class="list-title">${escapeHtml(chosen.name)}がある店</h2>
-      <p class="list-sub">${escapeHtml(pref)}・${hits.length}店・台数が多い順</p>
+      <p class="list-sub">${escapeHtml(pref)}・${safeNum(hits.length)}店・台数が多い順</p>
       ${hits.length ? `<a class="day-link" href="${escapeHtml(rank.href)}">強い店ランキング</a>` : ''}`;
     box.querySelector('.back-button').addEventListener('click', () => {
       setUrl({ m: '' }, true);
@@ -480,7 +482,7 @@ async function renderMachines() {
     step.innerHTML = shown.length ? '' : `<p class="state">当てはまる${KIND}はありません</p>`;
     if (shown.length) {
       moreList(step, shown, (item) => `<button type="button" class="result result--pick" data-name="${escapeHtml(item.name)}">
-        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${item.units}台・${item.stores}店 →</span></button>`, LIST_STEP, mode === 'series' ? 'シリーズ' : '機種');
+        <span class="result__name">${escapeHtml(item.name)}</span><span class="result__area">${safeNum(item.units)}台・${safeNum(item.stores)}店 →</span></button>`, LIST_STEP, mode === 'series' ? 'シリーズ' : '機種');
     }
   };
   input.addEventListener('input', draw);

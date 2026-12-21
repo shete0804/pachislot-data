@@ -4,8 +4,6 @@ import { hasNoDiff } from './store-day-machines.js';
 import { card } from './store-parts.js';
 import { escapeHtml, signedMai } from '../format.js';
 
-// 台番号タブの見出しの名前はここ1か所(各ファイルはこれを読む)。カッコ・数字の羅列は使わず1行で読める短さにする
-export const TAB_NAMES = { units: '🔢 台番号分析', tailMatrix: '🔢 末尾×日付', dent: '📉 へこみ台', daiban: '🔢 台番の詳細' };
 // 末尾の並びは0〜9→ゾロ目の1つだけ。グラフ・表・プルダウンは全部これを使う
 export const TAIL_ORDER = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
 export const tailLabel = (t) => (t === 'z' ? 'ゾロ目' : `末尾${t}`);

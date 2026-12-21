@@ -136,8 +136,10 @@ function parseYmd(text) {
 // 無い・おかしい値は 今日・その日のみ・下限なし
 function readDate() {
   const [, md = '', span, min] = location.hash.slice(1).split('/');
+  const parsed = parseYmd(md);
   return {
-    date: parseYmd(md) || today(),
+    // 次の月末より先の日付(URLを直接書き換えた場合)は受けず、今日にする
+    date: parsed && isoOf(parsed) <= nextMonthEndISO() ? parsed : today(),
     span: SPANS.includes(Number(span)) ? Number(span) : 0,
     min: MINS.includes(Number(min)) ? Number(min) : 0,
   };
@@ -350,10 +352,12 @@ async function render() {
     // 日の画面と同じ部品(dayList)。幅があれば前後の日も1日ずつ並べる。数字は各行の条件だけで出る
     list.innerHTML = '';
     for (let i = -date.span; i <= date.span; i++) {
+      const day = new Date(date.date.getFullYear(), date.date.getMonth(), date.date.getDate() + i);
+      if (isoOf(day) > nextMonthEndISO()) continue; // 前後の幅で次の月末より先に出ない
       const box = document.createElement('section');
       box.setAttribute('aria-live', 'polite');
       list.append(box);
-      dayList(box)(pref, new Date(date.date.getFullYear(), date.date.getMonth(), date.date.getDate() + i));
+      dayList(box)(pref, day);
     }
     applyMin(date.min);
     return;

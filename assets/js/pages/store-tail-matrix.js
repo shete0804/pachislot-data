@@ -6,7 +6,8 @@ import { escapeHtml, signedMai } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { card, colored, locked, table } from './store-parts.js';
-import { TAB_NAMES, TAIL_ORDER } from './store-day-chart.js';
+import { TAB_NAMES } from './store-units-total.js';
+import { TAIL_ORDER } from './store-day-chart.js';
 
 export const PERIOD = 30;
 

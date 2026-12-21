@@ -168,8 +168,10 @@ function memberMachine([name, daysIn], period) {
   const hit = byPeriod.filter(([date]) => (rateWeekday === '' || weekdayOf(date) === Number(rateWeekday)) && digitOk(date));
   if (!hit.length) return null;
   // G数や台数が0・欠けのときは NaN/Infinity にせず null(画面では「該当なし」)
-  const rate = (diff, g) => (g > 0 && Number.isFinite(diff) ? Math.round(((g * 3 + diff) / (g * 3)) * 1000) / 10 : null);
-  const avgG = (g, units) => (units > 0 && Number.isFinite(g) ? Math.round(g / units) : null);
+  // 数の文字("1200")でも計算する。空・null・数でないものは null のまま(0 にはしない)
+  const n = (v) => (v == null || v === '' ? NaN : Number(v));
+  const rate = (diff, g) => (n(g) > 0 && Number.isFinite(n(diff)) ? Math.round(((n(g) * 3 + n(diff)) / (n(g) * 3)) * 1000) / 10 : null);
+  const avgG = (g, units) => (n(units) > 0 && Number.isFinite(n(g)) ? Math.round(n(g) / n(units)) : null);
   const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0);
   return {
     name,

@@ -2,7 +2,12 @@
 import { gradeBadge, signedMai } from './format.js';
 import { strengthGrade } from './rank.js';
 
+const hasNum = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v));
+
 export function distanceKm(lat1, lng1, lat2, lng2) {
+  // 現在地や店の座標が無い(null/undefined/空)ときは NaN にせず null を返す(kmText が「該当なし」にする)
+  if (![lat1, lng1, lat2, lng2].every(hasNum)) return null;
+  [lat1, lng1, lat2, lng2] = [lat1, lng1, lat2, lng2].map(Number);
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
   const dLng = (lng2 - lng1) * rad;

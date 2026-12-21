@@ -44,6 +44,7 @@ export function addEntry({ date, name, no, diff }) {
   if (!validDate(date) || !cleanName || !Number.isInteger(diff)) return false;
   const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, date, name: cleanName, no: Number.isInteger(no) ? no : null, diff };
   const list = [entry, ...readMemo()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  if (!list.slice(0, LIMIT).includes(entry)) return false; // 上限を超えて古い日が黙って消えるのに「記録しました」と出さない
   return write(list);
 }
 

@@ -4,7 +4,7 @@ import { escapeHtml, nameText, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { unitTotals } from './store-units-total.js';
 import { card, locked, table } from './store-parts.js';
-import { TAB_NAMES } from './store-day-chart.js';
+import { TAB_NAMES } from './store-units-total.js';
 
 export const DAIBAN_FREE_PERIODS = [3, 7, 30];
 export const DAIBAN_PAID_PERIODS = [90, 180, 365];

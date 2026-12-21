@@ -134,7 +134,7 @@ const weekEnd = (from) => new Date(from.getFullYear(), from.getMonth(), from.get
 async function loadWeek(pref, from) {
   const stores = await fetchOpenStores(pref);
   const targets = [];
-  for (let offset = 0; offset <= 7; offset++) {
+  for (let offset = 0; offset <= 6; offset++) {
     const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + offset);
     const pastDates = pastAnniversaryDates(date);
     stores.filter((s) => isAnniversary(s, date)).forEach((store) => targets.push({
