@@ -95,7 +95,8 @@ export function lockedEvidenceCard(counts, store) {
   if (!counts?.length) return '';
   const dummy = [locked('██████', '', ''), locked('+███', '枚'), locked('-███', '枚', 'minus'), locked('██', '%', ''), locked('█', '回', '')];
   const rows = ordered(counts.filter(Array.isArray), store).map(({ item: [label, md, ud], next }) => { // 配列でない行(オブジェクト等)は分割代入で落ちるので外す
-    const times = [md ? `機種${md}回` : '', ud ? `台番${ud}回` : ''].filter(Boolean).join('・');
+    const okN = (v) => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0; // 数でない回数(文字・NaN)は「機種NaN回」にせず省く
+    const times = [okN(md) ? `機種${Number(md)}回` : '', okN(ud) ? `台番${Number(ud)}回` : ''].filter(Boolean).join('・');
     return `${heading(label, next, times ? ` 過去${times}` : '')}${table(MACHINE_HEAD, [dummy, dummy])}`;
   });
   return card('anniv', 'evidence', TITLE, rows.join('') + paywallBox('強かった機種・末尾・台番を見る'));

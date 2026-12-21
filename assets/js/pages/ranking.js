@@ -61,7 +61,7 @@ const datePill = (iso) => (iso ? `<span class="pill">${mdOf(iso)}</span> ` : '')
 const COLUMNS ='slug,avg_diff,avg_diff_positive,total_days,win_days';
 let peak = 1000; // 棒の端: 表示中の一覧の最大値(マイナス含む)。一覧を出す前に更新する
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
-// 日数・勝ち日数が欠けた/数でないときは「NaN%」にせず null(画面では「該当なし」)
+// 日数・勝ち日数が欠けた/数でないときは数でない文字を勝率に出さず null(画面では「該当なし」)
 const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(勝率の黒い線は左端0%だけ。50%の目印は付けない=card.css)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
@@ -306,7 +306,7 @@ function dayCard({ row, store, rank }, option, numbers) {
   const diff = signedMai(row.avg_diff); // 値が無い・数でないときは signedMai が「該当なし」を返す
   const diffPill = `<span class="pill">平均差枚 ${diff}</span>`;
   const rate = row.win_rate == null || row.win_rate === '' || !Number.isFinite(Number(row.win_rate)) ? '該当なし' : `${Math.round(Number(row.win_rate) * 100)}%`;
-  // 勝数・台数が数でないときは「undefined勝」「NaN台」と出さず、札ごと省く
+  // 勝数・台数が数でないときは数でない文字を勝数・台数に出さず、札ごと省く
   const units = rate === '該当なし' || !Number.isFinite(Number(row.win_count)) || row.win_count == null || row.win_count === '' || !Number.isFinite(Number(row.unit_count)) || row.unit_count == null || row.unit_count === '' ? ''
     : ` <span class="pill">(${row.win_count}勝/${row.unit_count}台)</span>`;
   const figure = {

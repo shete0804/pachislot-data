@@ -65,10 +65,14 @@ export function annivCard(days) {
   const tailMax = Math.max(1, ...tails.map((r) => Math.abs(r.avg)));
   const machineRows = machines.map((r) => [nameText(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
   const rest = machineRows.slice(FIRST_MACHINES);
+  // 残り1件以下なら先頭表に全部出す(「残り1件を見る」の<details>を出さない)
+  const allInFirst = rest.length <= 1;
+  const firstRows = allInFirst ? machineRows : machineRows.slice(0, FIRST_MACHINES);
+  const hiddenRows = allInFirst ? [] : rest;
   return card('anniv', 'anniv-machines', TITLE,
-    (part('機種(平均差枚順)', MACHINE_HEAD, machineRows.slice(0, FIRST_MACHINES))
-    + (rest.length
-      ? `<details><summary class="more-button">残り${rest.length}件を見る</summary>${table(MACHINE_HEAD, rest)}</details>` : '')
+    (part('機種(平均差枚順)', MACHINE_HEAD, firstRows)
+    + (hiddenRows.length
+      ? `<details><summary class="more-button">残り${hiddenRows.length}件を見る</summary>${table(MACHINE_HEAD, hiddenRows)}</details>` : '')
     + part('台番号の末尾(平均差枚順)', TAIL_HEAD, tails.map((r) => [
       r.name === 'z' ? 'ゾロ目' : r.name, `${colored(r.avg)}${tailBar(r.avg, tailMax)}`, rateText(r)]))
     || '<p class="state">周年日の機種・末尾のデータがありません</p>'));
