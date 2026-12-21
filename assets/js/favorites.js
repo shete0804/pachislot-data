@@ -33,7 +33,7 @@ export async function fetchFavorites({ strict = false } = {}) {
   try {
     const { rows, userId } = await table();
     const data = unwrap(await rows().select('slug').eq('user_id', userId));
-    const slugs = (Array.isArray(data) ? data : []).map((r) => r && r.slug).filter((s) => typeof s === 'string' && s); // 空の返事・null行・slugなしを混ぜない
+    const slugs = (Array.isArray(data) ? data : []).map((r) => r && r.slug).filter((s, i, a) => typeof s === 'string' && s && a.indexOf(s) === i); // 重複も除く。空の返事・null行・slugなしを混ぜない
     writeCache(slugs);
     return slugs;
   } catch (error) {
@@ -77,7 +77,7 @@ export function favoriteButton(slug, loginUrl) {
   }
   button.addEventListener('click', async () => {
     if (!loggedIn) {
-      location.href = loginUrl;
+      if (loginUrl) location.href = loginUrl; // 行き先が無い時に「undefined」へ飛ばない
       return;
     }
     button.disabled = true;

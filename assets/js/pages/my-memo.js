@@ -77,7 +77,7 @@ function setup(box) {
   const datalist = box.querySelector('datalist');
   const message = box.querySelector('.memo-message');
   let options = new Map(); // 入力欄に入る文字 → 店
-  const label = (s, dup) => (dup ? `${s.name} ${[s.pref, s.ward].filter(Boolean).join(' ')}` : s.name);
+  const label = (s, dup) => (dup ? `${s.name ?? ''} ${[s.pref, s.ward].filter(Boolean).join(' ')}`.trim() : String(s.name ?? '')); // 店名が無くても「undefined」を候補に出さない
   form.elements.store.addEventListener('input', async () => {
     try {
       const found = suggestions(await loadIndex(), form.elements.store.value);
@@ -106,7 +106,7 @@ function setup(box) {
       message.textContent = '行った日を今日までの日付で入れてください'; // 日付が空・未来のとき「保存できない」と誤って知らせない
       return;
     }
-    const ok = addEntry({ date, name: hit ? hit.name : typed, no: hit ? hit.no : null, diff });
+    const ok = addEntry({ date, name: hit ? hit.name : typed, no: hit && hit.no != null ? hit.no : null, diff }); // no が無い店でも undefined を保存しない(集計キーが「nundefined」になる)
     message.textContent = ok ? '記録しました' : '記録できませんでした(この端末では保存できません)';
     if (ok) {
       form.elements.store.value = '';
@@ -117,7 +117,9 @@ function setup(box) {
 }
 
 export function initMemo() {
-  document.getElementById('compare').insertAdjacentHTML('afterend', `<section class="card" id="memo">
+  const anchor = document.getElementById('compare');
+  if (!anchor) return; // 差し込み先が無いページで落ちない
+  anchor.insertAdjacentHTML('afterend', `<section class="card" id="memo">
       <div class="card__band card__band--data">📝 自分の収支メモ（この端末だけ）</div>
       <div class="card__body"></div>
     </section>`);

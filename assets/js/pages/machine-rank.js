@@ -64,6 +64,9 @@ export async function renderRankList(list, ctx) {
     const units = numOrNull(units0);
     const days = numOrNull(days0);
     const wins = numOrNull(wins0);
+    // 勝ちは台日の数。分母 days が実日数で勝ち数より小さいときは、勝率から台日の分母を逆算して勝ち数が分母を超えないようにする
+    const w = wins ?? (rate != null && units != null ? Math.round(rate * units / 100) : null);
+    const den = w != null && days != null && w > days && rate != null && rate > 0 ? Math.max(w, Math.round(w * 100 / rate)) : days;
     return storeCard({
     href: storeHref(no),
     kind: 'data',
@@ -71,7 +74,7 @@ export async function renderRankList(list, ctx) {
     name: storeOf(no)?.name || '該当なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js・他の表と同じ語。仕様書 A-3)
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
-    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${(wins ?? Math.round(rate * units / 100)).toLocaleString('ja-JP')}勝/${days.toLocaleString('ja-JP')}日)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
+    figure: `<div class="card__figure"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
     });
   };

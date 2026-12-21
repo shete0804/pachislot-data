@@ -42,7 +42,7 @@ function showForm() {
 }
 
 function showAccount() {
-  body.innerHTML = `<p class="login-email">${escapeHtml(email)}</p>
+  body.innerHTML = `<p class="login-email" style="overflow-wrap:anywhere">${escapeHtml(email)}</p>
     <p class="data-note">${member ? '有料会員' : '無料会員'}</p>
     <button type="button" class="more-button">ログアウト</button>`;
   body.querySelector('button').addEventListener('click', async () => {
@@ -91,7 +91,7 @@ async function fillNextTargets(box, stores) {
       cell.textContent = '次の狙い目 該当なし';
       return;
     }
-    const names = target.hits.map((h) => h.label).join('・');
+    const names = (target.hits || []).map((h) => h && h.label).filter(Boolean).join('・');
     const head = `次の狙い目 ${target.date.getTime() === today.getTime() ? '今日' : dayLabel(target.date)} ${names}`;
     try {
       const record = await pastRecordFor(member, store, target.primary, () => fetchStoreDays(store.slug), today);
@@ -99,7 +99,7 @@ async function fillNextTargets(box, stores) {
         cell.innerHTML = `${escapeHtml(head)} / ${lockedRecordHtml()}`;
         return;
       }
-      cell.textContent = record.total && Number.isFinite(Number(record.rate))
+      cell.textContent = record.total && Number.isFinite(Number(record.rate)) && Number.isFinite(Number(record.plus))
         ? `${head} / 過去の勝率 ${record.rate}%(${record.plus}勝/${record.total}日)`
         : `${head} / 過去の勝率 該当なし`;
     } catch (error) {
