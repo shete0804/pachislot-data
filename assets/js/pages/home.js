@@ -106,10 +106,8 @@ const onDaynav = (event) => {
   const now = new Date();
   goOffset(Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
 };
-if (daynav) {
-  daynav.addEventListener('click', onDaynav);
-  daynav.addEventListener('change', onDaynav);
-}
+daynav?.addEventListener('click', onDaynav);
+daynav?.addEventListener('change', onDaynav);
 
 function render() {
   const active = renderTabs();
@@ -138,7 +136,7 @@ function render() {
   show(prefSelect.value, dateOf(active));
 }
 
-app.querySelector('.sub-tabs').addEventListener('click', (event) => {
+app.querySelector('.sub-tabs')?.addEventListener('click', (event) => {
   const key = event.target.closest('button')?.dataset.key;
   if (!key || key === currentTab().key) return;
   history.replaceState(null, '', `#${key}`);
