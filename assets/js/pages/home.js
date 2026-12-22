@@ -77,6 +77,7 @@ function renderTabs() {
 
 const daynav = document.getElementById('daynav');
 function renderNav(active) {
+  if (!daynav) return;
   daynav.hidden = active.key === 'calendar';
   if (daynav.hidden) return;
   const pad = (n) => String(n).padStart(2, '0');
@@ -105,8 +106,10 @@ const onDaynav = (event) => {
   const now = new Date();
   goOffset(Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000));
 };
-daynav.addEventListener('click', onDaynav);
-daynav.addEventListener('change', onDaynav);
+if (daynav) {
+  daynav.addEventListener('click', onDaynav);
+  daynav.addEventListener('change', onDaynav);
+}
 
 function render() {
   const active = renderTabs();

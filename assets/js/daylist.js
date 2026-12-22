@@ -263,7 +263,7 @@ function altViewsHtml(alts, pref, date, numbers, sortKey, barMax) {
 
 // list の中身を描く関数を返す。後から呼んだ分が勝つ
 // load で対象の店を読み、heading で見出し、empty で0店のときの文を作る
-const LOAD_TIMEOUT_MS = 15000; // load がこの時間返らなければ「読み込めませんでした」にする
+const LOAD_TIMEOUT_MS = 60000; // load がこの時間返らなければ「読み込めませんでした」にする(api.js は1回12秒×最大4回=約53秒まで粘るので、それより長くする。15秒だと粘っている途中で打ち切っていた)
 
 function storeList(list, { load, heading, empty, after, sortable }) {
   const storeNumbers = Promise.resolve().then(fetchStoreNumbers).catch(() => ({})); // 店番号が取れなくても一覧は出す
@@ -303,7 +303,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた
 
     if (targets.notImported) {
-      list.innerHTML = `<p class="state">${date.getMonth() + 1}/${date.getDate()} は取り込み前</p>`;
+      list.innerHTML = '<p class="state">この日のデータはまだありません</p>';
       return;
     }
     if (!targets.length) {
