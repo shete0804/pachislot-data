@@ -4,6 +4,7 @@ import { BAR_MAX, barHtml, barPeak, diffNumberHtml, lastDateText, moreList, noDa
 import { isAnniversary, lastLabelFor, patternsForDate, matchingPatterns, pastAnniversaryDates, pastPatternDates } from './events.js';
 import { condLabel, dayLabel, escapeHtml, rangeText, signedMai, slashDate, toISODate, winText } from './format.js';
 import { showShare } from './share-image.js';
+import { loadIndex } from './search.js';
 import { findGap, firstDateOf } from './gap.js';
 
 const V2_URL = new URL('../../', import.meta.url);
@@ -41,8 +42,12 @@ export function loadClosedSlugs() {
 }
 
 async function fetchOpenStores(pref) {
-  const [stores, closed] = await Promise.all([fetchStores(pref), loadClosedSlugs()]);
-  return stores.filter((s) => !closed.has(s.slug));
+  const [stores, closed, numbers, index] = await Promise.all([
+    fetchStores(pref), loadClosedSlugs(), fetchStoreNumbers().catch(() => ({})), loadIndex().catch(() => ({ stores: [] })),
+  ]);
+  // 店名の下の「区」: DB の ward が空の店は、検索辞書の市区で補う(ランキングと同じ。10枚中4枚しか出ない不具合の対策)
+  const wards = new Map((index.stores || []).map((s) => [s.no, s.ward]));
+  return stores.filter((s) => !closed.has(s.slug)).map((s) => (s.ward ? s : { ...s, ward: wards.get(numbers[s.slug]) || '' }));
 }
 
 // 条件(rowCond)ごと、周年は別の組に分ける
