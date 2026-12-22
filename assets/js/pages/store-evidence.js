@@ -42,11 +42,13 @@ const name = (label) => (label === ANNIV ? '周年日' : label);
 function ordered(items, store) {
   return items.filter((item) => item != null && typeof item === 'object') // null・不正な行で落ちない
     .map((item) => { const l = item.label ?? item[0]; return { item, next: nextDate(l == null ? '' : String(l), store) }; })
-    .sort((a, b) => { const x = a.next?.getTime() ?? Infinity; const y = b.next?.getTime() ?? Infinity; return x === y ? 0 : x < y ? -1 : 1; }); // 日付なし同士の Infinity - Infinity(NaN)で並びが不定にならない
+    .sort((a, b) => { const x = a.next?.getTime() ?? Infinity; const y = b.next?.getTime() ?? Infinity; if (x !== y) return x < y ? -1 : 1; const isA = (o) => (o.item.label ?? o.item[0]) === ANNIV; return (isA(b) ? 1 : 0) - (isA(a) ? 1 : 0); }); // 同じ日なら周年を先に(上の説明どおり) // 日付なし同士の Infinity - Infinity(NaN)で並びが不定にならない
 }
 
+// 利用者の決まり: 先の日付は次の月までしか出さない(来月末より先の「次は…」は書かない。並び順には使う)
+const withinNextMonth = (d, from = new Date()) => d instanceof Date && d.getTime() <= new Date(from.getFullYear(), from.getMonth() + 2, 0, 23, 59, 59).getTime();
 const heading = (label, next, tail = '') => `<h3 class="data-sub">${nameText(name(label))}${ // 対象名が欠けても見出しを空欄にしない(仕様書 A-3)
-  next ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
+  next && withinNextMonth(next) ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
 const base = (v) => (v == null ? '該当なし' : colored(v));
 // 見出しの「過去n回」。回数が欠けても「過去undefined回」にしない
 const pastTimes = (n) => (n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? '該当なし' : `過去${Number(n)}回`);

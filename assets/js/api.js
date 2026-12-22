@@ -13,10 +13,10 @@ async function select(table, params, token) {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${new URLSearchParams(params)}`;
   const headers = { apikey: SUPABASE_KEY };
   if (token) headers.Authorization = `Bearer ${token}`;
-  // 時間切れ20秒。5xx・時間切れ・通信失敗は最大3回まで再試行(待ちは 800ms, 1600ms, 2400ms)。4xx は即投げる
+  // 時間切れ12秒(daylist.js の15秒の取り直しの前に止めて、古い通信を残さない)。5xx・時間切れ・通信失敗は最大3回まで再試行(待ちは 800ms, 1600ms, 2400ms)。4xx は即投げる
   for (let attempt = 0; ; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(url, { headers, signal: controller.signal });
       if (!res.ok) {

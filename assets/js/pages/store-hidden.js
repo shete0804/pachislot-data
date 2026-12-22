@@ -48,9 +48,9 @@ export function lockedHiddenCard(counts) {
 
 // 会員の表示。full = member_out/hidden/<店番号>.json(upload_member_report.py)
 export function hiddenCard(full) {
-  if (!full?.hidden?.length) return '';
-  const registered = full.registered?.length
-    ? `<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.filter(Boolean).map((r) => row(r)))}` : '';
+  if (!Array.isArray(full?.hidden) || !full.hidden.filter(Boolean).length) return ''; // 中身が null だけの配列で、見出しだけ・空の表を出さない
+  const registered = Array.isArray(full.registered) && full.registered.filter(Boolean).length
+    ?`<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.filter(Boolean).map((r) => row(r)))}` : '';
   return card('event', 'hidden-days', TITLE,
     `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.filter(Boolean).map((r) => hiddenRow(r)))}${registered}`
     + `<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);

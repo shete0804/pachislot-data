@@ -272,18 +272,32 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     const mine = ++seq;
     list.innerHTML = '<p class="state">読み込み中…</p>';
     let targets;
-    let timer;
+    // 時間切れ(通信が遅い)のときだけ、画面に出す前に1回自動で取り直す
+    const attemptLoad = async () => {
+      let timer;
+      try {
+        const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('load timeout')), LOAD_TIMEOUT_MS); });
+        return await Promise.race([load(pref, date), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    let autoRetried = false;
     try {
-      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('load timeout')), LOAD_TIMEOUT_MS); });
-      targets = await Promise.race([load(pref, date), timeout]);
+      try {
+        targets = await attemptLoad();
+      } catch (error) {
+        if (error.message !== 'load timeout' || mine !== seq || autoRetried) throw error;
+        autoRetried = true;
+        console.warn('load timeout: 1回だけ自動で取り直す');
+        targets = await attemptLoad();
+      }
     } catch (error) {
       console.error(error);
       if (mine !== seq) return;
       list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
-      document.getElementById('retry').addEventListener('click', () => render(pref, date));
+      list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
       return;
-    } finally {
-      clearTimeout(timer);
     }
     const numbers = await storeNumbers;
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた

@@ -7,7 +7,7 @@ import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
 let dayAvg = {}; // 毎月N日・Nのつく日の平均差枚(読めるまでは空=名前だけ)
-loadDayAvg('東京都').then((v) => { dayAvg = v || {}; });
+loadDayAvg('東京都').then((v) => { dayAvg = v || {}; }).catch(() => { dayAvg = {}; }); // 読めない時は名前だけ(未処理の失敗を出さない)
 import { card, colored, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
 
 const FREE_DAYS = 30;
@@ -42,19 +42,22 @@ function mergeSameMachine(rows) {
     const byDate = out.get(key)[1];
     list.forEach((d) => {
       const hit = byDate.find((x) => x[0] === d[0]);
-      if (hit) { for (let i = 1; i < 4; i += 1) hit[i] = (Number(hit[i]) || 0) + (Number(d[i]) || 0); } else byDate.push([...d]);
+      const has = (v) => v != null && v !== '' && Number.isFinite(Number(v)); // 両方とも値が無い所は 0 にせず欠けのまま(画面は「該当なし」)
+      if (hit) { for (let i = 1; i < 4; i += 1) hit[i] = has(hit[i]) || has(d[i]) ? (has(hit[i]) ? Number(hit[i]) : 0) + (has(d[i]) ? Number(d[i]) : 0) : hit[i]; } else byDate.push([...d]);
     });
   });
   return [...out.values()];
 }
 
-async function fetchJson(dir, number) {
+// 通信の一時的な失敗(通信エラー・500番台)は1回だけ読み直す。404(そのファイルが無い)は読み直さない
+async function fetchJson(dir, number, retry = 1) {
   try {
     const response = await fetch(new URL(`../../${dir}/${number}.json`, import.meta.url));
-    return response.ok ? await response.json() : null;
+    if (!response.ok) return response.status >= 500 && retry > 0 ? fetchJson(dir, number, retry - 1) : null;
+    return await response.json();
   } catch (error) {
     console.error(error);
-    return null;
+    return retry > 0 ? fetchJson(dir, number, retry - 1) : null;
   }
 }
 
@@ -90,8 +93,20 @@ export function kishuMonthCard(free, full = null, series = {}) {
   const data = full ? full.month : free;
   // 仕様書 2026-12-15: 総差枚ではなく平均差枚。平均差枚の高い順に並べ、数でない値は最後にする
   const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
-  const rows = (data?.rows || []).filter(Array.isArray).sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline((series || {})[machine] || []),
+  // 同じ機種の別表記(スロットバラエティー等)は1つにまとめる(機種の総合・ランキングと同じ)。平均は台数で重みづけ
+  const merged = new Map();
+  (data?.rows || []).filter(Array.isArray).forEach((r) => {
+    const key = canonName(r[0]);
+    const prev = merged.get(key);
+    if (!prev) { merged.set(key, [...r.slice(0, 1).map(() => key), ...r.slice(1)]); return; }
+    const u1 = Number(prev[5]); const u2 = Number(r[5]);
+    if (!(u1 > 0) || !(u2 > 0)) return; // 台数が読めない時は足さない(平均を崩さない)
+    const okV = (v) => v != null && v !== '' && Number.isFinite(Number(v)); // null は Number(null)=0 で数に見えるので、欠けは 0 として混ぜず「該当なし」のままにする
+    const mix = (i) => (okV(prev[i]) && okV(r[i]) ? (Number(prev[i]) * u1 + Number(r[i]) * u2) / (u1 + u2) : okV(prev[i]) ? prev[i] : r[i]); // 片方だけ読めるときはそちらを使う(先に来た行が欠けていても「該当なし」にしない)
+    prev[1] = (Number(prev[1]) || 0) + (Number(r[1]) || 0); prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
+  });
+  const rows = [...merged.values()].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
+    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
@@ -112,11 +127,13 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   const since = period === 'all' ? '' : sinceOf(period); // 「直近N日」は今日を含めてちょうどN日(T1015。daysAgo だと N+1 日になる)
   const list = rows.filter(Array.isArray).map(([name, days]) => { // 行そのものが欠けても(null)落ちない
     const hit = (Array.isArray(days) ? days : []).filter((d) => Array.isArray(d) && /^\d{4}-\d{2}-\d{2}/.test(String(d[0] ?? '')) && d[0] >= since && (rateWeekday === '' || weekdayOf(d[0]) === Number(rateWeekday)) && digitOk(d[0]));
+    const fin = (v) => v != null && v !== '' && Number.isFinite(Number(v));
     const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0); // 欠けた値(undefined)で NaN にしない
+    const sumWith = (i) => hit.filter((d) => fin(d[i]) && fin(d[3]) && Number(d[3]) > 0).reduce((s, d) => [s[0] + Number(d[i]), s[1] + Number(d[3])], [0, 0]); // 差枚やGが欠けた日の台数を割る数に入れない(平均が薄まらない)
     const units = sum(3);
-    const trail = [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((d) => (Number(d[3]) > 0 ? (Number(d[1]) || 0) / Number(d[3]) : NaN));
-    return hit.length && units ? { name, units, days: hit.length, trail, per: Math.round(sum(1) / units), g: Math.round(sum(2) / units) } : null;
-  }).filter(Boolean).sort((a, b) => b.per - a.per);
+    const trail = [...hit].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((d) => (fin(d[1]) && fin(d[3]) && Number(d[3]) > 0 ? Number(d[1]) / Number(d[3]) : NaN)); // 差枚が欠けた日を0として線に混ぜない(平均は欠けた日を除いているので推移もそろえる)
+    return hit.length && units ? { name, units, days: hit.length, trail, per: sumWith(1)[1] ? Math.round(sumWith(1)[0] / sumWith(1)[1]) : null, g: sumWith(2)[1] ? Math.round(sumWith(2)[0] / sumWith(2)[1]) : null } : null;
+  }).filter(Boolean).sort((a, b) => ((a.per === null) - (b.per === null)) || (a.per !== null && b.per !== null ? b.per - a.per : 0)); // 平均なしは最後
   // 利用者の決まり: 同じ数字(平均差枚)を棒と文字で2回載せない。文字だけにした
   const body = list.length
     ? `<h3 class="data-sub">平均差枚順（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
@@ -173,10 +190,12 @@ function memberMachine([name, daysIn], period) {
   const rate = (diff, g) => (n(g) > 0 && Number.isFinite(n(diff)) ? Math.round(((n(g) * 3 + n(diff)) / (n(g) * 3)) * 1000) / 10 : null);
   const avgG = (g, units) => (n(units) > 0 && Number.isFinite(n(g)) ? Math.round(n(g) / n(units)) : null);
   const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0);
+  const both = hit.filter((d) => n(d[1]) === n(d[1]) && n(d[2]) === n(d[2]));
+  const sumBoth = (i) => both.reduce((s, d) => s + Number(d[i]), 0);
   return {
     name,
     units: sum(3),
-    total: [rate(sum(1), sum(2)), avgG(sum(2), sum(3))],
+    total: [rate(sumBoth(1), sumBoth(2)), avgG(sum(2), sum(3))], // 出率は差枚とGが両方ある日だけで計算(片方が欠けた日を0として混ぜない)
     // 見出しの「日付の新しい順」どおりに並べる(元データの並びに頼らない)
     days: [...hit].sort((a, b) => (String(a[0]) < String(b[0]) ? 1 : String(a[0]) > String(b[0]) ? -1 : 0))
       .map(([date, diff, g, units]) => [date, rate(diff, g), avgG(g, units), units]),
