@@ -286,7 +286,7 @@ export async function fetchTop3Stores() {
 
 // 店×日の台番ごとのデータ(その日の成績。2026-12-09 A案で無料)。Storage の公開バケット kishu の
 // kishu/<店キー>/<ISO週>.json.gz(店キー = "s" + SHA-1(店名)の先頭16桁。kishu_upload.py の store_key と同じ)。
-// 置き場がまだ非公開などで読めないときは null(画面は「データがありません」を出す)
+// その日のデータが無い(ファイルが無い・日が無い)ときは [](画面は「データなし」)、通信・解凍・JSON の失敗は null(画面は「読み込めませんでした」)
 const isoWeek = (iso) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); // その週の木曜
@@ -301,9 +301,16 @@ export async function fetchDayUnits(slug, date) {
   try {
     const url = `${SUPABASE_URL}/storage/v1/object/public/kishu/${await storeKey(slug)}/${isoWeek(date)}.json.gz`;
     const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
-    if (!res.ok) return null;
+    // その週のファイルが無い = その日の台番データが未登録(「読み込めませんでした」にしない)。
+    // Storage は無いファイルに HTTP 404 ではなく 400 + 本文 {"statusCode":"404"} を返す(実測 2026-12-22)ので両方を見る
+    if (res.status === 404) return [];
+    if (res.status === 400) {
+      const body = await res.json().catch(() => null);
+      return body && String(body.statusCode) === '404' ? [] : null;
+    }
+    if (!res.ok) return null; // 通信・サーバーの失敗
     const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
-    return JSON.parse(text).days?.[date]?.units || null;
+    return JSON.parse(text).days?.[date]?.units || []; // ファイルにその日が無ければ空
   } catch (error) {
     console.warn(error);
     return null;

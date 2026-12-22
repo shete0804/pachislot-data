@@ -4,7 +4,9 @@ import { escapeHtml } from '../format.js';
 import { average, card, colored, table } from './store-parts.js';
 
 // 日別ページの表の共通の見た目(375px で横にはみ出さない)。機種別・台番別・末尾別で同じにする
-export const TABLE_WRAP_STYLE = 'font-size:12px;overflow-wrap:anywhere';
+export const TABLE_WRAP_STYLE = 'font-size:12px;overflow-x:auto';
+// 機種名の欄だけ最小幅を付け、1文字ずつの縦書きにならないようにする。札(ページを開く)は機種名の下に置き、台数に重ならない
+const LINK_STYLE = 'flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-width:7em;overflow-wrap:normal;word-break:normal';
 export const MACHINE_HEAD =['機種', '台数', '平均差枚', '勝率', '平均G'];
 
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
@@ -45,8 +47,8 @@ export function machineCard(units, number = '') {
     m.machine == null || m.machine === '' // 機種名が欠けた行は、空欄・「?m=undefined」のリンクにせず「該当なし」の文字だけ(他の表と同じ)
       ? '該当なし'
       : number
-        ? `<a class="tap-link" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
-        : `<button type="button" class="tap-link" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
+        ? `<a class="tap-link" style="${LINK_STYLE}" href="../s/${number}/?m=${encodeURIComponent(m.machine)}">${escapeHtml(m.machine)}</a>`
+        : `<button type="button" class="tap-link" style="${LINK_STYLE}" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`,
     `${m.count}台`,
     m.avgDiff == null ? '該当なし' : `${colored(m.avgDiff)}${bar(m.avgDiff)}`,
     m.units && Number.isFinite(Number(m.wins)) ? `${Math.round((100 * m.wins) / m.units)}%<small>(${m.wins}勝/${m.units}台)</small>` : '該当なし',

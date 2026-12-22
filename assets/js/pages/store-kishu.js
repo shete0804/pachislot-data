@@ -129,7 +129,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
 
 const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
 // 文字の数("1200")や空文字でも落ちない・「0.0%」「0G」にしない
-const rateText = (rate) => (rate == null || rate === '' || !Number.isFinite(Number(rate))) ? '該当なし' : `<span class="${Number(rate) >= 100 ? 'plus' : 'minus'}">${Number(rate).toFixed(1)}%</span>`;
+const rateText = (rate) => (rate == null || rate === '' || !Number.isFinite(Number(rate))) ? '該当なし' : `<span class="${Number(Number(rate).toFixed(1)) >= 100 ? 'plus' : 'minus'}">${Number(rate).toFixed(1)}%</span>`; // 表示が「100.0%」なのに赤にならないよう、表示と同じ丸めで色を決める
 const gText = (g) => (g != null && g !== '' && Number.isFinite(Number(g)) ? `${Number(g).toLocaleString('ja-JP')}G` : '該当なし');
 
 function rateBody(machine, rank) {

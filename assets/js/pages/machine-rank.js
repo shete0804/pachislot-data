@@ -66,7 +66,8 @@ export async function renderRankList(list, ctx) {
     const wins = numOrNull(wins0);
     // 勝ちは台日の数。分母 days が実日数で勝ち数より小さいときは、勝率から台日の分母を逆算して勝ち数が分母を超えないようにする
     const w = wins ?? (rate != null && units != null ? Math.round(rate * units / 100) : null);
-    const den = w != null && days != null && w > days && rate != null && rate > 0 ? Math.max(w, Math.round(w * 100 / rate)) : (w != null && days != null ? Math.max(w, days) : days);
+    // 勝率と合う分母にする(勝ち÷分母 が表示の勝率%と一致する。days が実日数のままだと 20勝/28 で71% になり 36% と合わない)
+    const den = w != null && rate != null && rate > 0 ? Math.max(w, Math.round(w * 100 / rate)) : (w != null && days != null ? Math.max(w, days) : days);
     return storeCard({
     href: storeHref(no),
     kind: 'data',
@@ -74,7 +75,7 @@ export async function renderRankList(list, ctx) {
     name: storeOf(no)?.name || '該当なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js・他の表と同じ語。仕様書 A-3)
     area: storeOf(no)?.ward || '',
     // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
-    figure: `<div class="card__figure" style="overflow-wrap:anywhere;min-width:0"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
+    figure: `<div class="card__figure" style="overflow-wrap:anywhere;min-width:0"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日</span><span class="rank-rate-sample">)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
     });
   };
@@ -83,10 +84,15 @@ export async function renderRankList(list, ctx) {
   list.style.overflowWrap = 'anywhere'; // 375pxで長い機種名・店名が枠からはみ出さない(会員の全順位の一覧にも効く)
   // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
-  list.innerHTML = `<h2 class="list-title" style="overflow-wrap:anywhere;min-width:0">${escapeHtml(name)}の強い店</h2>
+  // k/ ページ(showPageLink なし)は h1 が同じ文言なので h2 を出さない。ページに同じ文字の見出しが既にある時も出さない
+  const headText = `${name}の強い店`;
+  const dupHead = [...document.querySelectorAll('h1,h2,h3')].some((h) => !list.contains(h) && h.textContent.trim() === headText);
+  list.innerHTML = `${ctx.showPageLink && !dupHead ? `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>` : ''}
     <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ</a>` : ''}`;
+  const h2 = list.querySelector('h2.list-title');
+  if (h2) { h2.style.overflowWrap = 'anywhere'; h2.style.minWidth = '0'; }
   // kishuFree5: 上位5店(MACHINE_FREE)は無料で出し、6店目以降は会員のみ(非会員には鍵 paywallBox)
   if (full) {
     moreList(list, full.map((row, i) => [row, i]), ([row, i]) => card(row, i));
