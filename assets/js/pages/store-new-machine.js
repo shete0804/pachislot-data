@@ -20,7 +20,7 @@ export async function fetchNewMachineCount(number) {
 // 会員でない人の表示。機種数は本当の値、機種名と数字はダミー
 export function lockedNewMachineCard(counts) {
   const [raw] = Array.isArray(counts) ? counts : [0];
-  const count = Number(raw);
+  const count = Math.floor(Number(raw)); // 2.5 のような小数でも「2.5機種」と出さない(店の特定日タブの件数と同じ)
   if (!Number.isFinite(count) || !(count > 0)) return ''; // 数でない値(文字・null)は「NaN機種」にせず出さない
   const dummy = [1, 2, 3].map(() => [locked('██████████', '', ''), locked('██/██', '', ''), locked('-███', '枚', 'minus'), locked('██', '%', '')]);
   return card('data', 'new-machines', TITLE,
@@ -45,7 +45,7 @@ export function newMachineCard(full) {
     `${mai(m.avg)}<small>店平均 ${(m.storeAvg == null || m.storeAvg === '' || !Number.isFinite(Number(m.storeAvg))) ? '該当なし' : signedMai(m.storeAvg)}</small>`,
     `${rateWith(m.win, m.winCount, m.unitDays)}<small>店平均 ${rateWith(m.storeWin, m.storeWinCount, m.storeUnitDays)}</small>`,
   ]);
-  const more = Number(full.count) > full.list.length ? `<p class="state">ほか${full.count - full.list.length}機種</p>` : '';
+  const more = Math.floor(Number(full.count)) > full.list.length ? `<p class="state">ほか${Math.floor(Number(full.count)) - full.list.length}機種</p>` : ''; // 文字や小数の件数でも整数で出す
   const asof = md(full.asof); // 日付が読めないとき「(該当なしまで…」にしない(日付の部分だけ省く)
   return card('data', 'new-machines', `${TITLE}(${asof === '該当なし' ? '' : `${asof}まで・`}導入が新しい順)`,
     table(['機種', '導入日', '導入後の平均差枚', '勝率'], rows) + more);
