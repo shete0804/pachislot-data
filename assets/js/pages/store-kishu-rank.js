@@ -5,7 +5,7 @@ import { escapeHtml, signedMai, NO_DATA } from '../format.js';
 import { canonName } from './store-kishu.js';
 
 const DAYS = 180;
-const DASH = '—'; // 数値が無いときの空欄表示
+const DASH = NO_DATA; // 数値が無いときは「該当なし」(他の表と同じ)
 const numText = (v, unit) => (Number.isFinite(v) ? `${v.toLocaleString('ja-JP')}${unit}` : DASH); // NaN・undefined・null は —
 const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' || (typeof v === 'string' && v.trim() === '') || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -20,7 +20,7 @@ export function kishuRankRows(rows, today = new Date()) {
     const v = r ? num(r.diff) : null;
     if (!hit || v === null) continue;
     const t = new Date(Number(hit[1]), Number(hit[2]) - 1, Number(hit[3])).getTime();
-    if (t < from || t >= to) continue;
+    if (!(t >= from && t < to)) continue; // 日付が読めない(NaN)行は「t < from」も「t >= to」も偽になって通ってしまうので、範囲に入るものだけ数える
     const key = canonName(r.machine); // 同じ機種の別表記(スロットバラエティー等)は1つにまとめる(機種の総合と同じ)
     const a = by.get(key) || { machine: key, sum: 0, days: 0, wins: 0, gs: 0, gn: 0, us: 0, un: 0 };
     const g = num(r.g); if (g !== null && g > 0) { a.gs += g; a.gn += 1; } // 平均G(任意の列 g)。ある日だけで平均する(T2336: 仕様の「平均G」)
@@ -44,7 +44,7 @@ export function renderKishuRank(el, rows, today) {
         + `<span class="rank-no" data-rank-no="${i + 1}" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
         + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
         + `<span class="num${cls}">平均${Number.isFinite(x.avg) ? escapeHtml(signedMai(Math.round(x.avg))) : DASH}</span>`
-        + `<span class="muted">平均${x.g === null ? '—' : `${x.g.toLocaleString('ja-JP')}G`}</span>`
+        + `<span class="muted">平均${x.g === null ? NO_DATA : `${x.g.toLocaleString('ja-JP')}G`}</span>`
         + `<span class="muted">${numText(x.units, '台')}</span>`
         + `<span class="muted">${numText(x.rate, '%')}<small>(${x.wins}勝/${x.days}日)</small></span></li>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」の書き方
     }).join('')}</ol><p class="muted"><small>平均差枚の高い順 (${Math.max(...list.map((x) => x.days)) < DAYS ? `${Math.max(...list.map((x) => x.days))}日分` : `直近${DAYS}日`})</small></p>`; // 仕様書 A-7: 実際の日数が180日に足りないときは実際の日数を書く // 並び順の下に集計範囲を小さく書く(利用者の決まり)

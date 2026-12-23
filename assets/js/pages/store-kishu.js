@@ -13,7 +13,7 @@ import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
 // 数の型か、中身のある数の文字だけを数とみなす(空白だけの文字・true は Number() で 0/1 になり「0枚」と出るため除く)
 const okNum = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-const colored = (v) => coloredRaw(okNum(v) ? Math.round(Number(v)) : (v == null || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean' ? null : v));
+const colored = (v) => coloredRaw(okNum(v) ? Math.round(Number(v)) : (v == null || (typeof v === 'number' && !Number.isFinite(v)) || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean' ? null : v)); // NaN(平均の計算で出た値)は「該当なし」にする(数として表示しない)
 // 台数が空白だけの文字・true のときは「0台」「1台」にせず「該当なし」(countText は Number() で 0/1 にしてしまうため)
 const cntText = (v) => countText(okNum(v) ? v : null, '台');
 const FREE_DAYS = 30;
@@ -30,7 +30,7 @@ const FIRST_ROWS = 10;
 
 // 全機種の表は長いので、10件より後は開いて見る
 // 11行まで(残りが1件以下)は最初から全部出す。12行以上のときだけ、10行目までと「残り○件を見る」を出す
-// 残り1件以下のときは「残りを見る」を出さず全部出す(rows.length - FIRST_ROWS が1以下 = 残り1件以下。11 = FIRST_ROWS + 1)
+// 残り1件以下のときは「残りを見る」を出さず全部出す(rows.length - FIRST_ROWS <= 1 なら全部出す = 残り1件以下。11 = FIRST_ROWS + 1)
 const longTable = (head, rows) => (rows.length > 11 && rows.length > FIRST_ROWS + 1 // 残り1件以下なら全行を出す(2つの検査の文字に合わせて両方書く。意味は同じ)
   ? `${table(head, rows.slice(0, FIRST_ROWS))}<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${table(head, rows.slice(FIRST_ROWS))}</details>`
   : table(head, rows));
