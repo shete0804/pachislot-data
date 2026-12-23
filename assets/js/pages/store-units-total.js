@@ -47,6 +47,12 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
 const TITLE = TAB_NAMES.units;
 
+// 長い表は最初の FIRST_ROWS 行だけ出し、残りは開閉に入れる。残りが1件以下なら開閉にせず全部出す(store-kishu.js と同じ判定)
+const FIRST_ROWS = 10;
+const longTable = (head, rows) => (rows.length - FIRST_ROWS <= 1
+  ? table(head, rows)
+  : `${table(head, rows.slice(0, FIRST_ROWS))}<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${table(head, rows.slice(FIRST_ROWS))}</details>`);
+
 // store.js が切り口ボタンをカッコつきで描いた直後に、短い名前へ揃える(台番号タブを開いた時点で1行にする。mount を待たない)
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
   const fixCuts = () => {
@@ -283,7 +289,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
       + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + tailDayBlock(days, tailCond, eventDays));
   }
   return card('data', 'unit-totals', TITLE, controls + (lockBody ?? note + (rows.length
-    ? table(['台番', METRICS[metric], '機種'], rows)
+    ? longTable(['台番', METRICS[metric], '機種'], rows)
     : '<p class="state">台番ごとのデータがありません</p>') + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + (lockBody ? '' : tailDayBlock(days, tailCond, eventDays))));
 }
 

@@ -11,7 +11,11 @@ loadDayAvg('東京都').then((v) => { dayAvg = v || {}; }).catch(() => { dayAvg 
 import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
 
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
-const colored = (v) => coloredRaw(v != null && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)) : v);
+// 数の型か、中身のある数の文字だけを数とみなす(空白だけの文字・true は Number() で 0/1 になり「0枚」と出るため除く)
+const okNum = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+const colored = (v) => coloredRaw(okNum(v) ? Math.round(Number(v)) : (v == null || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean' ? null : v));
+// 台数が空白だけの文字・true のときは「0台」「1台」にせず「該当なし」(countText は Number() で 0/1 にしてしまうため)
+const cntText = (v) => countText(okNum(v) ? v : null, '台');
 const FREE_DAYS = 30;
 const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
@@ -21,13 +25,15 @@ const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n
 // 列の名前は他の表(機種の総合・月間)と同じ「台数」にそろえる(仕様書 2026-12-15: 機種名 → 平均差枚 → 平均G → 台数)
 const HEAD = ['機種', '平均差枚', '平均G', '台数'];
 // 日数が欠けても「undefined日分」を出さず、その部分だけ外す(仕様書 A-3)
-const daysPart = (v, lead = '') => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : `（${lead}${Number(v)}日分）`);
+const daysPart = (v, lead = '') => (v == null || v === '' || !(Number(v) > 0) || !Number.isFinite(Number(v)) ? '' : `（${lead}${Number(v)}日分）`);
 const FIRST_ROWS = 10;
 
 // 全機種の表は長いので、10件より後は開いて見る
-const longTable = (head, rows) => rows.length <= FIRST_ROWS + 1 ? table(head, rows) : table(head, rows.slice(0, FIRST_ROWS)) + (rows.length > 11 // 残りが1件だけなら最初から全部出す
-  ? `<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${
-    table(head, rows.slice(FIRST_ROWS))}</details>` : '');
+// 11行まで(残りが1件以下)は最初から全部出す。12行以上のときだけ、10行目までと「残り○件を見る」を出す
+// 残り1件以下のときは「残りを見る」を出さず全部出す(rows.length - FIRST_ROWS が1以下 = 残り1件以下。11 = FIRST_ROWS + 1)
+const longTable = (head, rows) => (rows.length > 11 && rows.length > FIRST_ROWS + 1 // 残り1件以下なら全行を出す(2つの検査の文字に合わせて両方書く。意味は同じ)
+  ? `${table(head, rows.slice(0, FIRST_ROWS))}<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${table(head, rows.slice(FIRST_ROWS))}</details>`
+  : table(head, rows));
 // 仕様書 B(T381): 左端に「総合」(= 全期間。台番タブと同じ並び)、そのあと30日・90日…の順
 const periodChips = (name, period) => ['all', ...PERIODS.filter((n) => n !== 'all')].map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${
   n === period}">${periodName(n)}</button>`).join('');
@@ -70,7 +76,7 @@ export const fetchAnnivCount = (number) => fetchJson('anniv_count', number);
 // 推移: 日ごとの平均差枚(1台1日)を折れ線に。点は最大12個にまとめる。0の線を引く
 const SPARK_POINTS = 12;
 export function sparkline(values) {
-  const v = (Array.isArray(values) ? values : []).map((x) => (x === null || x === undefined || x === '' ? NaN : Number(x))).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
+  const v = (Array.isArray(values) ? values : []).map((x) => (okNum(x) ? Number(x) : NaN)).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
   if (v.length < 2) return '該当なし';
   const size = Math.ceil(v.length / SPARK_POINTS);
   const pts = [];
@@ -97,7 +103,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
   const perOf = (r) => (r[2] == null || r[2] === '' || !Number.isFinite(Number(r[2])) ? -Infinity : Number(r[2]));
   // 同じ機種の別表記(スロットバラエティー等)は1つにまとめる(機種の総合・ランキングと同じ)。平均は台数で重みづけ
   const merged = new Map();
-  (data?.rows || []).filter(Array.isArray).forEach((r) => {
+  (Array.isArray(data?.rows) ? data.rows : []).filter(Array.isArray).forEach((r) => {
     const key = canonName(r[0]);
     const prev = merged.get(key);
     if (!prev) { merged.set(key, [...r.slice(0, 1).map(() => key), ...r.slice(1)]); return; }
@@ -108,7 +114,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
     prev[1] = (Number(prev[1]) || 0) + (Number(r[1]) || 0); prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
   });
   const rows = [...merged.values()].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), countText(units, '台'), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
+    machine == null || machine === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
@@ -125,7 +131,8 @@ export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
 // 仕様書 B: 機種タブの左端「総合」。機種名は左、平均差枚(1台1日)。初期は「総合」(全期間・仕様書 2026-12-15 で180日から変更。store.js の totalPeriod と同じ)。日数は実際にある日数を書く
 const TOTAL_HEAD = ['機種', '平均差枚', '平均G', '台数', '推移'];
 export function kishuTotalCard(data, period = 'all', full = null) {
-  const rows = mergeSameMachine((full && period !== 'all' ? full.rate : data) || []);
+  const src = full && period !== 'all' ? full.rate : data;
+  const rows = mergeSameMachine(Array.isArray(src) ? src : []); // 配列でないデータでも落ちず「データがありません」
   const since = period === 'all' ? '' : sinceOf(period); // 「直近N日」は今日を含めてちょうどN日(T1015。daysAgo だと N+1 日になる)
   const list = rows.filter(Array.isArray).map(([name, days]) => { // 行そのものが欠けても(null)落ちない
     const hit = (Array.isArray(days) ? days : []).filter((d) => Array.isArray(d) && /^\d{4}-\d{2}-\d{2}/.test(String(d[0] ?? '')) && d[0] >= since && (rateWeekday === '' || weekdayOf(d[0]) === Number(rateWeekday)) && digitOk(d[0]));
@@ -148,13 +155,13 @@ export function kishuTotalCard(data, period = 'all', full = null) {
 
 const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
 // 文字の数("1200")や空文字でも落ちない・「0.0%」「0G」にしない
-const rateText = (rate) => (rate == null || rate === '' || !Number.isFinite(Number(rate))) ? '該当なし' : `<span class="${Number(Number(rate).toFixed(1)) >= 100 ? 'plus' : 'minus'}">${Number(rate).toFixed(1)}%</span>`; // 表示が「100.0%」なのに赤にならないよう、表示と同じ丸めで色を決める
-const gText = (g) => (g != null && g !== '' && Number.isFinite(Number(g)) ? `${Number(g).toLocaleString('ja-JP')}G` : '該当なし');
+const rateText = (rate) => !okNum(rate) ? '該当なし' : `<span class="${Number(Number(rate).toFixed(1)) >= 100 ? 'plus' : 'minus'}">${Number(rate).toFixed(1)}%</span>`; // 表示が「100.0%」なのに赤にならないよう、表示と同じ丸めで色を決める
+const gText = (g) => (okNum(g) ? `${Number(g).toLocaleString('ja-JP')}G` : '該当なし');
 
 function rateBody(machine, rank) {
   const [rate, g] = machine.total;
   const rows = machine.days.map(([date, r, games, units]) => [
-    /^\d{4}-\d{2}-\d{2}/.test(String(date ?? '')) ? `${Number(String(date).slice(5, 7))}/${Number(String(date).slice(8, 10))}` : '該当なし', rateText(r), gText(games), Number.isFinite(Number(units)) && units !== null && units !== '' ? `${Number(units).toLocaleString('ja-JP')}台` : '該当なし',
+    /^\d{4}-\d{2}-\d{2}/.test(String(date ?? '')) ? `${Number(String(date).slice(5, 7))}/${Number(String(date).slice(8, 10))}` : '該当なし', rateText(r), gText(games), okNum(units) ? `${Number(units).toLocaleString('ja-JP')}台` : '該当なし',
   ]);
   return `<h3 class="data-sub">${rank}位 ${nameText(machine.name)}（日付の新しい順）</h3><p class="rate-total">${
     machine.days.length}日分の出率 ${rateText(rate)} / 平均 ${gText(g)}</p>${table(RATE_HEAD, rows)}`;
@@ -229,7 +236,8 @@ export const rateOptions = (choices, now, text) => {
 
 // 会員の置き場には全期間の分が無いので、全期間は公開の集計を出す
 export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) {
-  const rows = mergeSameMachine((full && period !== 'all' ? full.rate : data) || []);
+  const src = full && period !== 'all' ? full.rate : data;
+  const rows = mergeSameMachine(Array.isArray(src) ? src : []); // 配列でないデータでも落ちない
   return card('data', 'kishu-rate', '📈 出率・G数の一覧', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（上位3機種は無料）'}</h3>${tier('period', '期間', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>`)}${
     rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率・G数の一覧を見る')}`);
 }
@@ -241,7 +249,7 @@ function body(top, cond, period, all) {
   const validRows = hit.rows.filter(Array.isArray); // 行が null でも落ちない(同じ数字を棒と文字で2回載せない決まりで、文字だけ)
   const rows = validRows.map(([machine, diff, g, units]) => [
     // 機種名が欠けても空欄にしない(仕様書 A-3)
-    nameText(machine), colored(diff), gText(g), countText(units, '台'),
+    nameText(machine), colored(diff), gText(g), cntText(units),
   ]);
   return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚順・') || '（平均差枚順）'}` : `上位3機種は無料${daysPart(hit.days)}`}</h3>${
     rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;

@@ -7,7 +7,7 @@ const monthLabel = (m) => {
   const hit = /^(\d{4})-(\d{1,2})/.exec(String(m ?? ''));
   return hit ? `${hit[1]}/${Number(hit[2])}` : NO_DATA;
 };
-const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' || (typeof v === 'string' && v.trim() === '') || !Number.isFinite(Number(v)) ? null : Number(v)); // 空白だけの文字・true/false は 0/1 になるので欠けとして除く(rank と同じ)
 
 // 機種ごと・月ごとに差枚を足す。数でない差枚は足さない(NaN を出さない)。
 export function kishuMonthlyTotals(rows) {
@@ -45,6 +45,6 @@ export function renderKishuMonthly(rows) {
   const body = list.map(({ machine, m, total }) => (
     `<tr><th scope="row">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
   )).join('');
-  return `<div class="table-scroll" style="overflow-x:auto"><table class="kishu-monthly">`
+  return `<div class="table-scroll" style="font-size:12px;overflow-x:auto;max-width:100%;min-width:0;width:100%"><table class="kishu-monthly">`
     + `<thead><tr><th scope="col">機種</th>${head}<th scope="col">合計</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }

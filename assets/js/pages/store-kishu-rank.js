@@ -5,7 +5,9 @@ import { escapeHtml, signedMai, NO_DATA } from '../format.js';
 import { canonName } from './store-kishu.js';
 
 const DAYS = 180;
-const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const DASH = '—'; // 数値が無いときの空欄表示
+const numText = (v, unit) => (Number.isFinite(v) ? `${v.toLocaleString('ja-JP')}${unit}` : DASH); // NaN・undefined・null は —
+const num = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' || (typeof v === 'string' && v.trim() === '') || !Number.isFinite(Number(v)) ? null : Number(v));
 
 // 集計だけ(描画と分けてある)。today を渡すとその日から180日さかのぼる。日付が読めない行・差枚が数でない行は数えない。
 export function kishuRankRows(rows, today = new Date()) {
@@ -20,12 +22,14 @@ export function kishuRankRows(rows, today = new Date()) {
     const t = new Date(Number(hit[1]), Number(hit[2]) - 1, Number(hit[3])).getTime();
     if (t < from || t >= to) continue;
     const key = canonName(r.machine); // 同じ機種の別表記(スロットバラエティー等)は1つにまとめる(機種の総合と同じ)
-    const a = by.get(key) || { machine: key, sum: 0, days: 0, wins: 0 };
+    const a = by.get(key) || { machine: key, sum: 0, days: 0, wins: 0, gs: 0, gn: 0, us: 0, un: 0 };
+    const g = num(r.g); if (g !== null && g > 0) { a.gs += g; a.gn += 1; } // 平均G(任意の列 g)。ある日だけで平均する(T2336: 仕様の「平均G」)
+    const u = num(r.units); if (u !== null && u > 0) { a.us += u; a.un += 1; } // 台数(任意の列 units)。仕様書 2026-12-15: 平均G → 台数。ある日だけで平均する
     a.sum += v; a.days += 1; if (v > 0) a.wins += 1;
     by.set(key, a);
   }
   return [...by.values()]
-    .map((a) => ({ machine: a.machine, avg: a.sum / a.days, wins: a.wins, days: a.days, rate: Math.round((a.wins / a.days) * 100) }))
+    .map((a) => ({ machine: a.machine, avg: a.sum / a.days, wins: a.wins, days: a.days, g: a.gn ? Math.round(a.gs / a.gn) : null, units: a.un ? Math.round(a.us / a.un) : null, rate: Math.round((a.wins / a.days) * 100) }))
     .sort((a, b) => b.avg - a.avg || b.days - a.days);
 }
 
@@ -39,9 +43,11 @@ export function renderKishuRank(el, rows, today) {
       return `<li style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid #e5e5e5">`
         + `<span class="rank-no" data-rank-no="${i + 1}" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
         + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
-        + `<span class="num${cls}">平均${escapeHtml(signedMai(Math.round(x.avg)))}</span>`
-        + `<span class="muted">${x.rate}%<small>(${x.wins}勝/${x.days}日)</small></span></li>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」の書き方
-    }).join('')}</ol><p class="muted"><small>(${Math.max(...list.map((x) => x.days)) < DAYS ? `${Math.max(...list.map((x) => x.days))}日分` : `直近${DAYS}日`})</small></p>`; // 仕様書 A-7: 実際の日数が180日に足りないときは実際の日数を書く // 並び順の下に集計範囲を小さく書く(利用者の決まり)
+        + `<span class="num${cls}">平均${Number.isFinite(x.avg) ? escapeHtml(signedMai(Math.round(x.avg))) : DASH}</span>`
+        + `<span class="muted">平均${x.g === null ? '—' : `${x.g.toLocaleString('ja-JP')}G`}</span>`
+        + `<span class="muted">${numText(x.units, '台')}</span>`
+        + `<span class="muted">${numText(x.rate, '%')}<small>(${x.wins}勝/${x.days}日)</small></span></li>`; // 他の表と同じ「n%<small>(n勝/n日)</small>」の書き方
+    }).join('')}</ol><p class="muted"><small>平均差枚の高い順 (${Math.max(...list.map((x) => x.days)) < DAYS ? `${Math.max(...list.map((x) => x.days))}日分` : `直近${DAYS}日`})</small></p>`; // 仕様書 A-7: 実際の日数が180日に足りないときは実際の日数を書く // 並び順の下に集計範囲を小さく書く(利用者の決まり)
   const out = `<section data-kishu-rank-top><h3>半年で強い機種</h3>${html}</section>`; // 機種タブの先頭に出す区画
   if (el) el.innerHTML = out;
   return out;
