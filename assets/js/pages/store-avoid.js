@@ -31,7 +31,7 @@ export function lockedAvoidCard(counts) {
     + paywallBox('避けた方がいい日を見る'));
 }
 
-// 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「NaN→NaN%」にせず「該当なし」(仕様書 A-3)
+// 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「非数→非数」にせず「該当なし」(仕様書 A-3)
 const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
 // 勝率は「60%(3勝/5日)」の形(仕様書 A-2)。勝日数 = 勝率×日数(整数に丸める)。日数・勝率が欠けたら % だけ/該当なし

@@ -8,8 +8,10 @@ import { tier } from '../tier.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
 let dayAvg = {}; // 毎月N日・Nのつく日の平均差枚(読めるまでは空=名前だけ)
 loadDayAvg('東京都').then((v) => { dayAvg = v || {}; }).catch(() => { dayAvg = {}; }); // 読めない時は名前だけ(未処理の失敗を出さない)
-import { card, colored, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
+import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
 
+// 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
+const colored = (v) => coloredRaw(v != null && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)) : v);
 const FREE_DAYS = 30;
 const PERIODS = [FREE_DAYS, 90, 180, 365, 'all'];
 const periodName = (n) => (n === 'all' ? '全期間' : `${n}日`);
@@ -191,11 +193,12 @@ function memberMachine([name, daysIn], period) {
   const avgG = (g, units) => (n(units) > 0 && Number.isFinite(n(g)) ? Math.round(n(g) / n(units)) : null);
   const sum = (i) => hit.reduce((s, d) => s + (Number(d[i]) || 0), 0);
   const both = hit.filter((d) => n(d[1]) === n(d[1]) && n(d[2]) === n(d[2]));
+  const gOk = hit.filter((d) => Number.isFinite(n(d[2])) && n(d[3]) > 0);
   const sumBoth = (i) => both.reduce((s, d) => s + Number(d[i]), 0);
   return {
     name,
     units: sum(3),
-    total: [rate(sumBoth(1), sumBoth(2)), avgG(sum(2), sum(3))], // 出率は差枚とGが両方ある日だけで計算(片方が欠けた日を0として混ぜない)
+    total: [rate(sumBoth(1), sumBoth(2)), avgG(gOk.reduce((s, d) => s + n(d[2]), 0), gOk.reduce((s, d) => s + n(d[3]), 0))], // 平均Gは、Gと台数が両方ある日だけで割る(総合の表と同じ)。// 出率は差枚とGが両方ある日だけで計算(片方が欠けた日を0として混ぜない)
     // 見出しの「日付の新しい順」どおりに並べる(元データの並びに頼らない)
     days: [...hit].sort((a, b) => (String(a[0]) < String(b[0]) ? 1 : String(a[0]) > String(b[0]) ? -1 : 0))
       .map(([date, diff, g, units]) => [date, rate(diff, g), avgG(g, units), units]),

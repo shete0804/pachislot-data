@@ -4,8 +4,10 @@
 import { escapeHtml, nameText } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { paywallBox } from '../paywall.js';
-import { card, colored, countText, locked, table } from './store-parts.js';
+import { card, colored as coloredRaw, countText, locked, table } from './store-parts.js';
 
+// 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
+const colored = (v) => coloredRaw(v != null && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)) : v);
 const TITLE = '🔥 熱い日の根拠';
 const ANNIV = '周年';
 const MACHINE_HEAD = ['機種', '平均差枚', '他の日', '勝率', '回数'];
@@ -54,11 +56,11 @@ const base = (v) => (v == null ? '該当なし' : colored(v));
 const pastTimes = (n) => (n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? '該当なし' : `過去${Number(n)}回`);
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
 const rateCell = (rate, times) => (rate == null || rate === '' || !Number.isFinite(Number(rate)) ? '該当なし'
-  : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `<small>(${Math.round(Number(rate) * times / 100)}勝/${times}日)</small>` : ''}`); // 他の表と同じ <small> 書き
+  : `${Math.round(Number(rate))}%${Number.isFinite(Number(times)) && Number(times) > 0 ? `<small>(${Math.round(Number(rate) * Number(times) / 100)}勝/${Number(times)}日)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 // 末尾の勝率は台数が分母。「n%(n勝/n台)」(仕様書 A-2)。値が無ければ「該当なし」
 const tailRate = (t) => (t.rate == null || t.rate === '' || !Number.isFinite(Number(t.rate)) ? '該当なし'
-  : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `<small>(${Math.round(Number(t.rate) * t.n / 100)}勝/${t.n}台)</small>` : ''}`); // 他の表と同じ <small> 書き
+  : `${Math.round(Number(t.rate))}%${Number.isFinite(Number(t.n)) && Number(t.n) > 0 ? `<small>(${Math.round(Number(t.rate) * Number(t.n) / 100)}勝/${Number(t.n)}台)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 // 仕様書 A-6: 平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ。長さは表の中の最大絶対値が100%)
 const barCell = (v, list) => {
