@@ -114,7 +114,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
     if (!(u1 > 0) || !(u2 > 0)) return; // 台数が読めない時は足さない(平均を崩さない)
     const okV = okNum; // 空白だけの文字・true は欠け扱い。null は Number(null)=0 で数に見えるので、欠けは 0 として混ぜず「該当なし」のままにする
     const mix = (i) => (okV(prev[i]) && okV(r[i]) ? (Number(prev[i]) * u1 + Number(r[i]) * u2) / (u1 + u2) : okV(prev[i]) ? prev[i] : r[i]); // 片方だけ読めるときはそちらを使う(先に来た行が欠けていても「該当なし」にしない)
-    prev[1] = (Number(prev[1]) || 0) + (Number(r[1]) || 0); prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
+    prev[1] = okV(prev[1]) && okV(r[1]) ? Number(prev[1]) + Number(r[1]) : okV(prev[1]) ? Number(prev[1]) : okV(r[1]) ? Number(r[1]) : r[1]; prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
   });
   const rows = [...merged.values()].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
     machine == null || String(machine).trim() === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
@@ -122,10 +122,11 @@ export function kishuMonthCard(free, full = null, series = {}) {
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
   const monthNo = Number((/^\d{4}-(\d{1,2})/.exec(String(data?.month ?? '')) || [])[1]); // 2026-12 でも 2026-12-01 でも月を読む
-  if (data && Number.isFinite(monthNo) && monthNo > 0) {
+  if (data && Number.isFinite(monthNo) && monthNo >= 1 && monthNo <= 12) { // 1〜12 の外(例: 13月)は表を出さない
     content = `<h3 class="data-sub">${monthNo}月の平均差枚順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
       rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">該当なし</p>'}`;
   }
+  if (data && !(Number.isFinite(monthNo) && monthNo >= 1 && monthNo <= 12)) content = '<p class="state">該当なし</p>'; // データはあるが月が読めない・範囲外のときは「該当なし」(NaN・undefined を出さない)
   return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full || rows.length < 3 ? '' : paywallBox('4機種目以降の月間累計を見る')));
 }
 

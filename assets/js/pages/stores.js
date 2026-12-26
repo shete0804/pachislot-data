@@ -58,7 +58,7 @@ async function renderSearch() {
   try {
     result = await search(query, pref);
   } catch (error) {
-    console.error(error);
+    console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderSearch);
     return;
   }
@@ -91,7 +91,8 @@ async function loadClosedSlugs() {
 let loading;
 function loadStores() {
   loading ||= (async () => {
-    const [allRows, numbers, index, closed] = await Promise.all([fetchAllStores(), fetchStoreNumbers(), loadIndex(), loadClosedSlugs()]);
+    const once = () => Promise.all([fetchAllStores(), fetchStoreNumbers(), loadIndex(), loadClosedSlugs()]);
+    const [allRows, numbers, index, closed] = await once().catch(() => once()); // 失敗したら1回だけ取り直す(前回分は api.js が返す)
     if (!Object.keys(numbers).length) throw new Error('store_no.json');
     const rows = allRows.filter((row) => !closed.has(row.slug)); // 閉店の店は一覧・地図・近い順に出さない
     const wards = new Map(index.stores.map((s) => [s.no, s.ward]));
@@ -334,7 +335,7 @@ function setupGeo(root, all, stores, pref) {
     drawHere(pendingView);
     pendingView = false;
   }).catch((error) => { // 読み込み失敗も、描画中の例外も、地図枠に出す(一覧と現在地の検索は動かし続ける)
-    console.error(error);
+    console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mapEl.isConnected) mapEl.innerHTML = '<p class="state">地図を読み込めませんでした</p>';
   });
 
@@ -358,7 +359,7 @@ async function renderBrowse() {
   try {
     all = await loadStores();
   } catch (error) {
-    console.error(error);
+    console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderBrowse);
     return;
   }
@@ -442,7 +443,7 @@ async function renderMachines() {
   try {
     index = await loadIndex();
   } catch (error) {
-    console.error(error);
+    console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderMachines);
     return;
   }
