@@ -144,7 +144,7 @@ export async function showStoreDay(app, number) {
     await load(app, number);
   } catch (error) {
     console.error(error);
-    app.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
+    app.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
     app.querySelector('#retry').addEventListener('click', () => showStoreDay(app, number));
   }
 }

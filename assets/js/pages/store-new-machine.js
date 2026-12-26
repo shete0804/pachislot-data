@@ -22,7 +22,7 @@ export async function fetchNewMachineCount(number) {
 // 会員でない人の表示。機種数は本当の値、機種名と数字はダミー
 export function lockedNewMachineCard(counts) {
   const [raw] = Array.isArray(counts) ? counts : [0];
-  const count = Math.floor(Number(raw)); // 2.5 のような小数でも「2.5機種」と出さない(店の特定日タブの件数と同じ)
+  const count = (typeof raw === 'number' || (typeof raw === 'string' && raw.trim() !== '')) ? Math.floor(Number(raw)) : NaN; // true も「1機種」にしない // 2.5 のような小数でも「2.5機種」と出さない(店の特定日タブの件数と同じ)
   if (!Number.isFinite(count) || !(count > 0)) return ''; // 数でない値(文字・null)は「NaN機種」にせず出さない
   const dummy = [1, 2, 3].map(() => [locked('██████████', '', ''), locked('██/██', '', ''), locked('-███', '枚', 'minus'), locked('██', '%', '')]);
   return card('data', 'new-machines', TITLE,
@@ -36,19 +36,21 @@ const rate = (v) => (!fin(v) ? '該当なし' : `${Math.round(Number(v))}%`);
 const mai = (v) => (!fin(v) ? '該当なし' : `<span class="${Math.round(Number(v)) > 0 ? 'plus' : Math.round(Number(v)) < 0 ? 'minus' : ''}">${signedMai(v)}</span>`); // 丸めて0(「±0枚」)は緑にも赤にもしない(他の表と同じ)
 
 // 勝率の書き方(仕様書 A-2)「n%(n勝/n台)」。勝ち台数(w)と延べ台数(n)がデータにあるときだけ括弧を付ける(新台は台数ベースなので分母は台)
-const rateWith = (v, w, n) => (rate(v) !== '該当なし' && fin(w) && fin(n) && Number(n) > 0 ? `${rate(v)}<small>(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));
+const rateWith = (v, w, n) => (rate(v) !== '該当なし' && fin(w) && fin(n) && Number(n) > 0 ? `${rate(v)}<small style="white-space:normal">(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));
 
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {
-  if (!full?.list?.length) return '';
-  const rows = full.list.filter((m) => m && typeof m === 'object').map((m) => [
-    `${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
+  if (!Array.isArray(full?.list) || !full.list.length) return ''; // list が配列でない(文字など)と .filter で落ちる
+  const valid = full.list.filter((m) => m && typeof m === 'object');
+  if (!valid.length) return ''; // 中身が全部壊れていても見出しだけの空の表を出さない
+  const rows = valid.map((m) => [
+    `<span style="overflow-wrap:anywhere">${m.machine == null || String(m.machine).trim() === '' ? '該当なし' : escapeHtml(m.machine)}</span><small style="display:block;white-space:normal">${countText(m.units, '台')}</small>`,
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
-    `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${fin(m.days) ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
-    `${mai(m.avg)}<small>店平均 ${!fin(m.storeAvg) ? '該当なし' : signedMai(m.storeAvg)}</small>`,
-    `${rateWith(m.win, m.winCount, m.unitDays)}<small>店平均 ${rateWith(m.storeWin, m.storeWinCount, m.storeUnitDays)}</small>`,
+    `<b>${m.from ? md(m.from) : '該当なし'}</b><small style="display:block;white-space:normal">${fin(m.days) && Number(m.days) >= 0 ? `導入から${Math.round(Number(m.days))}日目` : '該当なし'}</small>`,
+    `${mai(m.avg)}<small style="display:block;white-space:normal">店平均${!fin(m.storeAvg) ? '該当なし' : signedMai(m.storeAvg)}</small>`,
+    `${rateWith(m.win, m.winCount, m.unitDays)}<small style="display:block;white-space:normal">店平均 ${rateWith(m.storeWin, m.storeWinCount, m.storeUnitDays)}</small>`,
   ]);
-  const more = Math.floor(Number(full.count)) > full.list.length ? `<p class="state">ほか${Math.floor(Number(full.count)) - full.list.length}機種</p>` : ''; // 文字や小数の件数でも整数で出す
+  const more = fin(full.count) && Math.floor(Number(full.count)) > valid.length ? `<p class="state">ほか${Math.floor(Number(full.count)) - valid.length}機種</p>` : ''; // 壊れた行は表に出ないので、数えるのは表に出る行だけ // 文字や小数の件数でも整数で出す
   const asof = md(full.asof); // 日付が読めないとき「(該当なしまで…」にしない(日付の部分だけ省く)
   return card('data', 'new-machines', `${TITLE}(${asof === '該当なし' ? '' : `${asof}まで・`}導入が新しい順)`,
     table(['機種', '導入日', '導入後の平均差枚', '勝率'], rows) + more);

@@ -4,26 +4,28 @@ import './search.js';
 import './pwa.js';
 
 const select = document.getElementById('pref');
-const values = select ? [...select.options].map((o) => o.value) : [];
 
-// 「神奈川」「神奈川県」どちらで来ても県名に揃える
-const normalize = (v) => values.find((p) => p === v || p.slice(0, -1) === v);
-
-function read(get) {
-  try { return normalize(get()); } catch { return undefined; }
-}
-
-function save(pref) {
-  try { localStorage.setItem('pref', pref); } catch { /* 保存できない環境では覚えないだけ */ }
-}
-
-const fromUrl = read(() => new URLSearchParams(location.search).get('pref'));
+// 県の処理はすべて select がある時だけ(無いページでは飛ばす)
 if (select) {
-  select.value = fromUrl || read(() => localStorage.getItem('pref')) || '東京都';
-}
-if (fromUrl) save(fromUrl);
+  const values = select ? [...select.options].map((o) => o.value) : [];
 
-if (select) {
+  // 「神奈川」「神奈川県」どちらで来ても県名に揃える
+  const normalize = (v) => values.find((p) => p === v || p.slice(0, -1) === v);
+
+  const read = (get) => {
+    try { return normalize(get()); } catch { return undefined; }
+  };
+
+  const save = (pref) => {
+    try { localStorage.setItem('pref', pref); } catch { /* 保存できない環境では覚えないだけ */ }
+  };
+
+  // 県の決定: ?pref= → 前回選んだ県(localStorage) → 東京都
+  const urlPref = read(() => new URLSearchParams(location.search).get('pref'));
+  const pref = urlPref || read(() => localStorage.getItem('pref')) || '東京都';
+
+  select.value = pref;
+  if (urlPref) save(urlPref);
   select.addEventListener('change', () => {
     save(select.value);
     // ?pref= が残っていると再読み込みで戻るので書き換える
@@ -61,7 +63,7 @@ menu.className = 'side-menu';
 menu.setAttribute('aria-label', 'メニュー');
 menu.innerHTML = '<button type="button" class="side-menu__close">✕ 閉じる</button>';
 menu.append(...entries.map((a) => a.cloneNode(true)));
-const last = entries.at(-1); // 最後の入口がマイページ(ログイン欄がある)
+const last = entries.at(-1); // 最後の入口がマイページ(my/ ・ログイン欄がある)
 if (last) {
   const login = last.cloneNode(true);
   login.removeAttribute('aria-current');

@@ -1,7 +1,8 @@
 // 店ページの特定日タブ: 登録されていない強い日(第1土曜日など)を、登録された特定日と比べる。
 // 見つけ方は find_hidden_days.py(回数が少ない店は判定しない。強い日が無い店はファイルが無く、枠を出さない)。
 // 無料は件数だけ(hidden_count/<店番号>.json = [件数, 登録済みの最高より強い日があれば1])。日の名前と数字は会員だけ。
-import { nameText, pctText, ptText } from '../format.js';
+import { nameText as nameTextRaw, pctText, ptText } from '../format.js';
+const nameText = (v) => nameTextRaw(typeof v === 'string' && v.trim() === '' ? null : v); // 空白だけの日の名前を空欄にせず「該当なし」にする(仕様書 A-3)
 import { paywallBox } from '../paywall.js';
 import { baseNote, card, countText as countTextRaw, locked, table } from './store-parts.js';
 // 空白だけの文字・true は Number() で 0/1 になり「1日」と出るので、欠けとして「該当なし」にする
@@ -22,9 +23,9 @@ const hiddenRow = (r) => { const [name, rate, ...rest] = row(r); return [name, r
 const rateWithWins = (r) => {
   const ok = fin;
   if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
-  return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`;
+  return `${pct(r.rate)}<small style="white-space:normal">(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`;
 };
-const row = (r) => [nameText(r.label), rateWithWins(r), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日')];
+const row = (r) => [`<span style="overflow-wrap:anywhere">${nameText(r.label)}</span>`,rateWithWins(r), `<span class="${cls(r.lift)}">${pt(r.lift)}</span>`, countText(r.n, '日')];
 
 export async function fetchHiddenCount(number) {
   try {
@@ -39,12 +40,12 @@ export async function fetchHiddenCount(number) {
 // 会員でない人の表示。件数と「登録より強いか」だけは本当の値、日の名前と数字はダミー
 export function lockedHiddenCard(counts) {
   const [rawCount, stronger] = Array.isArray(counts) ? counts : [0, 0];
-  const count = Math.floor(Number(rawCount));
+  const count = fin(rawCount) ? Math.floor(Number(rawCount)) : NaN; // true・空白だけの文字を「1件」にしない
   if (!Number.isFinite(count) || !(count > 0)) return '';
   const dummy = [locked('██████', '', ''), locked('██%', '', ''), locked('+██pt', '', ''), locked('██', '日', '')];
   return card('event', 'hidden-days', TITLE,
     `<p class="state">登録された特定日のほかに、店の他の日より強い日が${count}件あります${
-      stronger ? '(登録された特定日より強い日を含む)' : ''}</p>`
+      (stronger === true || (fin(stronger) && Number(stronger) > 0)) ? '(登録された特定日より強い日を含む)' : ''}</p>`
     + table(HEAD, Array.from({ length: Math.min(count, 5) }, () => dummy)) // ダミー行は最大5行(件数が大きくても画面を伸ばさない)
     + paywallBox('強い日と数字を見る'));
 }
@@ -56,5 +57,5 @@ export function hiddenCard(full) {
     ?`<h3 class="data-sub">登録された特定日</h3>${table(HEAD, full.registered.filter(Boolean).map((r) => row(r)))}` : '';
   return card('event', 'hidden-days', TITLE,
     `<h3 class="data-sub">登録されていない強い日</h3>${table(HIDDEN_HEAD, full.hidden.filter(Boolean).map((r) => hiddenRow(r)))}${registered}`
-    + `<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
+    + `<p class="data-note">${baseNote(...[full.days, full.base, full.wins].map((v) => (fin(v) ? Number(v) : null))) || '該当なし'}</p>`); // 数でない値(true・空白だけの文字)は null にして、「過去1日」「勝率100%」と出さない
 }

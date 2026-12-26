@@ -10,11 +10,22 @@ const firstMonth = () => { const n = new Date(); return new Date(n.getFullYear()
 // 置くページ(直下・date/)によらず同じ日ページへ飛ぶ
 const DAY_URL = new URL('../../day/', import.meta.url).pathname;
 const pad = (n) => String(n).padStart(2, '0');
+// 返ってこない通信で「読み込み中…」のまま止まらないよう、fetch は時間で打ち切る(打ち切ると失敗として扱う)
+const fetchLimited = (url) => {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  return fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(timer));
+};
+const withTimeout = (promise, ms) => {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('calendar timeout')), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+};
 const BEST_URL = new URL('../calendar_best.json', import.meta.url);
 let bestPromise = null;
 const loadBest = () => {
   // 失敗した空の結果を覚えない(「もう一度読み込む」で取り直せるように)
-  bestPromise ??= fetch(BEST_URL).then((r) => { if (!r.ok) throw new Error(`calendar_best ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
+  bestPromise ??= fetchLimited(BEST_URL).then((r) => { if (!r.ok) throw new Error(`calendar_best ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
     bestPromise = null;
     return {};
   });
@@ -67,9 +78,9 @@ const topsByMonth = new Map(); // 'YYYY-MM' → Promise(月ごとにキャッシ
 const loadTopsMonth = (key) => {
   // 読めない月は空(「データなし」表示)にして、DB読みには戻さない。失敗は覚えず、次の表示で取り直す
   if (!topsByMonth.has(key)) {
-    topsByMonth.set(key, fetch(new URL(`${key}.json`, TOPS_DIR)).then((r) => { if (!r.ok) throw new Error(`calendar_tops ${key} ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch(() => {
-      topsByMonth.delete(key);
-      return {};
+    topsByMonth.set(key, fetchLimited(new URL(`${key}.json`, TOPS_DIR)).then((r) => { if (r.status === 404) return {}; if (!r.ok) throw new Error(`calendar_tops ${key} ${r.status}`); return r.json(); }).then((t) => (t && typeof t === 'object' ? t : {})).catch((error) => {
+      topsByMonth.delete(key); // 失敗は覚えない。ファイルが無い月(404)は空=データなし。通信失敗は呼び出し側でエラー表示+再読み込み
+      throw error;
     }));
   }
   return topsByMonth.get(key);
@@ -136,8 +147,10 @@ export function calendarView(box, onMonth, onWeek) {
     const now = new Date();
     const today = toISODate(now);
     const last = addMonths(new Date(now.getFullYear(), now.getMonth(), 1), MONTHS_AHEAD);
-    const state = failed
-      ? '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>'
+    const state = failed === 'stats'
+      ? '<p class="state">数字を読み込めませんでした</p><button type="button" class="more-button" id="retry">再読込</button>'
+      : failed
+      ? '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読込</button>'
       : (stores ? '' : '<p class="state">読み込み中…</p>');
     const dow = ['日', '月', '火', '水', '木', '金', '土'].map((d) => `<span class="cal__dow">${d}</span>`).join('');
     let head;
@@ -196,7 +209,7 @@ export function calendarView(box, onMonth, onWeek) {
     try {
       // 閉店一覧だけ読めない時は、全体を失敗にせず閉店なしとして数える。店の一覧は1回だけ取り直す
       const getStores = () => storesOf(pref).catch(() => storesOf(pref));
-      const [allStores, table, closed] = await Promise.all([getStores(), loadBest(), loadClosedSlugs().catch(() => new Set())]);
+      const [allStores, table, closed] = await withTimeout(Promise.all([getStores(), loadBest(), loadClosedSlugs().catch(() => new Set())]), 45000); // 返らない時も失敗の表示+再試行にする
       best = table;
       // 日ページに並ぶ店と同じ数にそろえる(閉店の店は店数に入れない)
       const stores = allStores.filter((s) => !closed.has(s.slug));
@@ -206,9 +219,16 @@ export function calendarView(box, onMonth, onWeek) {
         ? Array.from({ length: WEEKS * 7 }, (_, i) => addDays(week, i)).filter((d) => d <= lastDate()) // 来月末より先の月ファイルは読まない
         : Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1));
       // 数字の読み込みが失敗しても、店数つきの表は残す(「読み込めませんでした」にしない)
-      await loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref).catch((e) => console.error(e));
+      await withTimeout(loadDayStats(stores, shown, () => { if (mine === seq) draw(pref, month, stores, false, week); }, pref), 30000).catch((e) => {
+        console.error(e);
+        topsByMonth.clear(); // 時間切れで止まった月ファイルの通信を覚えない(再読込で取り直す)
+        // 数字だけ読めない時も、店数つきの表は残してエラー表示と再読み込みを出す
+        if (mine === seq) draw(pref, month, stores, 'stats', week);
+      });
     } catch (error) {
       console.error(error);
+      cache.delete(pref); // 時間切れで止まった通信を覚えない(再読込で必ず取り直す)
+      bestPromise = null;
       if (mine === seq) draw(pref, month, null, true, week);
     }
   }

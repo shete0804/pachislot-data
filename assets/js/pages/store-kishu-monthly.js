@@ -14,12 +14,13 @@ export function kishuMonthlyTotals(rows) {
   const byMachine = new Map();
   const months = new Set();
   for (const r of Array.isArray(rows) ? rows : []) {
-    if (!r || !r.machine || !/^\d{4}-\d{1,2}/.test(String(r.month ?? ''))) continue;
+    if (!r || !r.machine || String(r.machine).trim() === '' || !/^\d{4}-\d{1,2}/.test(String(r.month ?? ''))) continue;
     const mh = /^(\d{4})-(\d{1,2})/.exec(String(r.month));
+    if (Number(mh[2]) < 1 || Number(mh[2]) > 12) continue; // 2026-13 のような不正な月は列にしない
     const month = `${mh[1]}-${mh[2].padStart(2, '0')}`; // 2026-1-5 のような形でも月を2桁にそろえる
     const v = num(r.diff);
     months.add(month);
-    const key = canonName(r.machine); // 同じ機種の別表記は1つにまとめる(機種の総合と同じ)
+    const key = String(canonName(String(r.machine).trim())).trim(); // 前後の空白・数の機種名でも別行に割れない(rank と同じ)。 同じ機種の別表記は1つにまとめる(機種の総合と同じ)
     if (!byMachine.has(key)) byMachine.set(key, new Map());
     const m = byMachine.get(key);
     if (v !== null) m.set(month, (m.get(month) ?? 0) + v);
@@ -43,7 +44,7 @@ export function renderKishuMonthly(rows) {
   };
   const head = months.map((mo) => `<th scope="col">${escapeHtml(monthLabel(mo))}</th>`).join('');
   const body = list.map(({ machine, m, total }) => (
-    `<tr><th scope="row">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
+    `<tr><th scope="row" style="max-width:9em;min-width:6em;white-space:normal;overflow-wrap:anywhere;text-align:left">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
   )).join('');
   return `<div class="table-scroll" style="font-size:12px;overflow-x:auto;max-width:100%;min-width:0;width:100%"><table class="kishu-monthly">`
     + `<thead><tr><th scope="col">機種</th>${head}<th scope="col">合計</th></tr></thead><tbody>${body}</tbody></table></div>`;

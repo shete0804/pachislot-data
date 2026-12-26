@@ -42,6 +42,12 @@ function nextAnniversary(mmdd, from) {
 }
 
 const RECENT = 6;
+// 返らない読み込みで「読み込み中…」のまま止まらないよう、時間で失敗にする(catch が再試行ボタンを出す)
+const withTimeout = (promise, ms) => {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('render timeout')), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+};
 
 // 周年の条件で、今月の周年のうち今日より前に終わったものを出すか(チェックで切り替え。既定は出さない・2026-12-10)
 let SHOW_PAST_ANNIV = false;
@@ -357,7 +363,11 @@ async function render() {
       const box = document.createElement('section');
       box.setAttribute('aria-live', 'polite');
       list.append(box);
-      dayList(box)(pref, day);
+      Promise.resolve(dayList(box)(pref, day)).catch((error) => {
+        console.error(error);
+        box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry-day">再読込</button>';
+        box.querySelector('#retry-day')?.addEventListener('click', render);
+      });
     }
     applyMin(date.min);
     return;
@@ -365,7 +375,7 @@ async function render() {
   applyMin(0);
   list.innerHTML = '<p class="state">読み込み中…</p>';
   try {
-    const stores = await loadStores(pref);
+    const stores = await withTimeout(loadStores(pref), 60000);
     if (mine !== seq) return;
 
     let selected;
@@ -378,7 +388,7 @@ async function render() {
       // URLの条件に店が無ければ、近い日の条件 → 店がある最初の条件。毎月N日は、選んだ日が0店でもその日のまま(該当なしと出す)
       const wantedKey = tab.key === 'monthly' && counts.has(key) ? key : tab.key === 'nday' && counts.has(key) ? key : [key, ...tab.preferred(), ...counts.keys()].find((k) => counts.get(k));
       selected = conditions.find((c) => c.key === wantedKey);
-      const dayAvg = await loadDayAvg(pref);
+      const dayAvg = await withTimeout(loadDayAvg(pref), 30000).catch(() => ({})); // 補足の数字が返らなくても条件の一覧は出す
       if (mine !== seq) return;
       conditionsBox.innerHTML = chipsHtml(tab, counts, selected, dayAvg)
         + (tab.key === 'anniv' ? `<label class="cal-past"><input type="checkbox" id="past-anniv"${SHOW_PAST_ANNIV ? ' checked' : ''}> 今月の終わった周年も表示</label>` : '');
@@ -389,7 +399,7 @@ async function render() {
       }
       hits = byKey.get(selected.key);
     }
-    const targets = await rankByLast(hits);
+    const targets = await withTimeout(rankByLast(hits), 90000);
     // 特定日の「前回」は直近3回しか見ないが、直近の平均(recent)は6回見る。直近3回に記録が無い日が続く店は、
     // 記録のあるいちばん新しい同じ条件の日を前回にする(T962: 平均は出るのに前回だけ「該当なし」になる食い違いを防ぐ)
     // 前回の行はあるが差枚が空(非公開・未反映)の店も同じ。差枚のある直近の日に置き換える(ガイア大泉学園店: 12/13 が空)
@@ -400,7 +410,7 @@ async function render() {
       if (valued) t.last = valued;
       else if (!t.last && t.recent?.length) t.last = t.recent[0];
     });
-    const numbers = await loadNumbers();
+    const numbers = await withTimeout(loadNumbers(), 30000).catch(() => ({})); // 店番号が無くても一覧は出す
     if (mine !== seq) return;
 
     if (!targets.length) {
@@ -436,8 +446,8 @@ async function render() {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
-    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
-    document.getElementById('retry').addEventListener('click', render);
+    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読込</button>';
+    document.getElementById('retry')?.addEventListener('click', render);
   }
 }
 

@@ -9,7 +9,49 @@ const SUPABASE_KEY = 'sb_publishable_KclTRMvrCrk4dPfDPemYrw_wETpRi2n';
 const PAGE_ROWS = 1000; // 1回の応答で返る行数の上限
 const SLUGS_PER_REQUEST = 50; // 店名は日本語でURLが長くなるので分ける
 
-async function select(table, params, token) {
+// 同じ表・同じ条件の同時リクエストは1つにまとめる(終わったら外す。会員と未会員は token で別扱い)
+const LOAD_FAILED_MESSAGE = '読み込めませんでした。再読み込み';
+const inflight = new Map();
+function select(table, params, token) {
+  const id = `${table}?${new URLSearchParams(params)}|${token || ''}`;
+  if (inflight.has(id)) return inflight.get(id);
+  const promise = selectOnce(table, params, token).catch((error) => {
+    error.displayMessage = LOAD_FAILED_MESSAGE; // 画面側はこの文言を出す(再読み込みを促す)
+    throw error;
+  }).finally(() => inflight.delete(id));
+  inflight.set(id, promise);
+  return promise;
+}
+
+// 成功した結果を localStorage に控え、失敗(timeout・5xx)したら前回の控えを返す。控えが無ければ元のエラーを投げる(画面側が「読み込めませんでした」を出す)
+function saveStoresCache(key, rows) {
+  const text = JSON.stringify(rows);
+  try { sessionStorage.setItem(key, text); } catch { /* 容量・無効でも表示は続ける */ }
+  try { localStorage.setItem(key, text); } catch { /* 容量・無効でも表示は続ける */ }
+}
+function loadStoresCache(key) {
+  const readers = [() => sessionStorage.getItem(key), () => localStorage.getItem(key)];
+  for (const read of readers) {
+    try {
+      const saved = JSON.parse(read());
+      if (Array.isArray(saved) && saved.length) return saved;
+    } catch { /* 次の保存先へ */ }
+  }
+  return null;
+}
+async function withSavedFallback(key, load) {
+  try {
+    const rows = await load();
+    saveStoresCache(key, rows);
+    return rows;
+  } catch (error) {
+    const saved = loadStoresCache(key);
+    if (saved) return saved;
+    throw error;
+  }
+}
+
+async function selectOnce(table, params, token) {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${new URLSearchParams(params)}`;
   const headers = { apikey: SUPABASE_KEY };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -63,16 +105,30 @@ async function selectDays(params) {
 // in.(...) の値。店名にカンマやかっこがあっても壊れないように引用符で囲む
 const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]/g, '\\$&')}"`).join(',')})`;
 
-export function fetchStores(pref) {
-  return select('stores', {
+// 成功した店一覧は localStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
+export async function fetchStores(pref) {
+  return withSavedFallback(`stores_cache_v1:${pref}`, () => select('stores', {
     select: 'slug,name,ward,anniversary_date,event_days,lottery_info',
     pref: `eq.${pref}`,
     order: 'slug',
-  });
+  }));
 }
 
+// 県の店別180日集計(表 store_stats_180)。1000行ずつ最後まで読み、失敗時は前回の分(localStorage)を返す
+export const fetchStoreStats180 = (pref) => withSavedFallback(`store_stats_180_cache_v1:${pref}`, async () => {
+  const rows = [];
+  for (;;) {
+    const part = await select('store_stats_180', {
+      select: 'slug,sample_count,total_days,win_days,win_rate,avg_diff,avg_diff_positive',
+      pref: `eq.${pref}`, order: 'slug', limit: PAGE_ROWS, offset: rows.length,
+    });
+    rows.push(...part);
+    if (part.length < PAGE_ROWS) return rows;
+  }
+});
+
 // 全県の店(今のサイトと同じく、1000行ずつ最後まで読む)
-export async function fetchAllStores() {
+export const fetchAllStores = () => withSavedFallback('all_stores_cache_v1', async () => {
   const rows = [];
   for (;;) {
     const part = await select('stores', {
@@ -84,7 +140,7 @@ export async function fetchAllStores() {
     rows.push(...part);
     if (part.length < PAGE_ROWS) return rows;
   }
-}
+});
 
 // 指定した店だけ(お気に入りの一覧)
 export async function fetchStoresBySlugs(slugs) {

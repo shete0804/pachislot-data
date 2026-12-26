@@ -330,13 +330,14 @@ async function load(box) {
   // 県比較は遅れて届くので、待たずに先に描く。読み込みを始めるのはここ(基本表示の取得と並べて走らせる)
   const rankingLoading = store.pref ? loadRanking().catch(() => []) : Promise.resolve([]);
   // 基本表示(要約・日別・傾向)に要る分だけ待つ。台番・特定日・機種などの取得は並べて走らせ、届いたら差し込む
-  const lateLoading = Promise.all([
+  const startLate = () => Promise.all([
     fetchKishuTop(number), fetchKishuMonth(number), fetchKishuRate(number), fetchAnnivCount(number), fetchMemberKishu(number),
     fetchHiddenCount(number), fetchMemberHidden(number), fetchChangeCount(number), fetchMemberChange(number),
     fetchMemberReal(number), fetchEvidenceCount(number), fetchMemberEvidence(number), fetchDentCount(number), fetchMemberDent(number),
     fetchNewMachineCount(number), fetchMemberNewMachine(number), fetchAvoidCount(number), fetchMemberAvoid(number),
     fetchAnnivAroundCount(number), fetchMemberAnnivAround(number), fetchMemberAnniv(number), fetchMemberTailMatrix(number),
   ]);
+  const lateLoading = startLate();
   lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
   const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
     fetchDaysWithHistory(slug),
@@ -437,7 +438,17 @@ async function load(box) {
     annivBody?.insertAdjacentHTML('beforeend', annivSummary({ entries, hasRow: !!staticRow }));
   } catch (error) { console.error(error); }
   // 後から届く分(狙い目・機種・台番)を差し込む。失敗してもほかのタブはそのまま
-  lateLoading.then((late) => {
+  // 読み込み失敗の枠: 文と「再試行」ボタン。押すとその枠の読み込みだけをもう一度行う
+  const showRetry = (el, retry) => {
+    if (!el) return;
+    el.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" data-retry>再試行</button>';
+    el.querySelector('[data-retry]').onclick = (event) => {
+      event.stopPropagation();
+      el.innerHTML = '<p class="state">読み込み中…</p>';
+      retry();
+    };
+  };
+  const showLate = (loading) => loading.then((late) => {
     [kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull] = late;
     const fill = (key, html) => { const el = box.querySelector(`[data-panel="${key}"]`); if (el) el.innerHTML = html; };
     fill('aim', cutTabs([
@@ -465,20 +476,24 @@ async function load(box) {
       ['matrix', '末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み台', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
     ]));
-    const unitHost = box.querySelector('#unit-totals-host');
-    loadUnitTotals(unitHost, slug, days, eventPatterns(store).join('、'), tailDays(tailFull)).catch((error) => { // 台番ファイルの読み込み失敗で「読み込み中…」のまま固まらない・未処理の失敗にしない
-      console.error(error);
-      if (unitHost) unitHost.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
-      const mh = document.getElementById('tail-matrix-host');
-      if (mh && mh.querySelector('.state')) mh.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
-    });
+    const runUnits = () => {
+      const unitHost = box.querySelector('#unit-totals-host');
+      loadUnitTotals(unitHost, slug, days, eventPatterns(store).join('、'), tailDays(tailFull)).catch((error) => { // 台番ファイルの読み込み失敗で「読み込み中…」のまま固まらない・未処理の失敗にしない
+        console.error(error);
+        showRetry(unitHost, runUnits);
+        const mh = document.getElementById('tail-matrix-host');
+        if (mh && mh.querySelector('.state')) showRetry(mh, runUnits);
+      });
+    };
+    runUnits();
   }).catch((error) => {
     console.error(error);
+    const retryLate = () => showLate(startLate());
     for (const key of ['aim', 'kishu', 'daiban']) {
-      const el = box.querySelector(`[data-panel="${key}"]`);
-      if (el) el.innerHTML = '<p class="state">読み込めませんでした。ページを再読み込みしてください</p>';
+      showRetry(box.querySelector(`[data-panel="${key}"]`), retryLate);
     }
   });
+  showLate(lateLoading);
   rankingLoading.then((ranking) => {
     const host = box.querySelector('#pref-compare-host');
     if (host) host.innerHTML = prefCard(store.pref || '', slug, stores, ranking, storeRate, recent);

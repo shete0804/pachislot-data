@@ -1,7 +1,8 @@
 // 店ページの狙い目タブ: 熱い日の根拠カード。次の周年・特定日ごとに、過去の同じ日に強かった機種・台番号の末尾・台番を1枚にまとめる。
 // 作り方は build_evidence.py(回数が足りない対象・項目は出さない)。
 // 無料は対象の名前と回数だけ(evidence_count/<店番号>.json = [[名前, 機種の日数, 台番の日数], ...])。機種・末尾・台番の中身は会員だけ。
-import { escapeHtml, nameText } from '../format.js';
+import { escapeHtml, nameText as nameTextRaw } from '../format.js';
+const nameText = (v) => nameTextRaw(typeof v === 'string' && v.trim() === '' ? null : v); // 空白だけの名前を空欄にせず「該当なし」にする(仕様書 A-3)
 import { matchingPatterns } from '../events.js';
 import { paywallBox } from '../paywall.js';
 import { card, colored as coloredRaw, countText as countTextRaw, locked, table } from './store-parts.js';
@@ -56,20 +57,21 @@ const heading = (label, next, tail = '') => `<h3 class="data-sub">${nameText(nam
   next && withinNextMonth(next) ? `（次は${dateLabel(next)}）` : ''}${tail}</h3>`;
 const base = (v) => (v == null ? '該当なし' : colored(v));
 // 見出しの「過去n回」。回数が欠けても「過去undefined回」にしない
-const pastTimes = (n) => (n === null || n === undefined || n === '' || !Number.isFinite(Number(n)) ? '該当なし' : `過去${Number(n)}回`);
+const pastTimes = (n) => (!fin(n) ? '該当なし' : `過去${Number(n)}回`); // 空白・true は「過去0回/1回」にしない
 // 勝率は「n%(n勝/n日)」。日数は既存の回数列(times)、勝ち日数は勝率×日数
-const rateCell = (rate, times) => (!fin(rate) ? '該当なし'
-  : `${Math.round(Number(rate))}%${fin(times) && Number(times) > 0 ? `<small>(${Math.round(Number(rate) * Number(times) / 100)}勝/${Number(times)}日)</small>` : ''}`); // 他の表と同じ <small> 書き
+const rateCell = (rate, times) => (!(fin(rate) && Number.isFinite(Number(rate))) ? '該当なし'
+  : `${Math.round(Number(rate))}%${fin(times) && Number(times) > 0 ? `<small style="white-space:normal">(${Math.round(Number(rate) * Number(times) / 100)}勝/${Number(times)}日)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 // 末尾の勝率は台数が分母。「n%(n勝/n台)」(仕様書 A-2)。値が無ければ「該当なし」
 const tailRate = (t) => (!fin(t.rate) ? '該当なし'
-  : `${Math.round(Number(t.rate))}%${fin(t.n) && Number(t.n) > 0 ? `<small>(${Math.round(Number(t.rate) * Number(t.n) / 100)}勝/${Number(t.n)}台)</small>` : ''}`); // 他の表と同じ <small> 書き
+  : `${Math.round(Number(t.rate))}%${fin(t.n) && Number(t.n) > 0 ? `<small style="white-space:normal">(${Math.round(Number(t.rate) * Number(t.n) / 100)}勝/${Number(t.n)}台)</small>` : ''}`); // 他の表と同じ <small> 書き
 
 // 仕様書 A-6: 平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ。長さは表の中の最大絶対値が100%)
+const wrapName = (v) => `<span style="overflow-wrap:anywhere">${nameText(v)}</span>`; // 長い機種名が375pxで表からはみ出さないよう折り返す
 const barCell = (v, list) => {
   const n = Number(v);
   if (!fin(v)) return colored(v);
-  const max = Math.max(1, ...list.map((x) => (Number.isFinite(Number(x.avg)) ? Math.abs(Number(x.avg)) : 0)));
+  const max = Math.max(1, ...list.map((x) => (x && fin(x.avg) ? Math.abs(Number(x.avg)) : 0)));
   return `${colored(v)}<i class="unit-bar${n < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(n)) / max}%"></b></i>`;
 };
 
@@ -78,7 +80,7 @@ function section(item, next) {
   item = { ...item, machines: (Array.isArray(item.machines) ? item.machines : []).filter(Boolean), tails: (Array.isArray(item.tails) ? item.tails : []).filter(Boolean), units: (Array.isArray(item.units) ? item.units : []).filter(Boolean) }; // 欠けた配列で落ちない
   if (item.machines.length) {
     parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${table(MACHINE_HEAD, item.machines.map((m) => [
-      nameText(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
+      wrapName(m.name), barCell(m.avg, item.machines), base(m.base), rateCell(m.rate, m.times), countText(m.times, '回')]))}`);
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番号の末尾(${pastTimes(item.ud)})</h4>${table(TAIL_HEAD, item.tails.map((t) => [
@@ -86,7 +88,7 @@ function section(item, next) {
   }
   if (item.units.length) {
     parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${table(UNIT_HEAD, item.units.map((u) => [
-      nameText(u.unit), nameText(u.machine), barCell(u.avg, item.units), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
+      nameText(u.unit), wrapName(u.machine), barCell(u.avg, item.units), rateCell(u.rate, u.times), countText(u.times, '回')]))}`);
   }
   return heading(item.label, next) + parts.join('');
 }
@@ -102,7 +104,7 @@ export function lockedEvidenceCard(counts, store) {
   if (!counts?.length) return '';
   const dummy = [locked('██████', '', ''), locked('+███', '枚'), locked('-███', '枚', 'minus'), locked('██', '%', ''), locked('█', '回', '')];
   const rows = ordered(counts.filter(Array.isArray), store).map(({ item: [label, md, ud], next }) => { // 配列でない行(オブジェクト等)は分割代入で落ちるので外す
-    const okN = (v) => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0; // 数でない回数(文字・NaN)は「機種NaN回」にせず省く
+    const okN = (v) => fin(v) && Number(v) > 0; // 数でない回数(文字・NaN)は回数の文字にせず省く
     const times = [okN(md) ? `機種${Number(md)}回` : '', okN(ud) ? `台番${Number(ud)}回` : ''].filter(Boolean).join('・');
     return `${heading(label, next, times ? ` 過去${times}` : '')}${table(MACHINE_HEAD, [dummy, dummy])}`;
   });

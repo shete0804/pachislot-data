@@ -3,6 +3,7 @@
 // 上部の検索窓で決定したとき(?q=)は、検索結果の全件を出す。
 // 店と県は今のサイト(index.html)と同じ DB の stores。市区は店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。
 import { fetchAllStores, fetchDays, fetchStoreNumbers } from '../api.js';
+import { showLoadError } from '../app-error.js';
 import { moreList, recentGrade } from '../components.js';
 import { pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
 import { escapeHtml, gradeBadge, nameText } from '../format.js';
@@ -45,10 +46,7 @@ app.append(box);
 let seq = 0;
 let syncing = false; // 県のボタンからヘッダーの県を合わせている間は prefchange で作り直さない
 
-function showError(target, retry) {
-  target.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
-  target.querySelector('#retry').addEventListener('click', retry);
-}
+const showError = showLoadError; // 失敗表示と再読み込みボタンは app-error.js の共通部品
 
 // ---- 検索結果(?q=) ----
 

@@ -34,7 +34,10 @@ function latestByRow(rows, targets, wanted) {
 // 閉店の店(closed_stores.json の状態が「閉店」で始まるもの。屋号変更は外さない)を一覧から外す。読めない時は外さない
 let closedLoading;
 export function loadClosedSlugs() {
-  closedLoading ||= fetch(new URL('../closed_stores.json', import.meta.url))
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000); // 返らない通信で止まらない
+  closedLoading ||= fetch(new URL('../closed_stores.json', import.meta.url), { signal: ctl.signal })
+    .finally(() => clearTimeout(timer))
     .then((r) => (r.ok ? r.json() : {}))
     .then((json) => new Set(Object.keys(json).filter((k) => String(json[k]?.['状態'] || '').startsWith('閉店'))))
     .catch(() => new Set());
@@ -300,12 +303,13 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     } catch (error) {
       console.error(error);
       if (mine !== seq) return;
-      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">もう一度読み込む</button>';
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
       list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
       return;
     }
-    const numbers = await storeNumbers;
+    const numbers = await Promise.race([storeNumbers, new Promise((resolve) => setTimeout(() => resolve({}), 20000))]); // 店番号が返らなくても一覧は出す
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた
+    try {
 
     if (targets.notImported) {
       list.innerHTML = '<p class="state">この日のデータはまだありません</p>';
@@ -377,6 +381,12 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     list.append(cardsBox);
     show(first);
     after?.(list, targets, pref, date, numbers);
+    } catch (error) {
+      // 描く途中の例外でも「読み込み中…」のまま残さない
+      console.error(error);
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+      list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
+    }
   };
 }
 
