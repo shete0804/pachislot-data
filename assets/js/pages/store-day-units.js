@@ -17,12 +17,29 @@ const num = (v) => (isBlank(v) || !Number.isFinite(Number(v)) ? null : Number(v)
 // 文字で出す値。無ければ「該当なし」(台番・機種が NaN や空欄で出ないように)
 const txt = (v) => (isBlank(v) ? '該当なし' : escapeHtml(String(v)));
 // 台番の数。欠けている・数でない台は末尾へ(並べ替えの比較を NaN にしない)
-const unitNo = (u) => { const n = num(u.unit); return n == null ? Infinity : n; };
-const byNo = (a, b) => (unitNo(a) === unitNo(b) ? 0 : unitNo(a) < unitNo(b) ? -1 : 1); // Infinity 同士の引き算(NaN)を避ける
+const unitNo = (u) => { const n = num(u.unit); return Number.isFinite(n) ? n : Infinity; };
+// 台番の小さい順。欠けた台(Infinity)は後ろ。両方欠けたときは 0 を返す(引き算で NaN にしない)
+const byNo = (a, b) => {
+  const x = unitNo(a);
+  const y = unitNo(b);
+  const fx = Number.isFinite(x);
+  const fy = Number.isFinite(y);
+  if (!fx && !fy) return 0;
+  if (!fx) return 1;
+  if (!fy) return -1;
+  return x - y;
+};
 // 配列でない・空の入力は 0 台として扱う(表を NaN や空の枠で崩さず「データがありません」を出す)
 const asUnits = (units) => (Array.isArray(units) ? units.filter((u) => u && typeof u === 'object') : []);
 // 大きい順の比較。片方が無い(null)ときは無い方を後ろへ(-Infinity 同士の引き算で NaN を返さない)
-const cmpDesc = (x, y) => (x == null && y == null ? 0 : x == null ? 1 : y == null ? -1 : y - x);
+const cmpDesc = (x, y) => {
+  const fx = Number.isFinite(x);
+  const fy = Number.isFinite(y);
+  if (!fx && !fy) return 0;
+  if (!fx) return 1;
+  if (!fy) return -1;
+  return y - x;
+};
 
 // 差枚が高い順(同じなら台番順)。差枚が無い台は後ろに台番順で並べる
 export function byUnit(units) {
@@ -86,7 +103,7 @@ function unitRows(list) {
       txt(u.unit), // 台番・機種名が欠けても空欄・「undefined」「NaN」にしない
       txt(u.machine),
       diff == null ? '該当なし' : `${colored(diff)}${barHtml(diff, max)}`,
-      g == null ? '該当なし' : `${g.toLocaleString('ja-JP')}G`,
+      g == null || !(g > 0) ? '該当なし' : `${g.toLocaleString('ja-JP')}G`, // G数0・無しは「0G」「NaNG」を出さず該当なし
       payout(u),
     ];
   });
