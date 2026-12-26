@@ -44,7 +44,13 @@ const no30 = (r) => r.total_days == null || r.total_days === '' || !Number.isFin
 const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap) && !no30(r));
 // winScore が NaN(日数・勝ち日数が数でない)になる店は最後に回す(NaN だと並びが崩れる)
 const scoreNum = (r) => { const s = winScore(r); return Number.isFinite(s) ? s : -Infinity; };
-const byWin = (rows) => noGap(rows).sort((a, b) => (scoreNum(a) === scoreNum(b) ? 0 : scoreNum(b) > scoreNum(a) ? 1 : -1));
+// 見出しは「勝率が高い順」なので、表示する勝率の高い順に並べる。同じ勝率のときだけ winScore(日数を考慮)で並べる。勝率なしは最後
+const rawRate = (r) => { const x = rateOf(r); return x == null ? -Infinity : Number(r.win_days) / Number(r.total_days); };
+const byWin = (rows) => noGap(rows).sort((a, b) => {
+  const ra = rawRate(a), rb = rawRate(b);
+  if (ra !== rb) return rb > ra ? 1 : -1;
+  return scoreNum(a) === scoreNum(b) ? 0 : scoreNum(b) > scoreNum(a) ? 1 : -1;
+});
 // 平均差枚順: サーバーの返す順に頼らず自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
 const avgNum = (r) => (r.avg_diff == null || r.avg_diff === '' || !Number.isFinite(Number(r.avg_diff)) ? -Infinity : Number(r.avg_diff));
 const byAvg = (rows) => noGap(rows).sort((a, b) => (avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1));
@@ -62,7 +68,7 @@ const COLUMNS ='slug,avg_diff,avg_diff_positive,total_days,win_days';
 let peak = 1000; // 棒の端: 表示中の一覧の最大値(マイナス含む)。一覧を出す前に更新する
 const maiOf = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.round(Number(v))); // 数でない値は NaN にせず null(画面では「該当なし」)
 // 日数・勝ち日数が欠けた/数でないときは数でない文字を勝率に出さず null(画面では「該当なし」)
-const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) && Number(r.win_days) <= Number(r.total_days) ? Math.round((100 * r.win_days) / r.total_days) : null); // win_days が null のとき「null勝」「0%」にしない
+const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_days !== '' && Number.isFinite(Number(r.win_days)) && Number.isFinite(Number(r.total_days)) && Number(r.win_days) <= Number(r.total_days) ? Math.round((100 * r.win_days) / r.total_days) : null); // 勝ち日数が null のときは勝率を出さない
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(勝率の黒い線は左端0%だけ。50%の目印は付けない=card.css)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winUnit = (w, d) => (w == null || w === '' || d == null || d === '' || !Number.isFinite(Number(w)) || !Number.isFinite(Number(d)) || Number(d) <= 0 ? '該当なし' : `${w}勝/${d}${Number(w) > Number(d) ? '台日' : '日'}`); // 勝ちが分母を超える(台ごとの勝ちと店日の混在)ときは単位を台日にする

@@ -9,15 +9,16 @@ const TITLE = '🔍 登録されていない強い日';
 const HEAD = ['日', '勝率','他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
 const pct = pctText;
 const pt = ptText;
-const cls = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '' : Math.round(Number(v) * 100) > 0 ? 'plus' : Math.round(Number(v) * 100) < 0 ? 'minus' : ''); // 「±0pt」と出る値(-0.4pt など)は緑にも赤にもしない(他の表の「±0枚」と同じ)。値が無いときも色なし
+const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)); // 空白だけの文字・true は数とみなさない
+const cls = (v) => (!fin(v) ? '' : Math.round(Number(v) * 100) > 0 ? 'plus' : Math.round(Number(v) * 100) < 0 ? 'minus' : ''); // 「±0pt」と出る値(-0.4pt など)は緑にも赤にもしない(他の表の「±0枚」と同じ)。値が無いときも色なし
 const HIDDEN_HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数'];
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「非数→非数」にせず「該当なし」(仕様書 A-3)
-const halves = (h1, h2) => ([h1, h2].every((v) => v != null && v !== '' && Number.isFinite(Number(v)))
+const halves = (h1, h2) => ([h1, h2].every(fin)
   ? `${Math.round(h1 * 100)}→${Math.round(h2 * 100)}%` : '該当なし');
 const hiddenRow = (r) => { const [name, rate, ...rest] = row(r); return [name, rate, halves(r.h1, r.h2), ...rest]; }; // 日・勝率・前半→後半・差・日数の順
 // 勝率は「n%(n勝/n日)」(仕様書 A-2。避けた方がいい日の表 store-avoid.js と同じ書き方)。日数が無いときは % だけ
 const rateWithWins = (r) => {
-  const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  const ok = fin;
   if (!ok(r.rate) || !ok(r.n) || Number(r.n) <= 0) return pct(r.rate);
   return `${pct(r.rate)}<small>(${Math.round(Number(r.rate) * Number(r.n))}勝/${Number(r.n)}日)</small>`;
 };

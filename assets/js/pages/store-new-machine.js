@@ -29,11 +29,12 @@ export function lockedNewMachineCard(counts) {
     + paywallBox('新台の成績を見る'));
 }
 
-const rate = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `${Math.round(Number(v))}%`);
-const mai = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? '該当なし' : `<span class="${Math.round(Number(v)) > 0 ? 'plus' : Math.round(Number(v)) < 0 ? 'minus' : ''}">${signedMai(v)}</span>`); // 丸めて0(「±0枚」)は緑にも赤にもしない(他の表と同じ)
+const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)); // 空白だけの文字・true は 0/1 になるので数とみなさない
+const rate = (v) => (!fin(v) ? '該当なし' : `${Math.round(Number(v))}%`);
+const mai = (v) => (!fin(v) ? '該当なし' : `<span class="${Math.round(Number(v)) > 0 ? 'plus' : Math.round(Number(v)) < 0 ? 'minus' : ''}">${signedMai(v)}</span>`); // 丸めて0(「±0枚」)は緑にも赤にもしない(他の表と同じ)
 
 // 勝率の書き方(仕様書 A-2)「n%(n勝/n台)」。勝ち台数(w)と延べ台数(n)がデータにあるときだけ括弧を付ける(新台は台数ベースなので分母は台)
-const rateWith = (v, w, n) => (rate(v) !== '該当なし' && Number.isFinite(Number(w)) && Number(n) > 0 && w !== null && w !== '' ? `${rate(v)}<small>(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));
+const rateWith = (v, w, n) => (rate(v) !== '該当なし' && fin(w) && fin(n) && Number(n) > 0 ? `${rate(v)}<small>(${Number(w)}勝/${Number(n)}台)</small>` : rate(v));
 
 // 会員の表示。full = member_out/new_machine/<店番号>.json(build_new_machines.py)
 export function newMachineCard(full) {
@@ -41,8 +42,8 @@ export function newMachineCard(full) {
   const rows = full.list.filter((m) => m && typeof m === 'object').map((m) => [
     `${m.machine == null || m.machine === '' ? '該当なし' : escapeHtml(m.machine)}<small>${countText(m.units, '台')}</small>`,
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
-    `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${Number.isFinite(Number(m.days)) && m.days !== null && m.days !== '' ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
-    `${mai(m.avg)}<small>店平均 ${(m.storeAvg == null || m.storeAvg === '' || !Number.isFinite(Number(m.storeAvg))) ? '該当なし' : signedMai(m.storeAvg)}</small>`,
+    `<b>${m.from ? md(m.from) : '該当なし'}</b><small>${fin(m.days) ? `導入から${Number(m.days)}日目` : '該当なし'}</small>`,
+    `${mai(m.avg)}<small>店平均 ${!fin(m.storeAvg) ? '該当なし' : signedMai(m.storeAvg)}</small>`,
     `${rateWith(m.win, m.winCount, m.unitDays)}<small>店平均 ${rateWith(m.storeWin, m.storeWinCount, m.storeUnitDays)}</small>`,
   ]);
   const more = Math.floor(Number(full.count)) > full.list.length ? `<p class="state">ほか${Math.floor(Number(full.count)) - full.list.length}機種</p>` : ''; // 文字や小数の件数でも整数で出す
