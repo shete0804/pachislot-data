@@ -123,7 +123,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
     content = `<h3 class="data-sub">${monthNo}月の平均差枚順${full ? '' : '・上位3機種は無料'}${daysPart(data.days)}</h3>${
       rows.length ? longTable(MONTH_HEAD, rows) : '<p class="state">該当なし</p>'}`;
   }
-  return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full ? '' : paywallBox('4機種目以降の月間累計を見る')));
+  return card('data', 'kishu-month', '📅 機種別の月間累計', content + (full || rows.length < 3 ? '' : paywallBox('4機種目以降の月間累計を見る')));
 }
 
 export const fetchKishuRate = (number) => fetchJson('kishu_rate', number);
@@ -150,7 +150,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
     : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${
-      full ? '' : paywallBox('4機種目以降の総合を見る')}`);
+      full || list.length < 3 ? '' : paywallBox('4機種目以降の総合を見る')}`);
 }
 
 const RATE_HEAD = ['日付', '出率', '平均G', '台数'];
@@ -239,7 +239,7 @@ export function kishuRateCard(data, index = 0, period = FREE_DAYS, full = null) 
   const src = full && period !== 'all' ? full.rate : data;
   const rows = mergeSameMachine(Array.isArray(src) ? src : []); // 配列でないデータでも落ちない
   return card('data', 'kishu-rate', '📈 出率・G数の一覧', `<h3 class="data-sub rate-rule">順位は台数が多い順${full ? '' : '（上位3機種は無料）'}</h3>${tier('period', '期間', `<div class="chips chips--period">${periodChips('rate-period', period)}</div>`)}${
-    rateList(rows, index, period)}${full ? '' : paywallBox('4機種目以降の出率・G数の一覧を見る')}`);
+    rateList(rows, index, period)}${full || rows.filter(Array.isArray).map((m) => memberMachine(m, period)).filter(Boolean).length < 3 ? '' : paywallBox('4機種目以降の出率・G数の一覧を見る')}`);
 }
 
 function body(top, cond, period, all) {
@@ -260,7 +260,8 @@ export function kishuDayCard(top, cond = String(new Date().getDate() % 10), peri
   const conds = `<select class="kishu-cond-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
     CONDS.map(([key]) => `<option value="${key}"${key === cond ? ' selected' : ''}>${optionLabel(`${key}のつく日`, dayAvg[`d${key}`])}</option>`).join('')}</select>`;
   const all = Boolean(full) && period !== 'all';
-  const cta = full ? '' : paywallBox('<span class="paywall__head">全機種の強い日を見る</span><span class="paywall__sub">4機種目以降・全期間の数字が会員で見られます</span>');
+  const freeRows = (top?.[period]?.[cond]?.rows || []).filter(Array.isArray).length; // 表が3行未満なら「4機種目以降」は無いので案内を出さない
+  const cta = full || freeRows < 3 ? '' : paywallBox('<span class="paywall__head">全機種の強い日を見る</span><span class="paywall__sub">4機種目以降・全期間の数字が会員で見られます</span>');
   const content = cta + body(all ? full.top?.[period] : top?.[period], cond, period, all);
   return card('data', 'kishu-days', '🎯 日付の末尾ごとの強い機種',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('kishu-period', period)}</div>`)}${tier('cond', '日付の末尾', conds)}${content}`);

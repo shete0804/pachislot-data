@@ -2,7 +2,9 @@
 // 無料は直近90日に入った新台の機種数だけ(new_machine_count/<店番号>.json = [機種数])。機種名と数字は会員だけ。
 import { paywallBox } from '../paywall.js';
 import { escapeHtml, signedMai } from '../format.js';
-import { card, countText, locked, table } from './store-parts.js';
+import { card, countText as countTextRaw, locked, table } from './store-parts.js';
+// 空白だけの文字・true は Number() で 0/1 になり「1台」と出るので、欠けとして「該当なし」にする
+const countText = (v, unit) => countTextRaw(typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? v : null, unit);
 
 const TITLE = '🆕 新台';
 const md = (iso) => { const h = /^\d{4}-(\d{1,2})-(\d{1,2})/.exec(String(iso ?? '')); return h ? `${Number(h[1])}/${Number(h[2])}` : '該当なし'; }; // 時刻付き(2026-12-05T00:00)でも「12/NaN」にしない // 日付が欠けても落ちない・NaNを出さない

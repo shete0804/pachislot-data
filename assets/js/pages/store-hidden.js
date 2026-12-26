@@ -3,13 +3,15 @@
 // 無料は件数だけ(hidden_count/<店番号>.json = [件数, 登録済みの最高より強い日があれば1])。日の名前と数字は会員だけ。
 import { nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { baseNote, card, countText, locked, table } from './store-parts.js';
+import { baseNote, card, countText as countTextRaw, locked, table } from './store-parts.js';
+// 空白だけの文字・true は Number() で 0/1 になり「1日」と出るので、欠けとして「該当なし」にする
+const countText = (v, unit) => countTextRaw(typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? v : null, unit);
 
 const TITLE = '🔍 登録されていない強い日';
 const HEAD = ['日', '勝率','他の日との差', '日数']; // 日の名前は左端(他の表と同じ。名前の列は左)
-const pct = pctText;
-const pt = ptText;
-const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)); // 空白だけの文字・true は数とみなさない
+const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+const pct = (v) => (fin(v) ? pctText(v) : '該当なし'); // 空白だけの文字・true は 0%/1% にせず「該当なし」
+const pt = (v) => (fin(v) ? ptText(v) : '該当なし'); // 空白だけの文字・true は数とみなさない
 const cls = (v) => (!fin(v) ? '' : Math.round(Number(v) * 100) > 0 ? 'plus' : Math.round(Number(v) * 100) < 0 ? 'minus' : ''); // 「±0pt」と出る値(-0.4pt など)は緑にも赤にもしない(他の表の「±0枚」と同じ)。値が無いときも色なし
 const HIDDEN_HEAD = ['日', '勝率','前半→後半', '他の日との差', '日数'];
 // 前半→後半の勝率。どちらかが無い・非数なら「0→0%」「非数→非数」にせず「該当なし」(仕様書 A-3)

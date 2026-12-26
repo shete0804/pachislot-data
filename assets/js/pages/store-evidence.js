@@ -4,7 +4,9 @@
 import { escapeHtml, nameText } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { paywallBox } from '../paywall.js';
-import { card, colored as coloredRaw, countText, locked, table } from './store-parts.js';
+import { card, colored as coloredRaw, countText as countTextRaw, locked, table } from './store-parts.js';
+// 空白だけの文字・true は Number() で 0/1 になり「0回」「1台」と出るので、欠けとして「該当なし」にする
+const countText = (v, unit) => countTextRaw(typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? v : null, unit);
 
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
 const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)); // 空白だけの文字・true は 0/1 になるので数とみなさない
