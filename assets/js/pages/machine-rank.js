@@ -74,7 +74,7 @@ export async function renderRankList(list, ctx) {
     title: `第${i + 1}位`,
     name: storeOf(no)?.name || '該当なし', // 店が引けなくてもカードの店名を空欄にしない(ics.js・他の表と同じ語。仕様書 A-3)
     area: storeOf(no)?.ward || '',
-    // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「日」)。平均差枚はそのあと
+    // 勝率が先、その下に小さく「(◯勝/◯日)」(勝率は台ごとの勝ち負けで、分母 days は延べ台日。表示は「台日」)。平均差枚はそのあと
     figure: `<div class="card__figure" style="overflow-wrap:anywhere;min-width:0"><div class="rank-rate">勝率 <b class="recent-num">${rate != null ? `${Math.round(rate)}%` : '該当なし'}</b>${days != null && (wins != null || (rate != null && units != null)) ? `<span class="rank-rate-sample">(${w.toLocaleString('ja-JP')}勝/${den.toLocaleString('ja-JP')}台日</span><span class="rank-rate-sample">)</span>` : ''}</div>${barHtml('rate', rate)}平均差枚 ${diffNumberHtml(avg)}${barHtml('diff', avg, peak)}</div>`,
     extra: i < FREE_TOP ? top3Slot(no) : '',
     });
@@ -84,10 +84,8 @@ export async function renderRankList(list, ctx) {
   list.style.overflowWrap = 'anywhere'; // 375pxで長い機種名・店名が枠からはみ出さない(会員の全順位の一覧にも効く)
   // 機種ページ k/ 下の「〜のシリーズ全体の強い店 →」(v2_build/kishu_pages.py が作る)と同じ語。この画面の見出しは「〜の強い店」
   const own = ctx.showPageLink ? pageHref(pages, key) : '';
-  // k/ ページ(showPageLink なし)は h1 が同じ文言なので h2 を出さない。ページに同じ文字の見出しが既にある時も出さない
-  const headText = `${name}の強い店`;
-  const dupHead = [...document.querySelectorAll('h1,h2,h3')].some((h) => !list.contains(h) && h.textContent.trim() === headText);
-  list.innerHTML = `${ctx.showPageLink && !dupHead ? `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>` : ''}
+  // k/ ページ(showPageLink なし)は h1 が同じ文言なので h2 を出さない
+  list.innerHTML = `${ctx.showPageLink ? `<h2 class="list-title">${escapeHtml(name)}の強い店</h2>` : ''}
     <p class="list-sub">${escapeHtml(pref)}・直近30日・平均差枚と勝率が高い順</p>
     <a class="day-link" href="${escapeHtml(find.href)}">置いている店をすべて見る</a>${
   own ? `<a class="day-link" href="${escapeHtml(own)}">この${key.startsWith('s:') ? 'シリーズ' : '機種'}の専用ページ</a>` : ''}`;

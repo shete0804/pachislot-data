@@ -13,7 +13,7 @@ import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
 // 数の型か、中身のある数の文字だけを数とみなす(空白だけの文字・true は Number() で 0/1 になり「0枚」と出るため除く)
 const okNum = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
-const colored = (v) => coloredRaw(okNum(v) ? Math.round(Number(v)) : (v == null || (typeof v === 'number' && !Number.isFinite(v)) || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean' ? null : v)); // NaN(平均の計算で出た値)は「該当なし」にする(数として表示しない)
+const colored = (v) => (okNum(v) && Math.round(Number(v)) === 0 ? '±0枚' : coloredRaw(okNum(v) ? Math.round(Number(v)) : (v == null || (typeof v === 'number' && !Number.isFinite(v)) || (typeof v === 'string' && v.trim() === '') || typeof v === 'boolean' ? null : v))); // ±0は色なし。NaN(平均の計算で出た値)は「該当なし」にする(数として表示しない)
 // 台数が空白だけの文字・true のときは「0台」「1台」にせず「該当なし」(countText は Number() で 0/1 にしてしまうため)
 const cntText = (v) => countText(okNum(v) ? v : null, '台');
 const FREE_DAYS = 30;

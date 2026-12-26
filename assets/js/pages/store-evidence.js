@@ -7,7 +7,7 @@ import { paywallBox } from '../paywall.js';
 import { card, colored as coloredRaw, countText, locked, table } from './store-parts.js';
 
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
-const colored = (v) => coloredRaw(v != null && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)) : v);
+const colored = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) && Math.round(Number(v)) === 0 ? '±0枚' : coloredRaw(v != null && v !== '' && Number.isFinite(Number(v)) ? Math.round(Number(v)) : v)); // 丸めて0は緑にも赤にもしない(他の表の「±0枚」と同じ)
 const TITLE = '🔥 熱い日の根拠';
 const ANNIV = '周年';
 const MACHINE_HEAD = ['機種', '平均差枚', '他の日', '勝率', '回数'];

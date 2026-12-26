@@ -34,11 +34,14 @@ export function tailStrength(withDiff) {
   return { best: list[0], worst: list[list.length - 1] };
 }
 
+const NO_VALUE = '－'; // 差枚が無い時は NaN・空欄でなく「－」を出す(仕様書 2026-12-14)
+const noValueCard = () => card('data', 'summary', '📝 この日のまとめ', `<ul class="day-chips day-chips--wrap"><li><b>最高台</b> ${NO_VALUE}</li><li><b>最低台</b> ${NO_VALUE}</li></ul>`);
 export function summaryCard(units) {
-  if (!units?.length || hasNoDiff(units)) return '';
+  if (!units?.length) return '';
   // 空文字・NaN・文字の差枚は最高台・最低台・末尾の平均に混ぜない(並べ替えが NaN で崩れる)
   const withDiff = units.filter((u) => u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))).map((u) => ({ ...u, diff: Number(u.diff) }));
-  if (!withDiff.length) return '';
+  // 差枚が無い日(数字が1つも無い・全台が差枚なし扱い)は、カードを消さず「－」を出す(空欄にしない)
+  if (!withDiff.length || hasNoDiff(units)) return noValueCard();
   const sorted = [...withDiff].sort((a, b) => b.diff - a.diff || unitNo(a) - unitNo(b) || 0); // 台番が欠けた台は末尾へ。Infinity 同士の引き算(NaN)で並びが崩れない
   const top = sorted[0];
   const low = sorted[sorted.length - 1];
