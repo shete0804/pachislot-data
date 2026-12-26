@@ -72,7 +72,7 @@ const rateOf = (r) => (Number(r.total_days) > 0 && r.win_days != null && r.win_d
 // 補足(回数・日数)は名前の横にかっこで置く(縦を増やさない)。bar は components.js の barHtml(勝率の黒い線は左端0%だけ。50%の目印は付けない=card.css)
 const lead = (label, big, sub, bar = '') => `<span class="lead-label">${label}${sub ? `<small class="lead-sub">(${sub})</small>` : ''}</span>${big}${bar}`;
 const winUnit = (w, d) => (w == null || w === '' || d == null || d === '' || !Number.isFinite(Number(w)) || !Number.isFinite(Number(d)) || Number(d) <= 0 ? '該当なし' : `${w}勝/${d}${Number(w) > Number(d) ? '台日' : '日'}`); // 勝ちが分母を超える(台ごとの勝ちと店日の混在)ときは単位を台日にする
-const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, winUnit(r.win_days, r.total_days), barHtml('rate', rateOf(r))); // 仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
+const winLead = (r) => lead('勝率', rateOf(r) == null ? '<span class="big-num" style="font-size:16px">該当なし</span>' : `<span class="big-num">${rateOf(r)}%</span>`, winUnit(r.win_days, r.total_days), rateOf(r) == null ? '' : barHtml('rate', rateOf(r))); // 値なしは目盛りを出さない(daylist.js 213行と同じ)。仕様書 A-2: 「n%(n勝/n日)」の形にそろえる
 const avgLead = (r) => lead('平均差枚', diffNumberHtml(maiOf(r.avg_diff)), Number(r.total_days) > 0 && r.total_days != null && r.total_days !== '' ? `${r.total_days}日` : '', barHtml('diff', maiOf(r.avg_diff), peak)); // 日数が欠けても「undefined日」を出さない
 const recentLead = (r) => lead('直近差枚', diffNumberHtml(maiOf(r.recent_diff)), '', barHtml('diff', maiOf(r.recent_diff), peak));
 // 左に出していない方の数字を札にする
@@ -321,7 +321,7 @@ function dayCard({ row, store, rank }, option, numbers) {
     diff: () => `${diffNumberHtml(row.avg_diff)}${barHtml('diff', row.avg_diff, peak)}<span class="pill">平均G ${g}</span>`,
     g: () => `<span class="big-num"${g === '該当なし' ? ' style="font-size:16px"' : ''}>${g}</span> ${diffPill}`, // 「該当なし」は他の大きい数字(diffNumberHtml・勝率)と同じ小さめの字(375pxで折り返さない)
     total: () => `${diffNumberHtml(options_total(row))} ${diffPill}`,
-    rate: () => `<span class="big-num"${rate === '該当なし' ? ' style="font-size:16px"' : ''}>${rate}</span>${units}${barHtml('rate', rate === '該当なし' ? null : Number(row.win_rate) * 100)} ${diffPill}`,
+    rate: () => `<span class="big-num"${rate === '該当なし' ? ' style="font-size:16px"' : ''}>${rate}</span>${units}${rate === '該当なし' ? '' : barHtml('rate', Number(row.win_rate) * 100)} ${diffPill}`,
   }[option.key]();
   // 順位が無い理由
   const none = {
