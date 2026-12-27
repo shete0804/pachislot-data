@@ -274,7 +274,9 @@ const storeNumbers = fetchStoreNumbers();
 let realIndex = {};
 const REAL_TITLE = '特定日に毎回プラスなら「本物」、そうでなければ「名ばかり」です';
 // 選んだ条件(例「0のつく日」)の判定 realIndex[店番号].p[条件の表記]。無ければ空(店全体の v は使わない)
-const realPill = (number, cond) => realBadge(cond ? realIndex[number]?.p?.[cond] : null, '特定日の実績 ')
+const realPill = (number, cond) => (cond && realIndex[number]?.p?.[cond] == null
+  ? '<span class="real-badge real-badge--none" style="background:#9e9e9e">特定日の実績 判定なし</span>' // 行ごとに札の有無がばらつかないよう、判定が無い店も札を出す
+  : realBadge(cond ? realIndex[number]?.p?.[cond] : null, '特定日の実績 '))
   .replace('<span ', `<span title="${REAL_TITLE}" `);
 
 // 市区は③店を探す・店ページと同じ(検索辞書の市区 → 無ければ DB の ward)。辞書が読めなければ DB の ward
@@ -637,6 +639,12 @@ async function render(isAuto = false) {
     if (!rows.length) {
       list.innerHTML = `<p class="state">${escapeHtml(place)}の順位に出せる店はありません</p>`;
       return;
+    }
+    if (tab.key === 'pattern') { // プルダウンの「1位 ○枚」を、この一覧(絞り込み前)の1位と同じ数字にそろえる
+      const top = view.order(data.rows)[0];
+      const topAvg = top ? Math.round(sortValue.avg(top)) : NaN;
+      const opt = document.querySelector(`#pattern-select option[value="${option.key}"]`);
+      if (opt && Number.isFinite(topAvg)) opt.textContent = `${option.text}(1位 ${topAvg > 0 ? '+' : topAvg < 0 ? '-' : ''}${Math.abs(topAvg).toLocaleString('ja-JP')}枚)`;
     }
     peak = barPeak(rows.map((r) => (r.recent_date ? r.recent_diff : r.avg_diff !== undefined ? r.avg_diff : r.diff)));
     const numbers = await storeNumbers;
