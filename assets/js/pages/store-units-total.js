@@ -197,7 +197,9 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
     <select class="unit-number" aria-label="台番で絞る"><option value="">すべての台番</option>${byMachine
     .filter((u) => u.unit != null && u.unit !== '') // 台番が欠けた台で「undefined番」を出さない
     .map((u) => `<option value="${escapeHtml(String(u.unit))}"${String(u.unit) === String(unitNo) ? ' selected' : ''}>${escapeHtml(String(u.unit))}番</option>`).join('')}</select>`;
-  const controls = chips('units-period', [['all', '総合'], ...PERIODS.map((n) => [n, `${n}日`])], hasRange(cond) ? '' : periodIn, isMember ? [] : PAID_PERIODS)
+  const held = unitDates(days);
+  const note = held.length && held.length <= 30 ? `<p>いま読める台ごとのデータは${md(held[0])}〜${md(held[held.length - 1])}の${held.length}日分だけです(「総合」も同じ日数)</p>` : '';
+  const controls = note + chips('units-period', [['all', '総合'], ...PERIODS.map((n) => [n, `${n}日`])], hasRange(cond) ? '' : periodIn, isMember ? [] : PAID_PERIODS)
     + rangeHtml(cond, pool) + condHtml(cond, { eventDays })
     + chips('units-metric', Object.entries(METRICS), metric)
     + chips('units-order', Object.entries(ORDERS), order) + select;

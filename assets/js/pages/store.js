@@ -468,11 +468,11 @@ async function load(box) {
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
       // 仕様書 B(T294): 「30日」が月間累計にあたるため、月間累計のタブは出さない(kishuMonthCard は他で使えるよう残す)
       ['krate', '一覧',kishuRateCard(kishuRate, undefined, undefined, full)],
-      ['kbest', '優秀<span>回数</span>', machineCard(report)],
+      ['kbest', '優秀<span>回数</span>', machineCard(report, eventPatterns(store).join('、'))],
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));
     fill('daiban', cutTabs([
-      ['tails', '末尾', tailCard(report)],
+      ['tails', '末尾', tailCard(report, eventPatterns(store).join('、'))],
       ['units', '台ごと<span>(総合)</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['matrix', '末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み台', member ? dentCard(dentFull) : lockedDentCard(dentCount)],

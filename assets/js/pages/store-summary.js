@@ -5,7 +5,7 @@ import { isAnniversary, matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, nameText, slashDate } from '../format.js';
 import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
-import { canUse, changeCond, hasRange, newCond, pickDates, rangeHtml, spanText } from './date-cond.js';
+import { canUse, changeCond, condHtml, condName, hasRange, newCond, pickDates, rangeHtml, spanText } from './date-cond.js';
 import { tier } from '../tier.js';
 import {
   avgHtml, card, foldBars, sinceOf, spanName, value,
@@ -148,7 +148,7 @@ export function selectCut(button) {
 // 優秀機種・強い末尾に入った回数。期間(記録のある直近N日)か日付の範囲を選び、回数を棒で出す。30日までは無料、90日以上とランクは有料(12-11 の決定4)
 const FREE_BEST = 30;
 const BEST_PERIODS = ['all', 30, 90, 180, 365];
-const best = { report: null, machine: { period: FREE_BEST, cond: newCond(), lock: false }, tail: { period: FREE_BEST, cond: newCond(), lock: false } };
+const best = { report: null, eventDays: '', machine: { period: FREE_BEST, cond: newCond(), lock: false }, tail: { period: FREE_BEST, cond: newCond(), lock: false } };
 const BEST_CARD = { machine: ['best-machines', '🎰 優秀機種に入った回数'], tail: ['best-tails', '🔢 強い末尾に入った回数'] };
 
 function bestCard(kind) {
@@ -161,13 +161,13 @@ function bestCard(kind) {
   const chips = `<div class="chips chips--period">${BEST_PERIODS.map((n) => `<button type="button" data-best="${kind}" data-best-period="${n}"${
     isLocked(n) ? ' class="is-locked" style="opacity:.6" title="有料"' : ''} aria-pressed="${st.lock ? st.lock === n : !hasRange(st.cond) && n === st.period}"${
     canUse(n, recorded.length) ? '' : ' disabled'}>${isLocked(n) ? '🔒' : ''}${n === 'all' ? '全期間' : `${n}日`}</button>`).join('')}</div>`;
-  const controls = tier('period', '期間', chips) + `<div data-best-range="${kind}">${rangeHtml(st.cond, pool)}</div>`;
+  const controls = tier('period', '期間', chips) + `<div data-best-range="${kind}">${condHtml(st.cond, { eventDays: best.eventDays })}${rangeHtml(st.cond, pool)}</div>`;
   const locked = member ? '' : paywallBox('90日以上の回数とランクを見る');
   if (st.lock) return card('data', id, title, controls + locked);
-  const picked = pickDates(pool, st.period, st.cond);
-  const counts = bestCounts(best.report, picked.window)[kind === 'tail' ? 'tails' : 'machines'];
+  const picked = pickDates(pool, st.period, st.cond, best.eventDays);
+  const counts = bestCounts(best.report, picked.hits)[kind === 'tail' ? 'tails' : 'machines'];
   // 末尾のランクは会員だけ(180日の割合。S 10%以上・A 6%以上・B 4%以上)
-  const base = kind === 'tail' && member ? bestCounts(best.report, recorded.slice(-180)) : null;
+  const base = kind === 'tail' && member && !condName(st.cond) ? bestCounts(best.report, recorded.slice(-180)) : null;
   const rank = (name) => (base && base.days >= 3 ? gradeBadge(tailGrade(new Map(base.tails).get(name) || 0, base.days)) : '');
   const rows = counts.map(([name, n]) => ({ name: `${escapeHtml(name)}${rank(name)}`, lines: [{ kind: 'count', v: n, text: `${n}回` }] }));
   return card('data', id, title, `${controls}<h3 class="data-sub">${spanText(picked, st.cond)}</h3>${
@@ -182,7 +182,7 @@ if (typeof document !== 'undefined') {
     const n = bestPeriod === 'all' ? 'all' : Number(bestPeriod);
     const st = best[kind];
     st.lock = !member && n !== FREE_BEST ? n : false;
-    if (!st.lock) { st.period = n; st.cond = newCond(); }
+    if (!st.lock) { st.period = n; st.cond = { ...st.cond, from: '', to: '' }; }
     redraw(kind);
   });
   document.addEventListener('change', (event) => {
@@ -192,8 +192,8 @@ if (typeof document !== 'undefined') {
     redraw(kind);
   });
 }
-export const machineCard = (report) => { best.report = report; return bestCard('machine'); };
-export const tailCard = (report) => { best.report = report; return bestCard('tail'); };
+export const machineCard = (report, eventDays = best.eventDays) => { best.report = report; best.eventDays = eventDays; return bestCard('machine'); };
+export const tailCard = (report, eventDays = best.eventDays) => { best.report = report; best.eventDays = eventDays; return bestCard('tail'); };
 
 // まとめタブ: その店の要点だけ。成績は「勝率・平均・合計」の同じ書き方でそろえる(具体的な日付は狙い目タブ)
 const pct = (w, n) => Math.round((100 * w) / n);
