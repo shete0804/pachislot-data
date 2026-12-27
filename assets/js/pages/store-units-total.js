@@ -62,7 +62,7 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
 const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(iso).slice(5).split('-').map(Number).join('/') : '該当なし'); // 日付が欠けても落ちない・NaNを出さない
 
-// 台の入れ替え(site_structure_plan.md 17章): 機種が変わった所で区切り、またいで足さない。
+// 台の入れ替え: 内訳は機種が変わった所で区切り、台の数字(total)は期間内の全機種を合わせる(2026-12-28 ユーザー指示)。
 // 今の台 = 最新の日にある台番。最新の機種が続いている区間が current、それより前は past(新しい順)。
 // 期間は最新の日を含む「データのある日」の数。差枚の無い日は G 数だけ足す。
 const unitsOf = (days, date) => (Array.isArray(days?.[date]?.units) ? days[date].units : []); // units が欠けた日で落ちない(store-tail-matrix.js と同じ扱い)
@@ -95,7 +95,9 @@ export function unitTotals(days, period, only = null) {
   const latest = dates.length ? unitsOf(days, dates.at(-1)) : [];
   return latest.map((u) => {
     const [current, ...past] = [...segments.get(u.unit)].reverse();
-    return { unit: u.unit, current, past };
+    const total = [current, ...past].reduce((t, s) => ({ diff: t.diff + s.diff, diffDays: t.diffDays + s.diffDays, g: t.g + s.g, gDays: t.gDays + s.gDays }),
+      { diff: 0, diffDays: 0, g: 0, gDays: 0 }); // 平均差枚は valueOf が 全差枚÷差枚のある日数 で出す
+    return { unit: u.unit, current, past, total };
   }).sort((a, b) => (Number(a.unit) - Number(b.unit)) || String(a.unit ?? '').localeCompare(String(b.unit ?? ''))); // 台番が数でない時に比較が NaN で並びが崩れない
 }
 
@@ -179,15 +181,16 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   // 台番での絞り込み(仕様書 C): 機種で絞った中の台番から選ぶ
   const list = byMachine.filter((u) => !unitNo || String(u.unit) === String(unitNo));
   if (order === 'value') {
-    list.sort((a, b) => { const x = valueOf(a.current, metric) ?? -Infinity; const y = valueOf(b.current, metric) ?? -Infinity; return x === y ? 0 : y - x; }); // 値なし同士(-Infinity - -Infinity)が NaN にならない
+    list.sort((a, b) => { const x = valueOf(a.total, metric) ?? -Infinity; const y = valueOf(b.total, metric) ?? -Infinity; return x === y ? 0 : y - x; }); // 値なし同士(-Infinity - -Infinity)が NaN にならない
   }
-  // 台ごとの棒グラフ。入れ替えがあった台は、前の機種の分を下に区切って出す
-  const bars = list.map(({ unit, current, past }) => {
-    const v = valueOf(current, metric);
-    const since = past.length ? ` ${md(current.from)}〜` : '';
-    const old = past.map((s) => `<span class="unit-past">前: ${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${text(valueOf(s, metric), metric)}</span>`).join('');
-    return { name: `<b>${nameText(unit)}番</b> ${nameText(current.machine)}${since}`, sub: old,
-      lines: [metric === 'g' ? { kind: 'count', v, text: text(v, metric) } : diffLine(v, text(v, metric))] };
+  // 台ごとの棒グラフ。大きい数字は全機種の合計。入れ替えがあった台は、上に機種ごとの内訳(今の機種も含む)を小さく出す
+  const bars = list.map(({ unit, current, past, total }) => {
+    const v = valueOf(total, metric);
+    const parts = past.length ? [current, ...past].filter((s) => s.diffDays || s.gDays) : [];
+    const detail = parts.map((s) => `<span class="unit-past">${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${text(valueOf(s, metric), metric)}</span>`).join('');
+    const shown = past.length ? `<span class="unit-total">${text(v, metric)}</span>` : text(v, metric);
+    return { name: past.length ? `<b>${nameText(unit)}番</b> ${parts.length}機種の合計` : `<b>${nameText(unit)}番</b> ${nameText(current.machine)}`, sub: detail,
+      lines: [metric === 'g' ? { kind: 'count', v, text: shown } : diffLine(v, shown)] };
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
     <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>
@@ -204,7 +207,7 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
       locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')])) + paywallBox('90日以上の台番の詳細を見る'));
   }
   // 末尾は選んだ期間・日付の全部の台、台番順の全体グラフは絞り込んだ台(差枚のある台だけ)
-  const overview = metric === 'g' ? [] : list.filter((u) => u.current.diffDays).map((u) => ({ unit: u.unit, diff: valueOf(u.current, metric) }))
+  const overview = metric === 'g' ? [] : list.filter((u) => u.total.diffDays).map((u) => ({ unit: u.unit, diff: valueOf(u.total, metric) }))
     .sort((a, b) => Number(a.unit) - Number(b.unit));
   return card('data', 'unit-totals', TITLE, `${controls}${picked.window.length ? `<p class="state">${spanText(picked, cond)}</p>` : ''}${picked.hits.length && list.length
     ? `${overview.length > 1 ? unitChart(overview) : ''}<h3 class="data-sub">台ごとの${METRICS[metric]}</h3>${foldBars(bars, { stack: true })}`

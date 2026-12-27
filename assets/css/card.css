@@ -1287,3 +1287,6 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .cond-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; }
 .cond-picks select, .cond-range input { width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 2px solid var(--tier, var(--ink)); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
 .chips--nth { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+
+/* 台番号: 機種が入れ替わった台の合計は大きく */
+.stat-line em .unit-total { font-size: 17px; }
