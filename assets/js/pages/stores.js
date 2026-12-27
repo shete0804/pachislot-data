@@ -46,7 +46,12 @@ app.append(box);
 let seq = 0;
 let syncing = false; // 県のボタンからヘッダーの県を合わせている間は prefchange で作り直さない
 
-const showError = showLoadError; // 失敗表示と再読み込みボタンは app-error.js の共通部品
+// 失敗表示は app-error.js の共通部品。ボタンの文字は「再読込」にして、押すと取り直す(読み込み中のまま止めない)
+function showError(target, retry) {
+  showLoadError(target, retry, '読み込めませんでした');
+  const button = target.querySelector('button');
+  if (button) button.textContent = '再読込';
+}
 
 // ---- 検索結果(?q=) ----
 

@@ -37,10 +37,10 @@ export function loadClosedSlugs() {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 15000); // 返らない通信で止まらない
   closedLoading ||= fetch(new URL('../closed_stores.json', import.meta.url), { signal: ctl.signal })
-    .finally(() => clearTimeout(timer))
-    .then((r) => (r.ok ? r.json() : {}))
+    .then((r) => (r.ok ? r.json() : {})) // 本文を読む間も打ち切りの対象(timer は読み終えてから消す)
     .then((json) => new Set(Object.keys(json).filter((k) => String(json[k]?.['状態'] || '').startsWith('閉店'))))
-    .catch(() => new Set());
+    .catch(() => new Set())
+    .finally(() => clearTimeout(timer));
   return closedLoading;
 }
 

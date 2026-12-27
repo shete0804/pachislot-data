@@ -14,7 +14,13 @@ const pad = (n) => String(n).padStart(2, '0');
 const fetchLimited = (url) => {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 15000);
-  return fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(timer));
+  // 本文(json)を読む間も打ち切りの対象にする。読み終えるか失敗したら timer を消す
+  return fetch(url, { signal: ctl.signal }).then((r) => {
+    const json = r.json.bind(r);
+    r.json = () => json().finally(() => clearTimeout(timer));
+    if (!r.ok) clearTimeout(timer);
+    return r;
+  }, (e) => { clearTimeout(timer); throw e; });
 };
 const withTimeout = (promise, ms) => {
   let timer;

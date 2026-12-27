@@ -10,7 +10,7 @@ const PAGE_ROWS = 1000; // 1回の応答で返る行数の上限
 const SLUGS_PER_REQUEST = 50; // 店名は日本語でURLが長くなるので分ける
 
 // 同じ表・同じ条件の同時リクエストは1つにまとめる(終わったら外す。会員と未会員は token で別扱い)
-const LOAD_FAILED_MESSAGE = '読み込めませんでした。再読み込み';
+const LOAD_FAILED_MESSAGE = '読み込めませんでした。再試行してください';
 const inflight = new Map();
 function select(table, params, token) {
   const id = `${table}?${new URLSearchParams(params)}|${token || ''}`;
@@ -105,13 +105,23 @@ async function selectDays(params) {
 // in.(...) の値。店名にカンマやかっこがあっても壊れないように引用符で囲む
 const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]/g, '\\$&')}"`).join(',')})`;
 
-// 成功した店一覧は localStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
+// 成功した店一覧は sessionStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
 export async function fetchStores(pref) {
-  return withSavedFallback(`stores_cache_v1:${pref}`, () => select('stores', {
-    select: 'slug,name,ward,anniversary_date,event_days,lottery_info',
-    pref: `eq.${pref}`,
-    order: 'slug',
-  }));
+  const key = `stores_cache_v1:${pref}`;
+  try {
+    const rows = await select('stores', {
+      select: 'slug,name,ward,anniversary_date,event_days,lottery_info',
+      pref: `eq.${pref}`,
+      order: 'slug',
+    });
+    try { sessionStorage.setItem(key, JSON.stringify(rows)); } catch { /* 容量・無効でも表示は続ける */ }
+    return rows;
+  } catch (error) {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { /* 保存分が無い・壊れている */ }
+    if (Array.isArray(saved) && saved.length) return saved;
+    throw error; // 保存分も無ければ今まで通りエラー(画面は「読み込めませんでした」)
+  }
 }
 
 // 県の店別180日集計(表 store_stats_180)。1000行ずつ最後まで読み、失敗時は前回の分(localStorage)を返す
