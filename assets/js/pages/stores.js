@@ -46,11 +46,11 @@ app.append(box);
 let seq = 0;
 let syncing = false; // 県のボタンからヘッダーの県を合わせている間は prefchange で作り直さない
 
-// 失敗表示は app-error.js の共通部品。ボタンの文字は「再読込」にして、押すと取り直す(読み込み中のまま止めない)
+// 失敗表示は app-error.js の共通部品。ボタンの文字は「再試行」にして、押すと取り直す(読み込み中のまま止めない)
 function showError(target, retry) {
   showLoadError(target, retry, '読み込めませんでした');
   const button = target.querySelector('button');
-  if (button) button.textContent = '再読込';
+  if (button) button.textContent = '再試行';
 }
 
 // ---- 検索結果(?q=) ----
@@ -69,6 +69,11 @@ async function renderSearch() {
   }
   if (mine !== seq) return;
   const { hits, byMachine } = result;
+  if (byMachine) { // 見出しの「台数が多い順」どおりに並べる(選んだ県が先 → 台数が多い順 → 店名順。台数なしの店は後ろ)
+    const other = (h) => Number(h.store.pref !== pref);
+    hits.sort((a, b) => other(a) - other(b) || safeNum(b.total) - safeNum(a.total)
+      || String(a.store.name || '').localeCompare(String(b.store.name || ''), 'ja'));
+  }
   const back = `<a class="day-link" href="./">県・市区町村から探す</a>${termLinks(query).map(termItem).join('')}`;
   if (!hits.length) {
     box.innerHTML = termLinks(query).length ? back

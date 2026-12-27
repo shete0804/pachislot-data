@@ -365,7 +365,7 @@ async function render() {
       list.append(box);
       Promise.resolve(dayList(box)(pref, day)).catch((error) => {
         console.error(error);
-        box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry-day">再読込</button>';
+        box.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry-day">再試行</button>';
         box.querySelector('#retry-day')?.addEventListener('click', render);
       });
     }
@@ -446,7 +446,7 @@ async function render() {
   } catch (error) {
     console.error(error);
     if (mine !== seq) return;
-    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読込</button>';
+    list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
     document.getElementById('retry')?.addEventListener('click', render);
   }
 }
