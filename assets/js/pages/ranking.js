@@ -89,6 +89,14 @@ const PATTERNS = [
 // パターン別は date.js(日付条件で探す)と同じ計算: 閉店を除く → 直近6回の日(今日より前) → rankByLast → sortTargets('avg')
 // 1位の数字は condition_tops(day-avg.js)のプルダウンと同じ集まり。ここで別の1位は計算しない
 async function loadPattern(pattern) {
+  try {
+    return await loadPatternRaw(pattern);
+  } catch (error) {
+    console.error('日付パターン別の読み込みに失敗', error);
+    throw error;
+  }
+}
+async function loadPatternRaw(pattern) {
   const [stores, closed] = await Promise.all([loadPrefStores(pref()), loadClosedSlugs()]);
   const now = new Date();
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -678,6 +686,11 @@ async function render(isAuto = false) {
       retryCount += 1;
       list.innerHTML = '<p class="state">読み込み中…</p>';
       retryTimer = setTimeout(() => render(true), 3000 * retryCount);
+      return;
+    }
+    if (tab?.key === 'pattern') { // 日付パターン別の失敗は、読み込み中のまま止めず理由を出す
+      list.innerHTML = '<p class="state">日付パターン別の読み込みに失敗しました。時間をおいて、もう一度開いてください。</p><p><button type="button" class="btn" id="pattern-retry">もう一度読み込む</button></p>';
+      document.getElementById('pattern-retry')?.addEventListener('click', () => render());
       return;
     }
     showLoadError(list, () => render());

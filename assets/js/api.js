@@ -366,7 +366,12 @@ async function storeKey(slug) {
 export async function fetchDayUnits(slug, date) {
   try {
     const url = `${SUPABASE_URL}/storage/v1/object/public/kishu/${await storeKey(slug)}/${isoWeek(date)}.json.gz`;
-    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    let res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    // 5xx(544 など一時的な失敗)は待ち時間を置いて最大2回まで再取得する
+    for (let retry = 1; res.status >= 500 && retry <= 2; retry += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 600 * retry));
+      res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    }
     // その週のファイルが無い = その日の台番データが未登録(「読み込めませんでした」にしない)。
     // Storage は無いファイルに HTTP 404 ではなく 400 + 本文 {"statusCode":"404"} を返す(実測 2026-12-22)ので両方を見る
     if (res.status === 404) return [];
