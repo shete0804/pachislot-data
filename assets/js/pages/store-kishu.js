@@ -209,7 +209,7 @@ function memberMachine([name, daysIn], period) {
   const rate = (diff, g) => (n(g) > 0 && Number.isFinite(n(diff)) ? Math.round(((n(g) * 3 + n(diff)) / (n(g) * 3)) * 1000) / 10 : null);
   const avgG = (g, units) => (n(units) > 0 && Number.isFinite(n(g)) ? Math.round(n(g) / n(units)) : null);
   const sum = (i) => hit.reduce((s, d) => s + (Number.isFinite(n(d[i])) ? n(d[i]) : 0), 0); // 空白だけの文字・true を台数1にしない
-  const both = hit.filter((d) => n(d[1]) === n(d[1]) && n(d[2]) === n(d[2]));
+  const both = hit.filter((d) => Number.isFinite(n(d[1])) && Number.isFinite(n(d[2])));
   const gOk = hit.filter((d) => Number.isFinite(n(d[2])) && n(d[3]) > 0);
   const sumBoth = (i) => both.reduce((s, d) => s + Number(d[i]), 0);
   return {
