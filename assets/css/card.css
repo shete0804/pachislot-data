@@ -1290,3 +1290,7 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 
 /* 台番号: 機種が入れ替わった台の合計は大きく */
 .stat-line em .unit-total { font-size: 17px; }
+
+/* 日付の範囲: iPhone の date 入力は固有の幅を持ちカードからはみ出すので、見た目を外して枠の幅に収める */
+.cond-range input[type="date"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; overflow: hidden; line-height: 40px; }
+.cond-picks { grid-template-columns: 4.6em minmax(0, 1.3fr) minmax(0, 1fr); }

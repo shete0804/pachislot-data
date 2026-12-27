@@ -464,7 +464,7 @@ async function load(box) {
       ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
     ]));
     fill('kishu', cutTabs([
-      ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full)],
+      ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full, kishuTop)],
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
       // 仕様書 B(T294): 「30日」が月間累計にあたるため、月間累計のタブは出さない(kishuMonthCard は他で使えるよう残す)
       ['krate', '一覧',kishuRateCard(kishuRate, undefined, undefined, full)],
@@ -504,7 +504,7 @@ async function load(box) {
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
   // 機種の総合と一覧(日付の絞り込みは2枚で共通)を描き直す
   const drawRate = () => {
-    for (const [id, html] of [['#kishu-total', () => kishuTotalCard(kishuRate, totalPeriod, full)], ['#kishu-rate', () => kishuRateCard(kishuRate, rateMachine, ratePeriod, full)]]) {
+    for (const [id, html] of [['#kishu-total', () => kishuTotalCard(kishuRate, totalPeriod, full, kishuTop)], ['#kishu-rate', () => kishuRateCard(kishuRate, rateMachine, ratePeriod, full)]]) {
       const old = box.querySelector(id);
       if (old) old.outerHTML = html();
     }
