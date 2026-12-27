@@ -94,7 +94,8 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   if (days.length < SUMMARY_MIN_DAYS) return '';
   const rows = days.filter((r) => r.date >= sinceOf(span));
   const title = `🗓️ この店の数字（${spanLabelActual(span, rows.length)}）`;
-  if (rows.length < SUMMARY_MIN_DAYS) {
+  // 期間内の欠けた日で枠が空にならないようにする(30日は29日分しか無いことがある)
+  if (!rows.length) {
     return card('data', 'year', title, `${spanTabs(span)}<p class="state">該当なし</p>`);
   }
   const all = stats(rows);
