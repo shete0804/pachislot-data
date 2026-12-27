@@ -105,8 +105,9 @@ export function tailHeatmap(all, cols, cond) {
       }
       const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
       const fill = v >= 0 ? '217,83,79' : '47,111,219';
+      const num = `${v > 0 ? '+' : ''}${v}`;
       const label = `${condLabel(k)}の日×末尾${t === 'z' ? 'ゾロ目' : t}: 平均差枚${signedMai(v)} 勝率${Math.round((100 * c.wins) / c.n)}%(${c.wins}勝/${c.n}台)`; // 他の表と同じ「n%(n勝/n台)」にそろえる
-      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/></g>`; // マスは色だけ(26pxの枠に数字を詰めると読めない)。選んだ日の数字は下の棒グラフに出す
+      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="${num.length >= 5 ? 7 : 9}"${num.length >= 5 ? ` textLength="${CW - 3}" lengthAdjust="spacingAndGlyphs"` : ''} fill="${alpha > 0.55 ? '#fff' : '#222'}">${num}</text></g>`; // 5字以上は枠の幅に収めて隣と重ならないようにする
     });
   });
   const sel = cols.indexOf(cond);
