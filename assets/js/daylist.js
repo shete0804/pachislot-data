@@ -303,7 +303,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     } catch (error) {
       console.error(error);
       if (mine !== seq) return;
-      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
       list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
       return;
     }
@@ -384,7 +384,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     } catch (error) {
       // 描く途中の例外でも「読み込み中…」のまま残さない
       console.error(error);
-      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再読み込み</button>';
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
       list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
     }
   };

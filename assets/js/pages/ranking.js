@@ -94,7 +94,22 @@ async function loadPattern(pattern) {
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const pastDates = pastPatternDates([pattern.text], base, 6);
   const targets = stores.filter((s) => !closed.has(s.slug)).map((store) => ({ store, slug: store.slug, anniv: false, next: base, patterns: [pattern.text], pastDates }));
-  await rankByLast(targets);
+  // 計算は rankByLast(targets) と同じ(date.js と同じ集まり)。分けて呼ぶだけで、別の順位は作らない
+  // 全店いっぺんに取ると通信が詰まって止まるので、40店ずつ3組まで同時に取る。全体で40秒返らなければ失敗にする(読み込み中のまま止めない)
+  const rankBatch = (targets) => rankByLast(targets); // 1組ぶん(date.js と同じ計算)
+  const BATCH = 40;
+  const batches = [];
+  for (let i = 0; i < targets.length; i += BATCH) batches.push(targets.slice(i, i + BATCH));
+  const work = (async () => {
+    let next = 0;
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      while (next < batches.length) await rankBatch(batches[next++]);
+    }));
+  })();
+  work.catch(() => {}); // 時間切れで先に抜けたあとの失敗を未処理にしない
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('pattern timeout')), 40000); });
+  try { await Promise.race([work, limit]); } finally { clearTimeout(timer); }
   // 回数・平均・勝率は、差枚のある日(t.recent)から出す。これを avgLead / winPill が読む
   for (const t of targets) {
     const v = (t.recent || []).map((r) => (r.avg_diff == null || r.avg_diff === '' ? NaN : Number(r.avg_diff))).filter(Number.isFinite); // 数でない日は日数に数えない(0日なら rateOf が null → 該当なし)
@@ -540,18 +555,18 @@ async function renderPrefRank(mine, kind, bySlug, place) {
 
 let seq = 0;
 let lastPeriod = 'overall';
-const MAX_RETRY = 3; // 自動やり直しの最大回数(待ちは3秒・6秒・9秒)
+const MAX_RETRY = 1; // 自動やり直しの最大回数(待ちは3秒。長く「読み込み中」のまま見せない)
 let retryCount = 0; // 自動やり直しした回数(タブ切替・hashchange・県変更・ボタンで0に戻す)
 let retryTimer = 0;
 async function render(isAuto = false) {
   clearTimeout(retryTimer);
   if (isAuto !== true) retryCount = 0; // イベントから渡される引数は無視する
   const mine = ++seq; // 後から呼んだ分が勝つ
-  realIndex = await fetchRealIndex();
+  realIndex = await fetchRealIndex().catch(() => ({})); // 失敗しても画面は止めない
   if (mine !== seq) return;
   const pref = prefSelect.value;
   const { tab, option } = readHash();
-  const dayAvg = tab.key === 'pattern' ? await loadDayAvg(pref) : {};
+  const dayAvg = tab.key === 'pattern' ? await loadDayAvg(pref).catch(() => ({})) : {}; // 失敗しても日付の選択肢は出す
   if (mine !== seq) return;
   const inPeriod = PERIOD_KEYS.includes(tab.key);
   if (inPeriod) lastPeriod = tab.key;

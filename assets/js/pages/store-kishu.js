@@ -11,7 +11,9 @@ import { tier } from '../tier.js';
 import { loadDayAvg, optionLabel } from './day-avg.js';
 let dayAvg = {}; // 毎月N日・Nのつく日の平均差枚(読めるまでは空=名前だけ)
 loadDayAvg('東京都').then((v) => { dayAvg = v || {}; }).catch(() => { dayAvg = {}; }); // 読めない時は名前だけ(未処理の失敗を出さない)
-import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table } from './store-parts.js';
+import { card, colored as coloredRaw, countText, sinceOf, spanLabelActual, table as tableRaw } from './store-parts.js';
+// 375px で表が横にはみ出さないよう、横スクロールの枠で包む
+const table = (head, rows) => `<div class="table-scroll" style="overflow-x:auto;min-width:0;max-width:100%">${tableRaw(head, rows)}</div>`;
 
 // 画面は丸めた枚数。-0.4 は「±0枚」と出るので赤にしない(丸めてから色を決める)
 // 数の型か、中身のある数の文字だけを数とみなす(空白だけの文字・true は Number() で 0/1 になり「0枚」と出るため除く)
@@ -80,14 +82,14 @@ export const fetchAnnivCount = (number) => fetchJson('anniv_count', number);
 const SPARK_POINTS = 12;
 export function sparkline(values) {
   const v = (Array.isArray(values) ? values : []).map((x) => (okNum(x) ? Number(x) : NaN)).filter((x) => Number.isFinite(x)); // 数の文字でも点にする。空・NaN は除く
-  if (v.length < 2) return '該当なし';
+  if (v.length < 2) return BLANK;
   const size = Math.ceil(v.length / SPARK_POINTS);
   const pts = [];
   for (let i = 0; i < v.length; i += size) {
     const part = v.slice(i, i + size);
     pts.push(part.reduce((a, b) => a + b, 0) / part.length);
   }
-  if (pts.length < 2) return '該当なし';
+  if (pts.length < 2) return BLANK;
   const max = Math.max(0, ...pts);
   const min = Math.min(0, ...pts);
   const span = max - min || 1;
@@ -118,7 +120,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
     prev[1] = okV(prev[1]) && okV(r[1]) ? Number(prev[1]) + Number(r[1]) : okV(prev[1]) ? Number(prev[1]) : okV(r[1]) ? Number(r[1]) : r[1]; prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
   });
   const rows = [...merged.values()].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    machine == null || String(machine).trim() === '' ? '該当なし' : escapeHtml(machine), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
+    machine == null || String(machine).trim() === '' ? BLANK : escapeHtml(machine), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
@@ -154,7 +156,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   // 利用者の決まり: 同じ数字(平均差枚)を棒と文字で2回載せない。文字だけにした
   const body = list.length
     ? `<h3 class="data-sub">平均差枚順（${!periodOk(period) || period === 'all' ?`全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
-      nameText(m.name), colored(m.per), gText(m.g), okNum(m.units) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
+      nameText(m.name), colored(m.per), gText(m.g), okNum(m.units) ? `${Number(m.units).toLocaleString('ja-JP')}台` : BLANK, sparkline(m.trail)]))}`
     : `<p class="state">${periodOk(period) ? `${spanName(period)}の台ごとのデータがありません` : '該当なし'}</p>`; // 期間が読めない時は「該当なしの台ごとの…」と変な文にせず、仕様の「該当なし」だけ出す
   return card('data', 'kishu-total', '📊 機種の総合',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${
@@ -228,7 +230,7 @@ function rateList(rows, index, period) {
   const at = Number.isInteger(Number(index)) && Number(index) >= 0 && Number(index) < machines.length ? Number(index) : 0; // 負・小数・NaN の番号でも machines[at] が空にならない
   // 並びはあいうえお順(順位は名前の前に出す)。入力した語で絞り込める
   // 機種名が欠けても「undefined」・fold の落ちを出さない
-  const choices = machines.map((m, i) => { const nm = m.name == null || String(m.name).trim() === '' ? '該当なし' : String(m.name); return [i, `${i + 1}位 ${nm}`, nm]; })
+  const choices = machines.map((m, i) => { const nm = m.name == null || String(m.name).trim() === '' ? BLANK : String(m.name); return [i, `${i + 1}位 ${nm}`, nm]; })
     .sort((a, b) => byKana(a[2], b[2]));
   return `<input type="search" class="filter rate-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
   ${weekdayPick()}
@@ -260,7 +262,7 @@ function body(top, cond, period, all) {
     nameText(machine), colored(diff), gText(g), cntText(units),
   ]);
   return `<h3 class="data-sub">${name}の${all ? `機種${daysPart(hit.days, '平均差枚順・') || '（平均差枚順）'}` : `上位3機種は無料${daysPart(hit.days)}`}</h3>${
-    rows.length ? longTable(HEAD, rows) : '<p class="state">該当なし</p>'}`;
+    rows.length ? longTable(HEAD, rows) : `<p class="state">${BLANK}</p>`}`;
 }
 
 // 日付パターンの既定は180日(2026-12-09 ユーザー指示: 基本は180日)
