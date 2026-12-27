@@ -27,7 +27,7 @@ const CONDS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => [String(n), String(n
 // 列の名前は他の表(機種の総合・月間)と同じ「台数」にそろえる(仕様書 2026-12-15: 機種名 → 平均差枚 → 平均G → 台数)
 const HEAD = ['機種', '平均差枚', '平均G', '台数'];
 // 日数が欠けても変な文字の日数を出さず、その部分だけ外す(仕様書 A-3)
-const daysPart = (v, lead = '') => (v == null || v === '' || !(Number(v) > 0) || !Number.isFinite(Number(v)) ? '' : `（${lead}${Number(v)}日分）`);
+const daysPart = (v, lead = '') => (!okNum(v) || !(Number(v) > 0) ? `（${lead}該当なし）` : `（${lead}${Number(v)}日分）`); // 日数が無い(null・undefined・空・空白・true)ときは「該当なし」(NaN・1日分を出さない)
 const FIRST_ROWS = 10;
 
 // 全機種の表は長いので、10件より後は開いて見る
@@ -153,7 +153,7 @@ export function kishuTotalCard(data, period = 'all', full = null) {
   const body = list.length
     ? `<h3 class="data-sub">平均差枚順（${period === 'all' ? `全期間・${Math.max(...list.map((m) => m.days))}日分` : spanLabelActual(period, Math.max(...list.map((m) => m.days)))}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
       nameText(m.name), colored(m.per), gText(m.g), okNum(m.units) ? `${Number(m.units).toLocaleString('ja-JP')}台` : '該当なし', sparkline(m.trail)]))}`
-    : `<p class="state">${spanName(period)}の台ごとのデータがありません</p>`;
+    : `<p class="state">${period === 'all' || Number(period) > 0 ? `${spanName(period)}の台ごとのデータがありません` : '該当なし'}</p>`; // 期間が読めない時は「該当なしの台ごとの…」と変な文にせず、仕様の「該当なし」だけ出す
   return card('data', 'kishu-total', '📊 機種の総合',
     `${tier('period', '期間', `<div class="chips chips--period">${periodChips('total-period', period)}</div>`)}${weekdayPick()}${body}${
       full || list.length < 3 ? '' : paywallBox('4機種目以降の総合を見る')}`);
