@@ -4,7 +4,7 @@
 import { escapeHtml, nameText, pctText, ptText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { realBadge } from '../real.js';
-import { baseNote, card, locked, table } from './store-parts.js';
+import { baseNote, card, locked, statBars, table } from './store-parts.js';
 
 const TITLE = '✅ 特定日の本物度';
 const HEAD = ['特定日', '判定', '勝率','他の日との差', '日数'];
@@ -28,10 +28,11 @@ export function lockedRealCard(real) {
 // 会員の表示。full = member_out/real/<店番号>.json
 export function realCard(full) {
   if (!full?.items?.length) return '';
-  const rows = full.items.map((r) => [nameText(r.label), realBadge(r.verdict), rateText(r.rate, r.n),
+  const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v));
+  const rows = full.items.map((r) => ({ name: `${nameText(r.label)} ${realBadge(r.verdict)}`,
     // 値が無いときは色を付けず「該当なし」だけ(null >= 0 が真で緑になるのを防ぐ)
-    pt(r.lift) === '該当なし' ? '該当なし' : `<span class="${Number(r.lift) >= 0 ? 'plus' : 'minus'}">${pt(r.lift)}</span>`,
-    Number.isFinite(Number(r.n)) && r.n !== null && r.n !== '' ? `${r.n}日` : '該当なし']);
+    sub: `他の日との差 ${pt(r.lift) === '該当なし' ? '該当なし' : `<span class="${Number(r.lift) >= 0 ? 'plus' : 'minus'}">${pt(r.lift)}</span>`}`,
+    lines: [ok(r.rate) ? { kind: 'rate', v: Number(r.rate) * 100, text: rateText(r.rate, r.n) } : { kind: 'rate', v: null }] }));
   return card('event', 'real-days', TITLE,
-    `${table(HEAD, rows)}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
+    `${statBars(rows, { stack: true })}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
 }

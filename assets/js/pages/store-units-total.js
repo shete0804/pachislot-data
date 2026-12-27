@@ -3,14 +3,14 @@
 // (台番号の末尾×日付末尾の分析は別ファイルで有料のまま)。
 import { escapeHtml, nameText, signedMai } from '../format.js';
 import { paywallBox } from '../paywall.js';
-import { matchingPatterns } from '../events.js';
 import { byKana, fold, tokensOf } from '../search.js';
 import { hasNoDiff } from './store-day-machines.js';
-import { tailChart, unitChart } from './store-day-chart.js';
+import { sortTails, tailLabel, unitChart } from './store-day-chart.js';
+import { changeCond, condHtml, hasRange, newCond, pickDates, rangeHtml, spanText } from './date-cond.js';
 
 // 台番号まわりのタブ名は、ここ1か所が本体(カッコ・番号の例なしの1行)。他のファイルはここを読む
 export const TAB_NAMES = { units: '🔢 台番号分析', tailMatrix: '🔢 末尾×日付', dent: '📉 へこみ台', daiban: '🔢 台番の詳細' };
-import { card, colored, locked, table } from './store-parts.js';
+import { card, diffLine, foldBars, locked, rateLine, statBars, table } from './store-parts.js';
 
 // 静的ファイル v2/assets/units_total/<店番号>.json(build_report.py)を、画面が使う {日付: {units}} に戻す。
 // 形式: {m: [機種名], d: {日付: [[台番, 機種の番号, 差枚, G]]}}。最新の30日分だけ(無料の範囲)。無い・読めない時は null
@@ -47,12 +47,6 @@ if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') 
 
 const TITLE = TAB_NAMES.units;
 
-// 長い表は最初の FIRST_ROWS 行だけ出し、残りは開閉に入れる。残りが1件以下なら開閉にせず全部出す(store-kishu.js と同じ判定)
-const FIRST_ROWS = 10;
-const longTable = (head, rows) => (rows.length - FIRST_ROWS <= 1
-  ? table(head, rows)
-  : `${table(head, rows.slice(0, FIRST_ROWS))}<details class="more-rows"><summary class="more-button">残り${rows.length - FIRST_ROWS}件を見る</summary>${table(head, rows.slice(FIRST_ROWS))}</details>`);
-
 // store.js が切り口ボタンをカッコつきで描いた直後に、短い名前へ揃える(台番号タブを開いた時点で1行にする。mount を待たない)
 if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
   const fixCuts = () => {
@@ -73,8 +67,10 @@ const md = (iso) => (/^\d{4}-\d{1,2}-\d{1,2}/.test(String(iso ?? '')) ? String(i
 // 期間は最新の日を含む「データのある日」の数。差枚の無い日は G 数だけ足す。
 const unitsOf = (days, date) => (Array.isArray(days?.[date]?.units) ? days[date].units : []); // units が欠けた日で落ちない(store-tail-matrix.js と同じ扱い)
 
-export function unitTotals(days, period) {
-  const dates = Object.keys(days).sort().filter((d) => unitsOf(days, d).length > 0).slice(-period); // 最新日の units が空でも表が丸ごと空にならない(上の「データのある日」の数え方)
+export const unitDates = (days) => Object.keys(days).sort().filter((d) => unitsOf(days, d).length > 0);
+// only(日付の集まり)を渡すと、その日の差枚・G数だけ足す。今の機種・入れ替えの判定は期間内の全部の日で行う
+export function unitTotals(days, period, only = null) {
+  const dates = Array.isArray(period) ? period : unitDates(days).slice(-period); // 最新日の units が空でも表が丸ごと空にならない(上の「データのある日」の数え方)
   const segments = new Map();
   for (const date of dates) {
     const noDiff = hasNoDiff(unitsOf(days, date));
@@ -87,6 +83,7 @@ export function unitTotals(days, period) {
         list.push(s);
       }
       s.to = date;
+      if (only && !only.has(date)) continue;
       if (u.g != null && u.g !== '' && Number.isFinite(Number(u.g))) s.gDays += 1; // G数が1日も無い台は「0G」でなく「該当なし」
       s.g += u.g === '' || !Number.isFinite(Number(u.g)) ? 0 : Number(u.g); // 空・NaN・文字のG数で合計が NaN・文字つなぎにならない
       if (!noDiff && u.diff != null && u.diff !== '' && Number.isFinite(Number(u.diff))) { // 数でない差枚で合計が NaN にならない
@@ -128,118 +125,55 @@ const machineOptions = (machines, now, text) => {
     .map((m) => `<option value="${escapeHtml(m)}"${m === now ? ' selected' : ''}>${escapeHtml(m)}</option>`).join('')}`;
 };
 
-// 仕様書 A-4(T297): 特定日(Nのつく日)に絞った台番号の末尾ごとの平均差枚。生データの日数だけで数える(実際の日数を書く)
-export function tailByDay(days, cond, eventDays = '') {
-  // cond: 数字 0〜9 = 「Nのつく日」/ 'w0'〜'w6' = 曜日(0=日)/ 's' = この店の登録された特定日(eventDays の表記に当たる日)
-  // 日付は ISO(YYYY-MM-DD)を UTC で曜日にする
-  const isWeek = typeof cond === 'string' && cond.startsWith('w');
-  const dates = Object.keys(days).sort().filter((d) => (cond === 's'
-    ? Boolean(eventDays) && matchingPatterns(eventDays, new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))).length > 0
-    : isWeek
-    ? new Date(`${d}T00:00:00Z`).getUTCDay() === Number(cond.slice(1))
-    : Number(d.slice(8, 10)) % 10 === Number(cond)));
-  const tails = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0, dayN: 0, dayWins: 0 }));
-  let usedDays = 0; // 差枚が入っていない日は数えない(見出しの「N日分」を、表に入った日数と合わせる)
+// 日ごとの差枚を、keysOf(台番, 日付) の組ごとに集める。勝ち日 = その組のその日の差枚合計がプラスの日(仕様書 A-2)
+function groupByDay(days, dates, keysOf, unitNo = '') {
+  const groups = new Map();
+  let used = 0; // 差枚が入っていない日は数えない
   for (const date of dates) {
-    if (hasNoDiff(unitsOf(days, date))) continue;
-    usedDays += 1;
-    const daySum = Array.from({ length: 10 }, () => null); // その日の末尾ごとの差枚合計(仕様書 A-2: 勝率は日数ベースの「n%(n勝/n日)」)
-    for (const u of unitsOf(days, date)) {
+    const units = unitsOf(days, date);
+    if (hasNoDiff(units)) continue;
+    used += 1;
+    const sums = new Map();
+    for (const u of units) {
+      if (unitNo !== '' && String(u.unit) !== String(unitNo)) continue;
       if (u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 数でない差枚で平均が NaN にならないように
-      if (!/\d$/.test(String(u.unit ?? ''))) continue; // 台番が空文字だと Number('')=0 で「末尾0」に混ざるので、末尾が数字の台だけ数える
-      const t = tails[Number(String(u.unit).slice(-1))];
-      if (!t) continue; // 台番の末尾が数字でない台は数えない(落ちない)
-      const diff = Number(u.diff); // 文字の数でも足し算が文字つなぎにならない
-      t.sum += diff; t.n += 1; if (diff > 0) t.wins += 1;
-      const k = Number(String(u.unit).slice(-1));
-      daySum[k] = (daySum[k] ?? 0) + diff;
+      for (const key of keysOf(String(u.unit ?? ''), date)) {
+        const g = groups.get(key) || groups.set(key, { sum: 0, n: 0, days: 0, wins: 0 }).get(key);
+        g.sum += Number(u.diff); g.n += 1;
+        sums.set(key, (sums.get(key) ?? 0) + Number(u.diff));
+      }
     }
-    daySum.forEach((v, k) => { if (v != null) { tails[k].dayN += 1; if (v > 0) tails[k].dayWins += 1; } });
+    sums.forEach((v, key) => { const g = groups.get(key); g.days += 1; if (v > 0) g.wins += 1; });
   }
-  return { dates: usedDays, tails };
+  return { groups, used };
+}
+const groupLines = (g) => [diffLine(g ? Math.round(g.sum / g.n) : null), rateLine(g?.wins, g?.days)];
+
+// 台番号の末尾(0〜9・ゾロ目)ごとの平均差枚と勝率。台番が欠けた台は数えない
+const tailKeys = (unit) => (!/\d$/.test(unit) ? [] : /(\d)\1$/.test(unit) ? [unit.slice(-1), 'z'] : [unit.slice(-1)]);
+function tailBlock(days, dates) {
+  const { groups, used } = groupByDay(days, dates, tailKeys);
+  return `<h3 class="data-sub">台番号の末尾(${used}日分)</h3>${groups.size
+    ? statBars(sortTails(groups.keys()).map((t) => ({ name: tailLabel(t), lines: groupLines(groups.get(t)) }))) : '<p class="state">該当なし</p>'}`;
 }
 
-function tailDayBlock(days, cond, eventDays = '') {
-  const { dates, tails } = tailByDay(days, cond, eventDays);
-  const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
-  // Nのつく日はボタン列でなくプルダウン1つ(T1027)。曜日・特定日も同じ選択に入れる
-  const opt = (v, l) => `<option value="${v}"${String(v) === String(cond) ? ' selected' : ''}>${l}</option>`;
-  const chipsHtml = `<select class="units-tailcond-select" aria-label="Nのつく日・曜日" style="width:100%;max-width:100%;min-height:44px;font-size:16px">${
-    (eventDays ? opt('s', '★ 特定日') : '')
-    + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => opt(i, `${i}のつく日`)).join('')
-    + WEEK.map((w, i) => opt(`w${i}`, `${w}曜日`)).join('')}</select>`;
-  const condLabel = cond === 's' ? `特定日(${escapeHtml(eventDays)})` : typeof cond === 'string' ? `${WEEK[Number(cond.slice(1))]}曜日` : `${cond}のつく日`;
-  // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、平均差枚の横に棒を付ける(台番の表と同じ .unit-bar)
-  const avgs = tails.map((t) => (t.n ? Math.round(t.sum / t.n) : null));
-  const maxAbs = Math.max(1, ...avgs.map((v) => Math.abs(v ?? 0)));
-  const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
-  const rows = tails.map((t, i) => [`末尾${i}`,
-    t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.dayN ? `${Math.round(100 * t.dayWins / t.dayN)}%<small>(${t.dayWins}勝/${t.dayN}日)</small>` : '該当なし']); // 他の表と同じ <small> 書き(375pxで括弧が折り返せる) // 日ごとの末尾合計がプラスの日を勝ち日にする
-  return `<h3 class="data-sub">特定日 × 台番号の末尾(${condLabel}・${dates}日分)</h3>${chipsHtml}${
-    dates ? table(['台番号の末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
+// 仕様書 C(T351・T391): 選んだ1台の、日付末尾ごと・曜日ごとの平均差枚と勝率
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+function unitBlock(days, dates, unitNo) {
+  const part = (title, names, keyOf) => {
+    const { groups, used } = groupByDay(days, dates, (_, date) => [keyOf(date)], unitNo);
+    return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × ${title}(${used}日分)</h3>${groups.size
+      ? statBars(names.map((name, i) => ({ name, g: groups.get(i) })).filter((r) => r.g).map(({ name, g }) => ({ name, lines: groupLines(g) }))) : '<p class="state">該当なし</p>'}`;
+  };
+  return part('日付末尾', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `${i}のつく日`), (date) => Number(date.slice(8, 10)) % 10)
+    + part('曜日', WEEK.map((w) => `${w}曜日`), (date) => new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
-// 仕様書 C(T351): 台番 × 日付末尾。選んだ1台の、日付の末尾(0〜9)ごとの平均差枚・勝率。生データにある日数だけで数える
-export function unitByDateDigit(days, unitNo) {
-  const digits = Array.from({ length: 10 }, () => ({ sum: 0, n: 0, wins: 0 }));
-  for (const date of Object.keys(days).sort()) {
-    if (hasNoDiff(unitsOf(days, date))) continue;
-    const u = unitsOf(days, date).find((x) => String(x.unit) === String(unitNo));
-    if (!u || u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue; // 空文字を 0枚 に数えない
-    const t = digits[Number(date.slice(8, 10)) % 10];
-    const diff = Number(u.diff);
-    t.sum += diff; t.n += 1; if (diff > 0) t.wins += 1;
-  }
-  return digits;
-}
-
-function unitDigitBlock(days, unitNo) {
-  const digits = unitByDateDigit(days, unitNo);
-  const total = digits.reduce((s, t) => s + t.n, 0);
-  const avgs = digits.map((t) => (t.n ? Math.round(t.sum / t.n) : null));
-  const maxAbs = Math.max(1, ...avgs.map((v) => Math.abs(v ?? 0)));
-  const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
-  const rows = digits.map((t, i) => [`${i}のつく日`,
-    t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.n ? `${Math.round(100 * t.wins / t.n)}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし']);
-  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 日付末尾(${total}日分)</h3>${
-    total ? table(['日付末尾', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
-}
-
-// 仕様書 C(T391): 台番 × 曜日。選んだ1台の、曜日(日〜土)ごとの平均差枚・勝率。生データにある日数だけで数える
-export function unitByWeekday(days, unitNo) {
-  const week = Array.from({ length: 7 }, () => ({ sum: 0, n: 0, wins: 0 }));
-  for (const date of Object.keys(days).sort()) {
-    if (hasNoDiff(unitsOf(days, date))) continue;
-    const u = unitsOf(days, date).find((x) => String(x.unit) === String(unitNo));
-    if (!u || u.diff == null || u.diff === '' || !Number.isFinite(Number(u.diff))) continue;
-    const t = week[new Date(`${date}T00:00:00Z`).getUTCDay()];
-    const diff = Number(u.diff);
-    t.sum += diff; t.n += 1; if (diff > 0) t.wins += 1;
-  }
-  return week;
-}
-
-function unitWeekdayBlock(days, unitNo) {
-  const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
-  const week = unitByWeekday(days, unitNo);
-  const total = week.reduce((s, t) => s + t.n, 0);
-  const avgs = week.map((t) => (t.n ? Math.round(t.sum / t.n) : null));
-  const maxAbs = Math.max(1, ...avgs.map((v) => Math.abs(v ?? 0)));
-  const bar = (v) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`;
-  const rows = week.map((t, i) => [`${WEEK[i]}曜日`,
-    t.n ? `${colored(avgs[i])}${bar(avgs[i])}` : '該当なし',
-    t.n ? `${Math.round(100 * t.wins / t.n)}%<small>(${t.wins}勝/${t.n}日)</small>` : '該当なし']);
-  return `<h3 class="data-sub">${escapeHtml(String(unitNo))}番 × 曜日(${total}日分)</h3>${
-    total ? table(['曜日', '平均差枚', '勝率'], rows) : '<p class="state">該当なし</p>'}`;
-}
-
-export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', order = 'unit', machine = '', unit: unitNo = '', isMember = false, showLock = false, tailCond = 1, view = 'table', eventDays = '' } = {}) {
+export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', order = 'unit', machine = '', unit: unitNo = '', isMember = false, showLock = false, cond = newCond(), eventDays = '' } = {}) {
   // 仕様書 C: 左端の「総合」= 手元にある全日数。会員でなければ無料の範囲(30日)まで
-  const isAll = periodIn === 'all';
-  const period = isAll ? (isMember ? Infinity : Math.max(...FREE_PERIODS)) : periodIn;
-  const all = unitTotals(days, period);
+  const pool = isMember ? unitDates(days) : unitDates(days).slice(-Math.max(...FREE_PERIODS));
+  const picked = pickDates(pool, periodIn, cond, eventDays);
+  const all = unitTotals(days, picked.window, new Set(picked.hits));
   const machines = [...new Set(all.map((u) => u.current.machine).filter((m) => m != null && m !== ''))].sort(byKana); // 機種名が欠けた台で空欄・「undefined」の選択肢を作らない
   const byMachine = all.filter((u) => !machine || u.current.machine === machine);
   // 台番での絞り込み(仕様書 C): 機種で絞った中の台番から選ぶ
@@ -247,50 +181,34 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   if (order === 'value') {
     list.sort((a, b) => { const x = valueOf(a.current, metric) ?? -Infinity; const y = valueOf(b.current, metric) ?? -Infinity; return x === y ? 0 : y - x; }); // 値なし同士(-Infinity - -Infinity)が NaN にならない
   }
-  const max = Math.max(1, ...list.map((u) => { const x = Number(valueOf(u.current, metric)); return Number.isFinite(x) ? Math.abs(x) : 0; })); // 非数で NaN にしない
-  const bar = (v) => (v == null || !Number.isFinite(Number(v)) ? '' // 値が無い行に空の棒を出さない
-    : `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / max}%"></b></i>`);
-  const rows = list.map(({ unit, current, past }) => {
+  // 台ごとの棒グラフ。入れ替えがあった台は、前の機種の分を下に区切って出す
+  const bars = list.map(({ unit, current, past }) => {
     const v = valueOf(current, metric);
-    // 入れ替えがあった台は、前の機種の分を下に区切って出す
-    const old = past.map((s) => `<small class="unit-past">前: ${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${
-      text(valueOf(s, metric), metric)}</small>`).join('');
-    const since = past.length ? `<small>${md(current.from)}〜</small>` : '';
-    return [nameText(unit), `${text(v, metric)}${bar(v)}`, `${nameText(current.machine)}${since}${old}`];
+    const since = past.length ? ` ${md(current.from)}〜` : '';
+    const old = past.map((s) => `<span class="unit-past">前: ${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${text(valueOf(s, metric), metric)}</span>`).join('');
+    return { name: `<b>${nameText(unit)}番</b> ${nameText(current.machine)}${since}`, sub: old,
+      lines: [metric === 'g' ? { kind: 'count', v, text: text(v, metric) } : diffLine(v, text(v, metric))] };
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
     <select class="unit-machine" aria-label="機種で絞る" data-all="${escapeHtml(JSON.stringify(machines))}" data-now="${escapeHtml(machine)}">${machineOptions(machines, machine, '')}</select>
     <select class="unit-number" aria-label="台番で絞る"><option value="">すべての台番</option>${byMachine
     .filter((u) => u.unit != null && u.unit !== '') // 台番が欠けた台で「undefined番」を出さない
     .map((u) => `<option value="${escapeHtml(String(u.unit))}"${String(u.unit) === String(unitNo) ? ' selected' : ''}>${escapeHtml(String(u.unit))}番</option>`).join('')}</select>`;
-  const controls = chips('units-view', [['table', '表'], ['chart', 'グラフ']], view)
-    + chips('units-period', [['all', '総合'], ...PERIODS.map((n) => [n, `${n}日`])], periodIn, isMember ? [] : PAID_PERIODS)
+  const controls = chips('units-period', [['all', '総合'], ...PERIODS.map((n) => [n, `${n}日`])], hasRange(cond) ? '' : periodIn, isMember ? [] : PAID_PERIODS)
+    + rangeHtml(cond, pool) + condHtml(cond, { eventDays })
     + chips('units-metric', Object.entries(METRICS), metric)
     + chips('units-order', Object.entries(ORDERS), order) + select;
-  // 未課金が90日以上を押したら、表の代わりに有料の枠(ダミー値)を出す
-  const lockBody = showLock
-    ? table(['台番', METRICS[metric], '機種'], [1, 2, 3].map(() => [
-      locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))
-      + paywallBox('90日以上の台番の詳細を見る')
-    : null;
-  // 台番号の生データは直近30日ほどしか無い。選んだ期間より少ない時は、実際の日数を書く(仕様書 A-7)
-  const actual = Object.keys(days).sort().filter((d) => unitsOf(days, d).length > 0).slice(-period).length; // 表(unitTotals)と同じ「直近 period 日のうち台のある日」だけ数える
-  // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: どの期間でも実際の日数だけを同じ形で書く
-  const note = actual > 0 ? `<p class="state">${actual}日分</p>` : ''; // 0日のとき「0日分」と、下の「台番ごとのデータがありません」が食い違わない
-  // グラフ: 台番ごと・末尾ごとの1台1日の平均差枚(差枚のある台だけ)
-  const chartList = list.filter((u) => u.current.diffDays)
-    .map((u) => ({ unit: u.unit, diff: Math.round(u.current.diff / u.current.diffDays) }))
-    .sort((a, b) => Number(a.unit) - Number(b.unit));
-  if (view === 'chart' && !lockBody) {
-    return card('data', 'unit-totals', TITLE, controls + note + (chartList.length
-      ? `<h3 class="data-sub">台ごとの平均差枚</h3>${unitChart(chartList)}${tailChart(chartList)}`
-      : '<p class="state">該当なし</p>')
-      // 仕様書 C・A-4: 台番×日付末尾・特定日×台番号の末尾は、グラフ表示でも棒つきで見られるようにする(表表示と同じ中身)
-      + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + tailDayBlock(days, tailCond, eventDays));
+  // 未課金が90日以上を押したら、グラフの代わりに有料の枠(ダミー値)を出す
+  if (showLock) {
+    return card('data', 'unit-totals', TITLE, controls + table(['台番', METRICS[metric], '機種'], [1, 2, 3].map(() => [
+      locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')])) + paywallBox('90日以上の台番の詳細を見る'));
   }
-  return card('data', 'unit-totals', TITLE, controls + (lockBody ?? note + (rows.length
-    ? longTable(['台番', METRICS[metric], '機種'], rows)
-    : '<p class="state">台番ごとのデータがありません</p>') + (unitNo ? unitDigitBlock(days, unitNo) + unitWeekdayBlock(days, unitNo) : '') + (lockBody ? '' : tailDayBlock(days, tailCond, eventDays))));
+  // 末尾は選んだ期間・日付の全部の台、台番順の全体グラフは絞り込んだ台(差枚のある台だけ)
+  const overview = metric === 'g' ? [] : list.filter((u) => u.current.diffDays).map((u) => ({ unit: u.unit, diff: valueOf(u.current, metric) }))
+    .sort((a, b) => Number(a.unit) - Number(b.unit));
+  return card('data', 'unit-totals', TITLE, `${controls}${picked.window.length ? `<p class="state">${spanText(picked, cond)}</p>` : ''}${picked.hits.length && list.length
+    ? `${overview.length > 1 ? unitChart(overview) : ''}<h3 class="data-sub">台ごとの${METRICS[metric]}</h3>${foldBars(bars, { stack: true })}`
+    : '<p class="state">該当なし</p>'}${picked.hits.length ? (unitNo ? unitBlock(days, picked.hits, unitNo) : tailBlock(days, picked.hits)) : ''}`);
 }
 
 // host の中にカードを描き、期間・数字・順番・機種の切替をつなぐ(host には1回だけ呼ぶ)
@@ -302,15 +220,15 @@ export function mountUnitTotals(host, days, { isMember = false, machine = '', ev
   const relabel = (key, text) => { const b = cutBar && cutBar.querySelector(`[data-cut="${key}"]`); if (b) b.textContent = text; };
   relabel('units', CUT_LABELS.units);
   relabel('matrix', TAB_NAMES.tailMatrix.replace(/^\S+\s/, ''));
-  const state = { eventDays, tailCond: 1, period: 'all', view: 'table', metric: 'diff', order: 'unit', machine, unit: '', isMember, showLock: false };
-  const eff = () => (state.period === 'all' ? (isMember ? Infinity : 30) : state.period);
+  const state = { eventDays, cond: newCond(), period: 'all', metric: 'diff', order: 'unit', machine, unit: '', isMember, showLock: false };
+  const now = () => unitTotals(days, pickDates(isMember ? unitDates(days) : unitDates(days).slice(-Math.max(...FREE_PERIODS)), state.period, state.cond).window);
   const draw = () => {
     // 選んだ機種が今の期間の一覧に無ければ「すべて」に戻す
-    if (state.machine && !unitTotals(days, eff()).some((u) => u.current.machine === state.machine)) {
+    if (state.machine && !now().some((u) => u.current.machine === state.machine)) {
       state.machine = '';
     }
     // 選んだ台番が今の機種・期間の一覧に無ければ「すべて」に戻す
-    if (state.unit && !unitTotals(days, eff())
+    if (state.unit && !now()
       .some((u) => String(u.unit) === state.unit && (!state.machine || u.current.machine === state.machine))) {
       state.unit = '';
     }
@@ -319,8 +237,7 @@ export function mountUnitTotals(host, days, { isMember = false, machine = '', ev
   host.addEventListener('click', (e) => {
     const button = e.target.closest('.chips--units button');
     if (!button) return;
-    const { unitsView, unitsPeriod, unitsMetric, unitsOrder, unitsTailcond } = button.dataset;
-    if (unitsTailcond) state.tailCond = (unitsTailcond.startsWith('w') || unitsTailcond === 's') ? unitsTailcond : Number(unitsTailcond);
+    const { unitsPeriod, unitsMetric, unitsOrder } = button.dataset;
     if (unitsPeriod) {
       const n = unitsPeriod === 'all' ? 'all' : Number(unitsPeriod);
       if (PAID_PERIODS.includes(n) && !isMember) {
@@ -328,9 +245,10 @@ export function mountUnitTotals(host, days, { isMember = false, machine = '', ev
       } else {
         state.period = n;
         state.showLock = false;
+        state.cond.from = ''; // 期間のボタンを押したら、日付の範囲は外す
+        state.cond.to = '';
       }
     }
-    if (unitsView) state.view = unitsView;
     if (unitsMetric) state.metric = unitsMetric;
     if (unitsOrder) state.order = unitsOrder;
     draw();
@@ -344,9 +262,8 @@ export function mountUnitTotals(host, days, { isMember = false, machine = '', ev
     if (e.target.matches('.unit-machine-filter') && e.key === 'Enter') e.target.blur();
   });
   host.addEventListener('change', (e) => {
-    if (e.target.matches('.units-tailcond-select')) {
-      const v = e.target.value;
-      state.tailCond = (v.startsWith('w') || v === 's') ? v : Number(v);
+    if (changeCond(state.cond, e.target)) {
+      state.showLock = false;
       draw();
       return;
     }

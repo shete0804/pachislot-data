@@ -9,8 +9,9 @@ import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import { withoutGap, winScore } from '../rank.js';
 import { MARK_SPLIT, markChip } from './store-summary.js';
+import { dayName, isDay, isNth, nthName } from './date-cond.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, diffLine, rateLine, round1, statBars, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -85,6 +86,9 @@ export function bestAims(days, span = DEFAULT_SPAN) {
     .sort((a, b) => b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
 }
 
+// 平均差枚の棒。1日でも値が欠けた区分は、avgHtml と同じく「該当なし」
+export const avgLine = (recs) => { const v = recs.map(value); return diffLine(!v.length || v.includes(null) ? null : round1(average(v))); };
+
 // 期間は span(基本180日)。履歴が全体で30日に満たない店は枠ごと出さない
 export function yearCard(days, span = DEFAULT_SPAN) {
   if (days.length < SUMMARY_MIN_DAYS) return '';
@@ -102,15 +106,14 @@ export function yearCard(days, span = DEFAULT_SPAN) {
     || b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
   // T576 仕様 D: まとめ=店全体の成績(勝率・平均・合計)、狙い目=どの曜日・どの日を狙うか。店全体の成績タイルは出さない(まとめと重複)。
   // 曜日とNのつく日の間は区切り線(.aim__sec + .aim__sec)。表の左上の見出し(空欄だった所)は「曜日」「日」
-  const aim = (title, head, groups) => `<section class="aim__sec"><h3 class="data-sub">${title}</h3>${groups.length ? table([head, '勝率', '平均差枚'],
-    ranked(groups).map((g) => [`<b>${g.label}</b>`,
-      g.st.total_days > 0 ? `${Math.round(g.st.rate * 100)}%<small>(${g.st.win_days}勝/${g.st.total_days}日)</small>` : '該当なし', avgHtml(g.st.recs)]))
+  const aim = (title, groups) => `<section class="aim__sec"><h3 class="data-sub">${title}</h3>${groups.length ? statBars(
+    ranked(groups).map((g) => ({ name: g.label, lines: [rateLine(g.st.win_days, g.st.total_days), avgLine(g.st.recs)] })))
     : '<p class="state">該当なし</p>'}</section>`;
   const bestDow = ranked(weekdays).find((g) => g.st.total_days >= 3 && g.st.rate > all.rate);
   const note = ''; // 仕様書 2026-12-15「注釈・言い訳の文は入れない」: 高い曜日が無いときの説明文は出さない(表は勝率順に全部出ている)
   void bestDow;
   return card('data', 'year', `🎯 狙い目の曜日・Nのつく日（${spanLabelActual(span, rows.length)}）`, `${spanTabs(span)}<p class="data-note">${period(rows)}</p>${note}
-    <div class="aim">${aim('曜日別(勝率が高い順)', '曜日', weekdays)}${aim('Nのつく日別(勝率が高い順)', '日', digits)}</div>`);
+    <div class="aim">${aim('曜日別(勝率が高い順)', weekdays)}${aim('Nのつく日別(勝率が高い順)', digits)}</div>`);
 }
 
 // ---- G数×平均差枚の分布(直近90日) ----
@@ -185,7 +188,9 @@ const ownDow = (own) => own.map((p) => p.match(/^(日|月|火|水|木|金|土)�
 const ownDigit = (own) => own.map((p) => (p === ZORO ? 'z' : (p.match(/^(\d)のつく日$/) || [])[1])).filter((v) => v !== undefined);
 
 // 第N曜日(例: 第1土曜日)。店が登録した特定日から読む
-const ownNth = (own) => own.map((p) => p.match(/^第([1-5])(日|月|火|水|木|金|土)曜日?$/)).filter(Boolean).map((m) => [Number(m[1]), DOW.indexOf(m[2])]);
+const ownNth = (own) => own.map((p) => p.match(/^(?:第([1-5])|(最終))(日|月|火|水|木|金|土)曜日?$/)).filter(Boolean).map((m) => [m[2] ? 'L' : m[1], DOW.indexOf(m[3])]);
+// 毎月N日(例: 7日)。店が登録した特定日から読む
+const ownDay = (own) => own.map((p) => (p.match(/^(\d{1,2})日$/) || [])[1]).filter(Boolean).map((n) => `m${Number(n)}`);
 const HISTORY_SPANS = [30, 90, 180, 365, 'all'];
 const spanChips = (current) => tier('period', '期間', `<div class="chips chips--period chips--hspan" role="group" aria-label="日別の期間">${HISTORY_SPANS
   .map((n) => `<button type="button" data-hspan="${n}" aria-pressed="${n === current}">${n === 'all' ? '全期間' : `${n}日`}</button>`).join('')}</div>`);
@@ -198,22 +203,25 @@ export function historyCard(store, latest, span = DEFAULT_SPAN) {
   const on = ownNth(own);
   const ownChips = [
     ...od.map((d) => `<button type="button" data-wd="${d}">${DOW[d]}曜日<small>★</small></button>`),
-    ...on.map(([n, d]) => `<button type="button" data-own-nth="${n}:${d}">第${n}${DOW[d]}曜日<small>★</small></button>`),
+    ...on.map(([n, d]) => `<button type="button" data-own-nth="${n}:${d}">${nthName(n)}${DOW[d]}曜日<small>★</small></button>`),
     ...og.filter((d) => d === 'z').map((d) => `<button type="button" data-dg="${d}">ゾロ目<small>★</small></button>`), // Nのつく日はプルダウン先頭に★で入れる(二重にしない)
   ].join('');
   const wdTabs = WEEK_FROM_MONDAY.map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('');
-  const nthTabs = [1, 2, 3, 4, 5].map((n) => `<button type="button" data-nth="${n}">第${n}</button>`).join('');
+  const nthTabs = [1, 2, 3, 4, 5, 'L'].map((n) => `<button type="button" data-nth="${n}">${nthName(n)}</button>`).join('');
   // Nのつく日はプルダウン1つ。この店の特定日(★)を先頭に置く。「ゾロ目」は選択に出さない(ユーザー決定)
   const ownDigits = og.filter((d) => d !== 'z');
-  const dgOptions = [...ownDigits, ...DIGITS.map(String).filter((d) => !ownDigits.includes(d))]
-    .map((d) => `<option value="${d}">${ownDigits.includes(d) ? '★ ' : ''}${d}のつく日</option>`).join('');
-  const dgTabs = `<select class="history-dg-select" aria-label="Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px"><option value="">指定なし</option>${dgOptions}</select>`;
+  // 特定日は「★」の組に、同じ値を二重に出さない
+  const starred = [...ownDigits, ...ownDay(own)];
+  const opts = (values, mark = '') => values.map((d) => `<option value="${d}">${mark}${dayName(d)}</option>`).join('');
+  const rest = (values) => values.filter((d) => !starred.includes(d));
+  const dgOptions = `${opts(starred, '★ ')}<optgroup label="毎月N日">${opts(rest(Array.from({ length: 31 }, (_, i) => `m${i + 1}`)))}</optgroup><optgroup label="Nのつく日">${opts(rest(DIGITS.map(String)))}</optgroup>`;
+  const dgTabs = `<select class="history-dg-select" aria-label="毎月N日・Nのつく日" style="width:100%;max-width:100%;min-height:44px;font-size:16px"><option value="">指定なし</option>${dgOptions}</select>`;
   return card('data', 'history', `📋 日別データ${slashDate(latest) === NO_DATA ? '' : `<small>${slashDate(latest)}まで</small>`}`, `
     ${spanChips(span)}
     ${ownChips ? tier('kind', 'この店の特定日', `<div class="chips chips--own">${ownChips}</div>`) : ''}
     ${tier('cond', '曜日別', `<div class="chips chips--wd">${wdTabs}</div>`)}
     ${tier('cond', '第N曜日(曜日と組み合わせ)', `<div class="chips chips--nth">${nthTabs}</div>`)}
-    ${tier('cond', 'Nのつく日', dgTabs)}
+    ${tier('cond', '毎月N日・Nのつく日', dgTabs)}
     <p class="data-note history-span-note"></p>
     <div class="history-rows"></div>
     <button type="button" class="more-button history-more">もっと見る</button>
@@ -288,14 +296,14 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
   let shown = PAGE;
   let span = startSpan;
   let wd = null; // 0〜6
-  let dg = null; // '0'〜'9' か 'z'(ゾロ目)
-  let nth = null; // 第N週(1〜5)。曜日と組み合わせると第N曜日
+  let dg = null; // '0'〜'9'(Nのつく日)・'m1'〜'm31'(毎月N日)・'z'(ゾロ目)
+  let nth = null; // 第N週('1'〜'5')か 'L'(最終)。曜日と組み合わせると第N曜日
   const fits = (r) => {
     const date = toDate(r.date);
     if (wd !== null && date.getDay() !== wd) return false;
-    if (nth !== null && Math.ceil(date.getDate() / 7) !== nth) return false;
+    if (nth !== null && !isNth(date, nth)) return false;
     if (dg === 'z') return date.getMonth() + 1 === date.getDate();
-    return dg === null || date.getDate() % 10 === Number(dg);
+    return dg === null || isDay(date, dg);
   };
   const draw = () => {
     const have = allDays.filter((r) => r.date >= sinceOf(span));
@@ -325,7 +333,7 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
     root.querySelector('.history-span-note').textContent = `${spanText}の${realOf(days).length}日分の数字です`; // 注釈は足さない(データなしの日は行にだけ出す)
     let summary = '';
     if (filtered && realOf(rows).length) {
-      const label = [nth !== null ? (wd !== null ? `第${nth}${DOW[wd]}曜日` : `第${nth}週`) : (wd !== null ? `${DOW[wd]}曜日` : ''), dg === 'z' ? 'ゾロ目' : dg !== null ? `${dg}のつく日` : ''].filter(Boolean).join(' × ');
+      const label = [nth !== null ? (wd !== null ? `${nthName(nth)}${DOW[wd]}曜日` : `${nthName(nth)}週`) : (wd !== null ? `${DOW[wd]}曜日` : ''), dg === 'z' ? 'ゾロ目' : dg !== null ? dayName(dg) : ''].filter(Boolean).join(' × ');
       summary = `<p class="data-note">${spanText}の${label}: ${period(realOf(rows))}</p>${statTiles(stats(realOf(rows)))}`; // 日数が少なくても勝率は「n%(n勝/n日)」で日数つきで出す(「該当なし」にしない)
     }
     root.querySelector('.history-stats').innerHTML = summary;
@@ -343,9 +351,10 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
     if (hspan) span = toSpan(hspan);
     else if (w !== undefined) wd = String(wd) === w ? null : Number(w);
     else if (d !== undefined) dg = dg === d ? null : d;
-    else if (n !== undefined) nth = String(nth) === n ? null : Number(n);
+    else if (n !== undefined) nth = nth === n ? null : n;
     else if (ownNth) {
-      const [on, ow] = ownNth.split(':').map(Number);
+      const [on, owText] = ownNth.split(':');
+      const ow = Number(owText);
       if (nth === on && wd === ow) { nth = null; wd = null; } else { nth = on; wd = ow; }
     } else return;
     shown = PAGE;

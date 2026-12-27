@@ -5,18 +5,12 @@ import { annivNote, nameText } from '../format.js';
 import { paywallBox } from '../paywall.js';
 import { hasNoDiff } from './store-day-machines.js';
 import { unitTails } from './store-tail-matrix.js';
-import { card, colored, locked, table } from './store-parts.js';
+import { card, diffLine, foldBars, locked, rateLine, table } from './store-parts.js';
 
 const MIN_UNITS = 3;
-// 勝率は「n%(n勝/n台)」の形(台数ベースなので分母は台)
-const rateText = (r) => (r.n > 0 && Number.isFinite(r.rate) ? `${r.rate}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし'); // 台数0で「NaN%」にしない
-const FIRST_MACHINES = 10;
 const TITLE = '🎯 周年日の機種・末尾';
 const MACHINE_HEAD = ['機種', '回数', '平均差枚', '勝率']; // 仕様書 B: 機種名は左
 const TAIL_HEAD = ['台番号の末尾', '平均差枚', '勝率'];
-
-// 仕様書 A-6: 表だけでなくグラフでも見られるよう、平均差枚の下に棒を付ける(.unit-bar は台番の表と同じ)
-const tailBar = (v, max) => `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / max}%"></b></i>`;
 
 // 台数で重みをつけた平均。平均差枚が高い順
 const ranked = (map) => [...map]
@@ -61,21 +55,12 @@ export function annivMissingReason(entries, recordStart, openYear) {
 
 export function annivCard(days) {
   const { machines, tails } = annivStats(days);
-  const part = (title, head, rows) => (rows.length ? `<h3 class="data-sub">${title}</h3>${table(head, rows)}` : '');
-  const tailMax = Math.max(1, ...tails.map((r) => Math.abs(r.avg)));
-  const machineRows = machines.map((r) => [nameText(r.name), `${r.times}回`, colored(r.avg), rateText(r)]);
-  const rest = machineRows.slice(FIRST_MACHINES);
-  // 残り1件以下なら先頭表に全部出す(「残り1件を見る」の<details>を出さない)
-  const allInFirst = rest.length <= 1;
-  const fold = rest.length > 1;
-  const firstRows = allInFirst ? machineRows : machineRows.slice(0, FIRST_MACHINES);
-  const hiddenRows = fold ? rest : [];
+  // 勝率は台数ベースなので分母は台
+  const lines = (r) => [rateLine(r.wins, r.n, '台'), diffLine(r.avg)];
+  const part = (title, rows, opt) => (rows.length ? `<h3 class="data-sub">${title}</h3>${foldBars(rows, opt, opt.stack ? 10 : 11)}` : '');
   return card('anniv', 'anniv-machines', TITLE,
-    (part('機種(平均差枚順)', MACHINE_HEAD, firstRows)
-    + (hiddenRows.length
-      ? `<details><summary class="more-button">残り${hiddenRows.length}件を見る</summary>${table(MACHINE_HEAD, hiddenRows)}</details>` : '')
-    + part('台番号の末尾(平均差枚順)', TAIL_HEAD, tails.map((r) => [
-      r.name === 'z' ? 'ゾロ目' : r.name, `${colored(r.avg)}${tailBar(r.avg, tailMax)}`, rateText(r)]))
+    (part('機種(平均差枚順)', machines.map((r) => ({ name: nameText(r.name), sub: `${r.times}回`, lines: lines(r) })), { stack: true })
+    + part('台番号の末尾(平均差枚順)', tails.map((r) => ({ name: r.name === 'z' ? 'ゾロ目' : `末尾${r.name}`, lines: lines(r) })), {})
     || '<p class="state">周年日の機種・末尾のデータがありません</p>'));
 }
 

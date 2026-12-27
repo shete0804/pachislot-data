@@ -2,7 +2,7 @@
 // days[日付].units を受け取って描くだけで、ここではデータを読まない。
 import { escapeHtml } from '../format.js';
 import { hasNoDiff, TABLE_WRAP_STYLE } from './store-day-machines.js';
-import { card, colored, table } from './store-parts.js';
+import { card, colored, diffLine, rateLine, statBars, table } from './store-parts.js';
 
 // 仕様書 A-6: 表だけでなく棒グラフでも見られるよう、差枚の下に棒を付ける(.unit-bar は store-units-total.js と同じ)
 const barHtml = (v, max) => (v == null || v === '' || !Number.isFinite(Number(v)) ? ''
@@ -65,15 +65,9 @@ export function tailCard(units) {
     const diffs = noDiff ? [] : list.map((u) => num(u.diff)).filter((v) => v != null);
     return { tail, count: list.length, avg: diffs.length ? Math.round(diffs.reduce((s, v) => s + v, 0) / diffs.length) : null, wins: diffs.filter((v) => v > 0).length, n: diffs.length };
   }).sort((a, b) => cmpDesc(a.avg, b.avg) || Number(a.tail) - Number(b.tail));
-  const maxAvg = Math.max(1, ...rows.map((r) => Number.isFinite(Number(r.avg)) ? Math.abs(Number(r.avg)) : 0));
-  const body = rows.map((r) => [
-    `末尾${r.tail}`,
-    `${r.count}台`,
-    r.avg == null ? '該当なし' : `${colored(r.avg)}${barHtml(r.avg, maxAvg)}`,
-    r.n && Number.isFinite(Number(r.wins)) ? `${Math.round((100 * r.wins) / r.n)}%<small>(${r.wins}勝/${r.n}台)</small>` : '該当なし',
-  ]);
-  return card('data', 'tails', '🔢 台番号の末尾の表(平均差枚が高い順)',
-    body.length ? `<div style="${TABLE_WRAP_STYLE}">${table(['台番号の末尾', '台数', '平均差枚', '勝率'], body)}</div>` : '<p class="state">この日の台番別のデータがありません</p>');
+  return card('data', 'tails', '🔢 台番号の末尾(平均差枚が高い順)', rows.length
+    ? statBars(rows.map((r) => ({ name: `末尾${r.tail}`, lines: [diffLine(r.avg), rateLine(r.wins, r.n, '台')] })))
+    : '<p class="state">この日の台番別のデータがありません</p>');
 }
 
 // 空データ時の表示は既存の「該当なし」のまま(画面の文字は変えない指示。「－」には置き換えない)

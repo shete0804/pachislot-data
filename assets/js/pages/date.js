@@ -95,23 +95,14 @@ const patternCondition = (key, label, title, text) => ({
 
 // 曜日: その曜日が特定日に設定されていない店も含めて、県の全店を出す(その曜日の過去の結果で並べる)。
 // 特定日に設定がある店(第3土曜日など)はその日の記録、設定が無い店は「その曜日」全部の記録
-// 店の event_days にある『第3金曜日』『最終金曜日』を、曜日のプルダウンの選択肢にする(key は n3-5 / nL-5)
+// 『第3金曜日』『最終金曜日』を、曜日のプルダウンの選択肢にする(key は n3-5 / nL-5)
 const nthCondition = (nth, i) => {
   const text = `${nth === 'L' ? '最終' : `第${nth}`}${DOW[i]}曜日`;
   const title = nth === 'L' ? `毎月最終${DOW[i]}曜日` : `毎月第${nth}${DOW[i]}曜日`;
   return { key: `n${nth}-${i}`, label: text, title, pick: (store) => patternHit(store, text) };
 };
-function nthConditions(stores) {
-  const found = new Set();
-  for (const s of stores) {
-    for (const p of String(s.event_days || '').split(/[、,]/)) {
-      const m = p.trim().match(/^(?:第(\d)|(最終))(日|月|火|水|木|金|土)曜日$/);
-      if (m) found.add(`${m[2] ? 'L' : m[1]}-${DOW.indexOf(m[3])}`);
-    }
-  }
-  const order = (k) => { const [n, i] = k.split('-'); return (n === 'L' ? 9 : Number(n)) * 10 + ((Number(i) + 6) % 7); };
-  return [...found].sort((a, b) => order(a) - order(b)).map((k) => { const [n, i] = k.split('-'); return nthCondition(n, Number(i)); });
-}
+// 店の登録に関係なく、第1〜第5・最終 × 月〜日 をいつも全部出す(集計は全店が対象なので、登録のある曜日だけに絞らない)
+const nthConditions = () => [1, 2, 3, 4, 5, 'L'].flatMap((n) => [1, 2, 3, 4, 5, 6, 0].map((i) => nthCondition(n, i)));
 
 const weekCondition = (i) => {
   const text = `${DOW[i]}曜日`;
@@ -226,9 +217,8 @@ const TABS = [
       title: '曜日',
       select: true,
       hideCount: true, // 店数は出さない(T1683)。プルダウンの数字は平均差枚
-      // 毎週の7つ。店を読んだあと、event_days にある毎月第N・最終の曜日を後ろに足す(render が extra を入れる)
-      base: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
-      conditions: [1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)),
+      // 毎週の7つ → 毎月第1〜第5・最終の曜日
+      conditions: [...[1, 2, 3, 4, 5, 6, 0].map((i) => weekCondition(i)), ...nthConditions()],
     }],
     preferred: () => range(0, 6).map((i) => `w${(today().getDay() + i) % 7}`),
   },
@@ -381,7 +371,6 @@ async function render() {
     let selected;
     let hits;
     {
-      for (const g of tab.groups) if (g.base) g.conditions = [...g.base, ...nthConditions(stores)];
       const conditions = tab.groups.flatMap((g) => g.conditions);
       const byKey = new Map(conditions.map((c) => [c.key, stores.map((s) => c.pick(s)).filter(Boolean)]));
       const counts = new Map([...byKey].map(([k, v]) => [k, v.length]));

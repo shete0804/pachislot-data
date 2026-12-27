@@ -500,8 +500,8 @@ h2.chip-title { font-size: 12px; }
 /* 店×日のグラフ(台番の棒・末尾の横棒) */
 .day-chart { overflow-x: auto; margin-top: 8px; padding-bottom: 4px; }
 .day-chart svg { display: block; max-width: none; }
-.chart-bar--plus { fill: #d33; }
-.chart-bar--minus { fill: #2a6fd6; }
+.chart-bar--plus { fill: var(--plus); }
+.chart-bar--minus { fill: var(--minus); }
 .chart-axis { stroke: #999; stroke-width: 1; }
 .chart-note { margin: 4px 0 12px; font-size: 11px; color: #666; }
 .tail-chart { margin: 8px 0 0; padding: 0; list-style: none; }
@@ -556,12 +556,9 @@ h2.chip-title { font-size: 12px; }
 .chips--units { grid-template-columns: repeat(auto-fit, minmax(5em, 1fr)); margin-bottom: 6px; }
 .unit-number { margin-top: 6px; }
 .unit-machine, .unit-number { width: 100%; min-height: 36px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
-#unit-totals th:first-child { width: 16%; }
-#unit-totals th:nth-child(2) { width: 34%; }
-#unit-totals td { overflow-wrap: anywhere; }
 .unit-bar { display: block; height: 8px; margin: 2px 4px 0; border-radius: 4px; background: var(--soft); }
-.unit-bar b { display: block; height: 100%; border-radius: 4px; background: #1976d2; }
-.unit-bar.is-minus b { background: #d32f2f; }
+.unit-bar b { display: block; height: 100%; border-radius: 4px; background: var(--plus); } /* 棒の色は数字の色(プラス=緑・マイナス=赤)にそろえる */
+.unit-bar.is-minus b { background: var(--minus); }
 .data-table .unit-past { white-space: normal; }
 
 /* 機種タブの表: 機種名は左端で幅を広く取り、折り返して読めるようにする */
@@ -605,9 +602,6 @@ h2.chip-title { font-size: 12px; }
 /* 会員のカードの直近の実績 */
 .card__recent { padding: 8px 12px; font-weight: 700; text-align: center; }
 
-/* 回数の表は5期間+名前。数字の列を詰めて名前に幅を残す */
-:is(#best-machines, #best-tails) th:not(:last-child) { width: 12%; }
-:is(#best-machines, #best-tails) td:not(:last-child) { padding-left: 1px; padding-right: 1px; font-size: 12px; white-space: nowrap; }
 
 /* ③の探し方の切替と、④の6つのタブ */
 .sub-tabs--three { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1264,3 +1258,32 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .near-row__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .near-row__km { flex: none; margin-left: auto; font-weight: bold; }
 .near-list { margin-top: 8px; }
+
+/* 表の代わりの棒グラフ(store-parts.js の statBars)。名前|棒|数字。数字の列は固定幅にして、棒や名前と重ならないようにする */
+.stat-bars { margin: 4px 0 0; padding: 0; list-style: none; }
+.stat-bars li { display: grid; grid-template-columns: 5.4em minmax(0, 1fr); align-items: center; gap: 2px 6px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.stat-bars--stack li { grid-template-columns: minmax(0, 1fr); }
+.stat-name { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.stat-name small, .stat-name .unit-past { display: block; color: var(--sub); font-size: 11px; font-weight: normal; }
+.stat-lines { min-width: 0; }
+.stat-line { display: grid; grid-template-columns: minmax(0, 1fr) 9.6em; align-items: center; gap: 6px; min-height: 20px; }
+.stat-bars--short .stat-line { grid-template-columns: minmax(0, 1fr) 6.4em; } /* (n勝/n日) が付かない一覧は数字の列を細くする */
+.stat-line em { font-size: 12px; font-style: normal; font-weight: bold; text-align: right; white-space: nowrap; }
+.stat-line em small { color: var(--sub); font-size: 10px; font-weight: normal; }
+.stat-track { display: block; position: relative; height: 12px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+.stat-track b { display: block; position: absolute; top: 0; bottom: 0; left: 0; background: #1976d2; }
+.stat-track--count b { background: #ef8a17; }
+.stat-track--diff b.is-plus { left: 50%; background: var(--plus); }
+.stat-track--diff b.is-minus { left: auto; right: 50%; background: var(--minus); }
+.stat-track--diff::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #888; }
+.stat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; color: var(--sub); font-size: 11px; }
+.stat-key::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 4px; border-radius: 2px; background: #1976d2; }
+.stat-key--diff::before { background: linear-gradient(to right, var(--minus) 50%, var(--plus) 50%); }
+.stat-key--count::before { background: #ef8a17; }
+@media (min-width: 768px) { .stat-bars, .cond-picks, .cond-range { max-width: 720px; } }
+
+/* 日付の絞り込み(date-cond.js) */
+.cond-picks { display: grid; grid-template-columns: 4.8em minmax(0, 1fr) minmax(0, 1.5fr); gap: 4px; }
+.cond-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px; }
+.cond-picks select, .cond-range input { width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 2px solid var(--tier, var(--ink)); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+.chips--nth { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }

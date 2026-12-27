@@ -82,3 +82,33 @@ export const table = (head, rows) => `
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c == null || c === '' || (typeof c === 'number' && !Number.isFinite(c)) ? '該当なし' : c}</td>`).join('')}</tr>`).join('')}</tbody>
   </table>`;
+
+// 表の代わりの棒グラフ(末尾・狙い目・台番号・優秀回数で共通)。数字は棒の右に1回だけ書く
+// rows = [{name(HTML), sub(HTML), lines:[{kind:'rate'|'diff'|'count', v, text(HTML)}]}]。rate は0〜100、diff は真ん中が0の左右の棒
+const STAT_NAMES = { rate: '勝率', diff: '平均差枚', count: '回数' };
+const isNum = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
+export const rateLine = (wins, n, unit = '日') => (Number(n) > 0 && isNum(wins)
+  ? { kind: 'rate', v: (100 * wins) / n, text: `${Math.round((100 * wins) / n)}%<small>(${wins}勝/${n}${unit})</small>` } : { kind: 'rate', v: null });
+export const diffLine = (v, text = colored(v)) => ({ kind: 'diff', v: isNum(v) ? Number(v) : null, text });
+export function statBars(rows, { stack = false, legend = true, names = {}, max: given = {} } = {}) {
+  const max = { ...given, rate: 100 };
+  rows.forEach((r) => r.lines.forEach((l) => { if (isNum(l.v) && l.kind !== 'rate' && !given[l.kind]) max[l.kind] = Math.max(max[l.kind] || 1, Math.abs(l.v)); }));
+  const line = (l) => {
+    if (!isNum(l.v)) return `<div class="stat-line"><i class="stat-track stat-track--${l.kind}"></i><em>該当なし</em></div>`;
+    const pct = Math.min(100, (100 * Math.abs(l.v)) / max[l.kind]);
+    const width = Number(l.v) === 0 ? 0 : Math.max(l.kind === 'diff' ? pct / 2 : pct, 1);
+    const cls = l.kind === 'diff' ? ` class="${l.v < 0 ? 'is-minus' : 'is-plus'}"` : '';
+    return `<div class="stat-line"><i class="stat-track stat-track--${l.kind}"><b${cls} style="width:${width.toFixed(1)}%"></b></i><em>${l.text}</em></div>`;
+  };
+  const kinds = [...new Set(rows.flatMap((r) => r.lines.map((l) => l.kind)))];
+  return `${legend && kinds.length > 1 ? `<p class="stat-legend">${kinds.map((k) => `<span class="stat-key stat-key--${k}">${names[k] || STAT_NAMES[k]}</span>`).join('')}</p>` : ''}<ul class="stat-bars${stack ? ' stat-bars--stack' : ''}${kinds.includes('rate') ? '' : ' stat-bars--short'}">${
+    rows.map((r) => `<li><div class="stat-name">${r.name}${r.sub ? `<small>${r.sub}</small>` : ''}</div><div class="stat-lines">${r.lines.map(line).join('')}</div></li>`).join('')}</ul>`;
+}
+// 長い一覧は最初の first 件だけ出し、残りは開閉に入れる(残り1件以下なら全部出す)。棒の長さの基準は一覧全体でそろえる
+export function foldBars(rows, opt = {}, first = 10) {
+  const max = {};
+  rows.forEach((r) => r.lines.forEach((l) => { if (isNum(l.v)) max[l.kind] = Math.max(max[l.kind] || 1, Math.abs(l.v)); }));
+  const o = { ...opt, max };
+  return rows.length - first <= 1 ? statBars(rows, o)
+    : `${statBars(rows.slice(0, first), o)}<details class="more-rows"><summary class="more-button">残り${rows.length - first}件を見る</summary>${statBars(rows.slice(first), { ...o, legend: false })}</details>`;
+}
