@@ -244,17 +244,27 @@ export async function fetchAvgG(slugs, since) {
 }
 
 // 指定した店×指定した日の公開データ。avg_diff が null の日は非公開(マイナス)。
+// T2989: 店×日の in 検索は重く 500 になるので、1回の店数を小さく分け、失敗した束は半分に割って再試行する。
+const DAYS_SLUGS_PER_REQUEST = 15;
+async function fetchDaysChunk(slugs, dates) {
+  try {
+    return await selectDays({ select: 'slug,date,avg_diff', slug: inList(slugs), date: inList(dates) });
+  } catch (error) {
+    if (slugs.length <= 1) {
+      console.warn(error);
+      return [];
+    }
+    const half = Math.ceil(slugs.length / 2);
+    const parts = await Promise.all([fetchDaysChunk(slugs.slice(0, half), dates), fetchDaysChunk(slugs.slice(half), dates)]);
+    return parts.flat();
+  }
+}
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
-  const size = Math.max(1, Math.min(SLUGS_PER_REQUEST, Math.floor(PAGE_ROWS / dates.length)));
+  const perRequest = dates.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST;
+  const size = Math.max(1, Math.min(perRequest, Math.floor(PAGE_ROWS / dates.length)));
   const requests = [];
-  for (let i = 0; i < slugs.length; i += size) {
-    requests.push(selectDays({
-      select: 'slug,date,avg_diff',
-      slug: inList(slugs.slice(i, i + size)),
-      date: inList(dates),
-    }));
-  }
+  for (let i = 0; i < slugs.length; i += size) requests.push(fetchDaysChunk(slugs.slice(i, i + size), dates));
   return (await Promise.all(requests)).flat();
 }
 
