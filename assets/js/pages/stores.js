@@ -6,7 +6,7 @@ import { fetchAllStores, fetchDays, fetchStoreNumbers } from '../api.js';
 import { showLoadError } from '../app-error.js';
 import { moreList, recentGrade } from '../components.js';
 import { pastAnniversaryDates, pastPatternDates, patternsForDate } from '../events.js';
-import { escapeHtml, gradeBadge, nameText } from '../format.js';
+import { escapeHtml, gradeBadge, loadOpenDates, nameText, openDates } from '../format.js';
 import { tier } from '../tier.js';
 import { currentPosition, distanceKm, kmText, nearRowHtml, nearStat } from '../geo.js';
 import { strengthGrade } from '../rank.js';
@@ -144,6 +144,23 @@ function storeRow(store, withPref = false) {
     <span class="result__name">${nameText(store.name)}</span>
     ${store.ward ? `<span class="result__area">${escapeHtml(withPref ? [store.pref, store.ward].filter(Boolean).join(' ') : store.ward)}</span>` : ''}${daysHtml(store)}
   </${tag}>`;
+}
+
+// 新店情報: 開店日(日まで分かる店)が今日から90日以内の店。新しい順
+const NEW_STORE_DAYS = 90;
+function newStores(stores) {
+  const opened = (s) => openDates.get(String(s.no)) || '';
+  const age = (s) => (Date.now() - new Date(`${opened(s)}T00:00:00`).getTime()) / 86400000;
+  return stores.filter((s) => opened(s).length === 10 && age(s) >= 0 && age(s) <= NEW_STORE_DAYS)
+    .sort((a, b) => opened(b).localeCompare(opened(a)));
+}
+
+function newStoreRow(store) {
+  const [, month, day] = openDates.get(String(store.no)).split('-').map(Number);
+  return `<a class="result" href="${storeUrl(store.no)}">
+    <span class="result__name">${nameText(store.name)}</span>
+    <span class="result__area">${escapeHtml([store.ward, `${month}/${day}オープン`].filter(Boolean).join(' ・ '))}</span>
+  </a>`;
 }
 
 const param = (name) => new URLSearchParams(location.search).get(name) || '';
@@ -367,7 +384,7 @@ async function renderBrowse() {
   box.innerHTML = '<p class="state">読み込み中…</p>';
   let all;
   try {
-    all = await loadStores();
+    [all] = await Promise.all([loadStores(), loadOpenDates()]);
   } catch (error) {
     console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderBrowse);
@@ -389,10 +406,13 @@ async function renderBrowse() {
     <div class="geo-map"></div>
     <div class="geo-tools"><button type="button" class="geo-here" data-geo="near">📍 現在地から探す</button></div>
     <div class="geo-box" hidden aria-live="polite"></div></section>`;
-  box.innerHTML = `${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${safeNum(picks(name)) ? `選択中${safeNum(picks(name))}県 / ` : ''}地方全体${safeNum(count(list))}店</small></button>`).join('')}</div>`)}</div></div>
+  const fresh = newStores(stores);
+  const newBlock = fresh.length ? '<section class="new-stores"><h2 class="list-title">🆕 新店情報</h2><p class="list-sub">開店日の新しい順</p></section>' : '';
+  box.innerHTML = `${newBlock}${mapBlock}<div class="lv lv1 lv-region"><div class="tiers">${tier('region', '地方', `<div class="chips chips--region">${regions.map(([name, list]) => `<button type="button" data-region="${name}" aria-pressed="${name === region}">${name}<small>${safeNum(picks(name)) ? `選択中${safeNum(picks(name))}県 / ` : ''}地方全体${safeNum(count(list))}店</small></button>`).join('')}</div>`)}</div></div>
     <div class="lv lv2 lv-pref"><div class="tiers">${tier('cond', `県(${escapeHtml(region)}・複数選べる)`, `<div class="chips chips--pref">${regionPrefs.map((p) => `<button type="button" data-pref="${p}" aria-pressed="${prefs.includes(p)}">${p}<small>${safeNum(count([p]))}店</small></button>`).join('')}</div>`)}</div></div>
     <input type="search" class="filter" aria-label="一覧を店名・市区町村で絞り込む" autocomplete="off" enterkeyhint="done">
     <div class="step"></div>`;
+  if (fresh.length) moreList(box.querySelector('.new-stores'), fresh, newStoreRow, LIST_STEP);
   setupGeo(box.querySelector('.geo-panel'), all, stores, prefs.join('・'));
   const input = box.querySelector('.filter');
   const step = box.querySelector('.step');
