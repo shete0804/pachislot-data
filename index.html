@@ -53,9 +53,21 @@
 <script type="module" src="assets/js/nav.js"></script>
 <script type="module" src="assets/js/pages/home.js"></script>
 <script>
+var bootApp = document.getElementById('app');
+function bootReady() {
+  if (!bootApp) return true;
+  if (bootApp.querySelector('.sub-tabs')) return true;
+  var st = bootApp.querySelectorAll('p.state');
+  for (var i = 0; i < st.length; i++) { if (!st[i].closest('.boot-fail')) return true; }
+  return false;
+}
+setInterval(function () {
+  var f = bootApp && bootApp.querySelector('.boot-fail');
+  if (f && bootReady()) f.remove();
+}, 1000);
 setTimeout(function () {
-  var app = document.getElementById('app');
-  if (!app || app.querySelector('.sub-tabs') || document.getElementById('boot-retry')) return;
+  var app = bootApp;
+  if (!app || bootReady() || document.getElementById('boot-retry')) return;
   var box = document.createElement('div');
   box.className = 'boot-fail';
   box.style.cssText = 'padding:16px;text-align:center';
