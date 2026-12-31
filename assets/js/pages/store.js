@@ -12,10 +12,10 @@ import { matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
 import { strengthGrade } from '../rank.js';
 import {
-  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, locked, lockedMai, plusOf, round1, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
+  average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, locked, lockedMai, plusOf, rateLine, round1, statBars, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
 import {
-  bestAims, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
+  avgLine, bestAims, bindHistory, calendarCard, compareCard, fetchReport, historyCard, nearbyCard, patternCompareHtml, recentCompareHtml, scatterCard, yearCard,
 } from './store-more.js';
 import {
   bestCounts, machineCard, panels, selectTab, selectCut, annivSummary, summaryTiles, tabBar, tailCard, cutTabs,
@@ -23,7 +23,7 @@ import {
 import { trendCard } from './store-trend.js';
 import { distCard, fetchDist } from './store-dist.js';
 import {
-  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, kishuTotalCard, rateOptions, setRateDigit, setRateWeekday,
+  fetchAnnivCount, fetchKishuMonth, fetchKishuRate, fetchKishuTop, kishuDayCard, kishuMonthCard, kishuRateCard, kishuTotalCard, clearRateRange, rateOptions, setRateCond,
 } from './store-kishu.js';
 import { fetchUnitsTotal, mountUnitTotals } from './store-units-total.js';
 import { paywallBox } from '../paywall.js';
@@ -143,11 +143,12 @@ function patternCard(entry, count) {
   const shown = recs.slice(0, count);
   const freeRecs = recs.slice(0, free);
   // 勝率の日数は、差枚が取れた日だけ(店の成績・今日明日のカードと同じ数え方。取れていない日を負けに数えない)
-  const rateOf = (recs) => plusOf(recs.filter((r) => value(r) > 0).length, recs.filter((r) => value(r) !== null).length);
-  const summaryRows = [[`${freeRecs.length}${unit}平均`, plusAvg(freeRecs), avgHtml(freeRecs), rateOf(freeRecs)]];
+  const row = (list) => ({ name: `${list.length}${unit}平均`, sub: `プラス日 ${plusAvg(list)}`,
+    lines: [rateLine(list.filter((r) => value(r) > 0).length, list.filter((r) => value(r) !== null).length), avgLine(list)] });
+  const summaryRows = [row(freeRecs)];
   // 記録が少なく2行が同じ範囲(例: 直近2回と直近2回)になるときは、同じ行を2つ並べない
-  if (shown.length !== freeRecs.length) summaryRows.push([`${shown.length}${unit}平均`, plusAvg(shown), avgHtml(shown), rateOf(shown)]);
-  const summary = table(['', 'プラス日の平均', '平均差枚', '勝率'], summaryRows);
+  if (shown.length !== freeRecs.length) summaryRows.push(row(shown));
+  const summary = statBars(summaryRows);
   const thisYear = new Date().getFullYear();
   const list = shown.map((r) => {
     const date = toDate(r.date);
@@ -463,15 +464,15 @@ async function load(box) {
       ['evidence', '熱い日<span>根拠</span>', member ? evidenceCard(evidenceFull, store) : lockedEvidenceCard(evidenceCount, store)],
     ]));
     fill('kishu', cutTabs([
-      ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full)],
+      ['ktotal', '総合', kishuTotalCard(kishuRate, totalPeriod, full, kishuTop)],
       ['kdays', '日付<span>末尾</span>', kishuDayCard(kishuTop, undefined, undefined, full)],
       // 仕様書 B(T294): 「30日」が月間累計にあたるため、月間累計のタブは出さない(kishuMonthCard は他で使えるよう残す)
       ['krate', '一覧',kishuRateCard(kishuRate, undefined, undefined, full)],
-      ['kbest', '優秀<span>回数</span>', machineCard(report)],
+      ['kbest', '優秀<span>回数</span>', machineCard(report, eventPatterns(store).join('、'))],
       ['knew', '新台', member ? newMachineCard(newFull) : lockedNewMachineCard(newCount)],
     ]));
     fill('daiban', cutTabs([
-      ['tails', '末尾', tailCard(report)],
+      ['tails', '末尾', tailCard(report, eventPatterns(store).join('、'))],
       ['units', '台ごと<span>(総合)</span>', '<div id="unit-totals-host"><p class="state">読み込み中…</p></div>'],
       ['matrix', '末尾×<span>日付末尾</span>', '<div id="tail-matrix-host"><p class="state">読み込み中…</p></div>'],
       ['dent', '凹み台', member ? dentCard(dentFull) : lockedDentCard(dentCount)],
@@ -501,6 +502,13 @@ async function load(box) {
   bindHistory(box.querySelector('#history'), days, number, report, span);
 
   const compareRecent = async (sort) => recentCompareHtml(await loadRanking(), stores, numbers, slug, sort);
+  // 機種の総合と一覧(日付の絞り込みは2枚で共通)を描き直す
+  const drawRate = () => {
+    for (const [id, html] of [['#kishu-total', () => kishuTotalCard(kishuRate, totalPeriod, full, kishuTop)], ['#kishu-rate', () => kishuRateCard(kishuRate, rateMachine, ratePeriod, full)]]) {
+      const old = box.querySelector(id);
+      if (old) old.outerHTML = html();
+    }
+  };
   box.onclick = async (event) => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -525,11 +533,13 @@ async function load(box) {
       selectCut(button);
     } else if (totalSpan) {
       totalPeriod = toPeriod(totalSpan);
-      box.querySelector('#kishu-total').outerHTML = kishuTotalCard(kishuRate, totalPeriod, full);
+      clearRateRange(); // 期間のボタンを押したら、日付の範囲は外す
+      drawRate();
     } else if (machine || rateSpan) {
       rateMachine = machine ? Number(machine) : rateMachine;
       ratePeriod = rateSpan ? toPeriod(rateSpan) : ratePeriod;
-      box.querySelector('#kishu-rate').outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
+      if (rateSpan) clearRateRange();
+      drawRate();
     } else if (cond || kSpan) {
       kishuCond = cond || kishuCond;
       kishuPeriod = kSpan ? toPeriod(kSpan) : kishuPeriod;
@@ -564,13 +574,8 @@ async function load(box) {
       box.querySelector('#kishu-days').outerHTML = kishuDayCard(kishuTop, kishuCond, kishuPeriod, full);
       return;
     }
-    if (event.target.matches('.rate-weekday, .rate-digit')) {
-      if (event.target.matches('.rate-digit')) setRateDigit(event.target.value);
-      else setRateWeekday(event.target.value);
-      const rateBox = box.querySelector('#kishu-rate');
-      if (rateBox) rateBox.outerHTML = kishuRateCard(kishuRate, rateMachine, ratePeriod, full);
-      const totalBox = box.querySelector('#kishu-total'); // 機種の総合も同じ曜日で絞る(仕様書 B)
-      if (totalBox) totalBox.outerHTML = kishuTotalCard(kishuRate, totalPeriod, full);
+    if (event.target.closest('#kishu-total, #kishu-rate') && setRateCond(event.target)) { // 機種×日付(仕様書 B)
+      drawRate();
       return;
     }
     if (event.target.matches('.rate-select')) {

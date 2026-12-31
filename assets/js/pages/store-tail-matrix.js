@@ -5,9 +5,9 @@ import { paywallBox } from '../paywall.js';
 import { escapeHtml, signedMai } from '../format.js';
 import { matchingPatterns } from '../events.js';
 import { hasNoDiff } from './store-day-machines.js';
-import { card, colored, locked, table } from './store-parts.js';
+import { card, diffLine, locked, rateLine, statBars, table } from './store-parts.js';
 import { TAB_NAMES } from './store-units-total.js';
-import { TAIL_ORDER } from './store-day-chart.js';
+import { TAIL_ORDER, tailLabel } from './store-day-chart.js';
 
 export const PERIOD = 30;
 
@@ -105,8 +105,9 @@ export function tailHeatmap(all, cols, cond) {
       }
       const alpha = 0.12 + 0.88 * (Math.abs(v) / max);
       const fill = v >= 0 ? '217,83,79' : '47,111,219';
+      const num = `${v > 0 ? '+' : ''}${v}`;
       const label = `${condLabel(k)}の日×末尾${t === 'z' ? 'ゾロ目' : t}: 平均差枚${signedMai(v)} 勝率${Math.round((100 * c.wins) / c.n)}%(${c.wins}勝/${c.n}台)`; // 他の表と同じ「n%(n勝/n台)」にそろえる
-      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="${String(v).length + (v > 0 ? 1 : 0) >= 5 ? 7 : 9}" fill="${alpha > 0.55 ? '#fff' : '#222'}">${v > 0 ? '+' : ''}${v}</text></g>`; // 26px の枠に「+1234」「-1234」(5字)は9pxだと隣へはみ出す。5字以上は7pxに縮める
+      g += `<g><title>${escapeHtml(label)}</title><rect x="${x}" y="${y}" width="${CW}" height="${RH}" fill="rgba(${fill},${alpha.toFixed(2)})" stroke="#fff"/><text x="${x + CW / 2}" y="${y + 16}" text-anchor="middle" font-size="${num.length >= 5 ? 7 : 9}"${num.length >= 5 ? ` textLength="${CW - 3}" lengthAdjust="spacingAndGlyphs"` : ''} fill="${alpha > 0.55 ? '#fff' : '#222'}">${num}</text></g>`; // 5字以上は枠の幅に収めて隣と重ならないようにする
     });
   });
   const sel = cols.indexOf(cond);
@@ -132,13 +133,20 @@ export function tailMatrixCard(days, cond, eventDays = '', period = PERIOD) {
   const when = cond === 'z' ? 'ゾロ目の日' : cond === 's' ? `特定日(${escapeHtml(eventDays)})` : `${cond}のつく日`;
   // 仕様書 A-7: 日数は実際に集計に使った日数を書く(差枚の無い日は数えない。PERIOD に満たなければ「N日分」)
   const used = Object.keys(days).sort().slice(period === 'all' ? 0 : -period).filter((d) => Array.isArray(days[d]?.tails) || (Array.isArray(days[d]?.units) && days[d].units.length > 0 && !hasNoDiff(days[d].units))).length; // 集計側と同じ数え方(units が欠けた日は数えない)
-  const span = period === 'all' ? `総合・${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
+  // 読める台ごとのデータが30日以下の店は「総合」と「30日」が同じ中身になるので、ボタンを出さず日付を書く
+  const dates = Object.keys(days).sort();
+  const short = dates.length <= PERIOD;
+  const md = (iso) => iso.slice(5).split('-').map(Number).join('/');
+  const span = short ? `直近${used}日分` : period === 'all' ? `総合・${used}日分` : used >= period ? `直近${period}日` : `${used}日分`;
   // 仕様書 C: 左端に「総合」(手元にある全日数)、30日なども選べる
-  const periodChips = `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
+  const periodChips = short ? `<p>いま読める台ごとのデータは${md(dates[0])}〜${md(dates[dates.length - 1])}の${dates.length}日分だけです</p>` : `<div class="chips chips--tails">${[['all', '総合'], [PERIOD, `${PERIOD}日`]]
     .map(([v, l]) => `<button type="button" data-tail-period="${v}" aria-pressed="${String(v) === String(period)}">${l}</button>`).join('')}</div>`;
   return card('data', 'tail-matrix', TITLE,
-    `${periodChips}<p>日付の末尾を選ぶ(縦=台番号の末尾・色=平均差枚。赤=プラス、青=マイナス、灰=該当なし)</p>${chips}<p>${when}・${span}</p>` + (rows.length
-      ? graph + tailHeatLegend()
+    `${periodChips}${chips}<p>${when}・${span}</p>` + (rows.length
+      ? `${graph}${tailHeatLegend()}<h3 class="data-sub">${when}の台番号の末尾</h3>${statBars(CONDS.filter((t) => all[cond][t].n).map((t) => {
+        const c = all[cond][t];
+        return { name: tailLabel(t), lines: [diffLine(Math.round(c.sum / c.n) || 0), rateLine(c.wins, c.n, '台')] };
+      }))}`
       : '<p class="state">該当なし(この条件の日はありません)</p>'));
 }
 
