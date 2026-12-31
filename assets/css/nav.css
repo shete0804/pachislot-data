@@ -194,7 +194,7 @@ body { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 20;
+  z-index: 1000; /* T3005: 地図(leaflet 400〜)・カード全面リンクより前 */
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   padding-bottom: env(safe-area-inset-bottom, 0px);

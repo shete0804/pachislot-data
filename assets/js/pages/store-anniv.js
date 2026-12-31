@@ -29,7 +29,8 @@ function add(map, key, date, sum, n, wins) {
 export function annivStats(days) {
   const machines = new Map();
   const tails = new Map();
-  for (const [date, day] of Object.entries(days)) {
+  for (const [date, day] of Object.entries(days || {})) {
+    if (!day || typeof day !== 'object') continue; // 日の中身が null でも落ちない(annivDays と同じ守り)
     const rows = (day.machines || []).filter((m) => !m.is_variety && Number(m.unit_count) >= MIN_UNITS && m.avg_diff != null && m.avg_diff !== '' && Number.isFinite(Number(m.avg_diff))); // 非数の差枚を混ぜて平均が NaN→「+0枚」にならないようにする(仕様書 A-3)
     // 全部±1以内の日は枚数が無い
     if (rows.some((m) => Math.abs(m.avg_diff) > 1)) {

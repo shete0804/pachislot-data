@@ -41,7 +41,8 @@ const bar = (r) => ({ name: `${nameText(r.label)}${r.reg ? ' <small>登録され
 
 // 会員の表示。full = member_out/avoid/<店番号>.json(build_avoid_days.py)
 export function avoidCard(full) {
-  if (!full?.avoid?.length) return '';
+  const rows = Array.isArray(full?.avoid) ? full.avoid.filter((r) => r && typeof r === 'object') : []; // 中身が null だけの配列で、棒の無い枠を出さない
+  if (!rows.length) return '';
   return card('event', 'avoid-days', TITLE,
-    `${statBars(full.avoid.filter(Boolean).map(bar), { stack: true })}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
+    `${statBars(rows.map(bar), { stack: true })}<p class="data-note">${baseNote(full.days, full.base, full.wins) || '該当なし'}</p>`);
 }
