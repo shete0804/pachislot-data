@@ -1299,3 +1299,8 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .card--link a:not(.card__go), .card--link button, .card--link summary { position: relative; z-index: 1; }
 /* T3010 stores/ の下ナビ・横メニューの a(「機種から探す」含む)も覆い(.card__go::before)より前に出す。覆い元は触らない */
 .global-nav a, .side-menu a { position: relative; z-index: 1; }
+/* T3011: leaflet 全体を地図の内側に閉じ込め(pane/top/bottom の 400〜1000 は地図内だけで有効)、固定ナビより前に出さない */
+.leaflet-container { position: relative; z-index: 0; isolation: isolate; }
+.leaflet-container .leaflet-pane,
+.leaflet-container .leaflet-top,
+.leaflet-container .leaflet-bottom { isolation: isolate; }
