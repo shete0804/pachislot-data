@@ -80,3 +80,31 @@ export async function copyDays(slugs, dates) {
   }
   return rows;
 }
+
+// 直近の順位(データベースの get_overall_ranking / get_recent_trend_ranking と同じ数え方)。pref が無ければ全県
+export async function copyRanking(name, pref) {
+  const slugs = (await allStores())?.filter((s) => !pref || s.pref === pref).map((s) => s.slug);
+  const days = slugs?.length ? await copyDays(slugs) : null;
+  if (!days) return null;
+  const since = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10); // 日本の日付
+  const [long, short] = [since(30), since(7)];
+  const bySlug = new Map();
+  for (const d of days) {
+    if (d.date < long) continue;
+    if (!bySlug.has(d.slug)) bySlug.set(d.slug, []);
+    bySlug.get(d.slug).push(d);
+  }
+  const mean = (list) => (list.length ? Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10 : null);
+  const values = (list) => list.map((d) => d.avg_diff).filter((v) => v != null);
+  const rows = [...bySlug].map(([slug, list]) => {
+    const all = values(list);
+    if (name === 'get_overall_ranking') {
+      const plus = all.filter((v) => v > 0);
+      return all.length ? { slug, avg_diff: mean(all), avg_diff_positive: mean(plus), total_days: list.length, win_days: plus.length } : null;
+    }
+    const recent = values(list.filter((d) => d.date >= short));
+    return recent.length >= 2 ? { slug, avg_short: mean(recent), avg_long: mean(all), diff: Math.round((mean(recent) - mean(all)) * 10) / 10 } : null;
+  }).filter(Boolean);
+  const key = name === 'get_overall_ranking' ? 'avg_diff' : 'diff';
+  return rows.length ? rows.sort((a, b) => b[key] - a[key]) : null;
+}

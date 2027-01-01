@@ -1,7 +1,7 @@
 // Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
 // 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
 import { accessToken, client, member } from './auth.js';
-import { copyDays, copyLatestDate, copyStoresByPref, copyStoresBySlugs, dbDown, orSnapshot } from './snapshot.js';
+import { copyDays, copyLatestDate, copyRanking, copyStoresByPref, copyStoresBySlugs, dbDown, orSnapshot } from './snapshot.js';
 
 // URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
@@ -107,7 +107,9 @@ async function selectDays(params) {
 const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]/g, '\\$&')}"`).join(',')})`;
 
 // 成功した店一覧は sessionStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
-export const fetchStores = (pref) => orSnapshot(() => fetchStoresLive(pref), () => copyStoresByPref(pref));
+export async function fetchStores(pref) {
+  return orSnapshot(() => fetchStoresLive(pref), () => copyStoresByPref(pref));
+}
 async function fetchStoresLive(pref) {
   const key = `stores_cache_v1:${pref}`;
   try {
@@ -179,7 +181,8 @@ export async function fetchStoreNumbers() {
 
 // ④ランキングの集計(読むだけの RPC を GET で呼ぶ)。1000行ずつ最後まで読む。
 // order は付けない: 関数が返す順(直近30日=平均差枚の高い順、直近7日の好調=伸びの大きい順)をそのまま順位に使うので、金額の列は受け取らない
-export async function fetchRanking(name, params, columns) {
+export const fetchRanking = (name, params, columns) => orSnapshot(() => fetchRankingLive(name, params, columns), () => copyRanking(name, params.target_pref));
+async function fetchRankingLive(name, params, columns) {
   const rows = [];
   for (;;) {
     const part = await select(`rpc/${name}`, { ...params, select: columns, limit: PAGE_ROWS, offset: rows.length });
