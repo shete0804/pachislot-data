@@ -78,9 +78,9 @@ export const card = (kind, id, title, body) => `
 
 // 最後の列が「勝率」の表は、その列を広くして「33%(1勝/3日)」を1行に収める
 export const table = (head, rows) => `
-  <table class="data-table${head[head.length - 1] === '勝率' ? ' data-table--rate' : ''}" style="overflow-wrap:anywhere">
+  <table class="data-table${head[head.length - 1] === '勝率' ? ' data-table--rate' : ''}" style="overflow-wrap:break-word;word-break:keep-all">
     <thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td>${c == null || c === '' || (typeof c === 'number' && !Number.isFinite(c)) ? '該当なし' : c}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tbody>${rows.map((cells) => `<tr>${cells.map((c) => `<td style="min-width:0;max-width:100%">${c == null || c === '' || (typeof c === 'number' && !Number.isFinite(c)) ? '該当なし' : c}</td>`).join('')}</tr>`).join('')}</tbody>
   </table>`;
 
 // 表の代わりの棒グラフ(末尾・狙い目・台番号・優秀回数で共通)。数字は棒の右に1回だけ書く

@@ -15,7 +15,6 @@ import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, sortBtnCount, stor
 import { SORT_LABELS, loadClosedSlugs, rankByLast, sortTargets, sortValue, weekList } from '../daylist.js';
 import { pastPatternDates } from '../events.js';
 import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
-import { winScore } from '../rank.js';
 import { fetchRealIndex, realBadge } from '../real.js';
 import { loadIndex } from '../search.js';
 import { tier } from '../tier.js';
@@ -43,14 +42,12 @@ const yearAgo = (iso) => {
 // 30日の数字が無い店(total_days が数でない・0以下)も外す。店ページは残す
 const no30 = (r) => r.total_days == null || r.total_days === '' || !Number.isFinite(Number(r.total_days)) || Number(r.total_days) <= 0; // 30日の数字が無い店
 const noGap = (rows) => rows.filter((r) => !(r.gap && r.gap.hasGap) && !no30(r));
-// winScore が NaN(日数・勝ち日数が数でない)になる店は最後に回す(NaN だと並びが崩れる)
-const scoreNum = (r) => { const s = winScore(r); return Number.isFinite(s) ? s : -Infinity; };
-// 見出しは「勝率が高い順」なので、表示する勝率の高い順に並べる。同じ勝率のときだけ winScore(日数を考慮)で並べる。勝率なしは最後
+// 見出しは「勝率が高い順」なので、表示する勝率の高い順に並べる。同じ勝率のときは平均差枚の高い順(平均差枚なしは同率内で最後)。勝率なしは最後
 const rawRate = (r) => (Number(r.total_days) > 0 && rateOf(r) != null ? Number(r.win_days) / Number(r.total_days) : -Infinity); // 日数が0・欠けは割らず最後
 const byWin = (rows) => noGap(rows).sort((a, b) => {
   const ra = rawRate(a), rb = rawRate(b);
   if (ra !== rb) return rb > ra ? 1 : -1;
-  return scoreNum(a) === scoreNum(b) ? 0 : scoreNum(b) > scoreNum(a) ? 1 : -1;
+  return avgNum(a) === avgNum(b) ? 0 : avgNum(b) > avgNum(a) ? 1 : -1;
 });
 // 平均差枚順: サーバーの返す順に頼らず自分で並べる。値が無い・数でない店は最後(NaN で並びが崩れない)
 const avgNum = (r) => (r.avg_diff == null || r.avg_diff === '' || !Number.isFinite(Number(r.avg_diff)) ? -Infinity : Number(r.avg_diff));

@@ -7,7 +7,7 @@ import { escapeHtml, NO_DATA, signedMai, slashDate, toISODate, toMMDD } from '..
 import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
-import { withoutGap, winScore } from '../rank.js';
+import { withoutGap } from '../rank.js';
 import { MARK_SPLIT, markChip } from './store-summary.js';
 import { dayName, isDay, isNth, nthName } from './date-cond.js';
 import {
@@ -34,13 +34,27 @@ function stats(recs) {
   };
 }
 
+// 勝率の高い順→同率は平均差枚の高い順(平均差枚なしは同率内で最後)
+const numOrNull = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+function byWinThenAvg(a, b) {
+  const ra = a.total_days ? a.win_days / a.total_days : -1;
+  const rb = b.total_days ? b.win_days / b.total_days : -1;
+  if (ra !== rb) return rb - ra;
+  const x = numOrNull(a.avg);
+  const y = numOrNull(b.avg);
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  return y - x;
+}
+const stAvg = (st) => { const v = st.recs.map(value).filter((n) => n !== null); return v.length ? average(v) : null; };
+const byWinSt = (a, b) => byWinThenAvg({ ...a.st, avg: stAvg(a.st) }, { ...b.st, avg: stAvg(b.st) });
+
 // 日数が足りない区分は外し、全体より勝率が高い区分だけを出す
 function pickBest(groups, count, overall) {
   const max = Math.max(0, ...groups.map((g) => g.st.total_days));
   return groups
     .filter((g) => g.st.total_days >= GROUP_MIN_DAYS && g.st.total_days >= max / 2)
     .filter((g) => g.st.rate * 100 >= overall * 100 + EDGE_POINTS)
-    .sort((a, b) => winScore(b.st) - winScore(a.st))
+    .sort(byWinSt)
     .slice(0, count);
 }
 
@@ -81,9 +95,9 @@ export function bestAims(days, span = DEFAULT_SPAN) {
   }));
   // 日数が少ない店でも出るよう、日数の下限は3日。少ない日数は勝率に(n勝/n日)で併記される
   const top = (groups) => groups.filter((g) => g.st.total_days >= 3 && g.st.rate > overall)
-    .sort((a, b) => winScore(b.st) - winScore(a.st))[0];
+    .sort(byWinSt)[0];
   return [top(weekdayGroups(rows)), top(digits)].filter(Boolean)
-    .sort((a, b) => b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
+    .sort(byWinSt);
 }
 
 // 平均差枚の棒。1日でも値が欠けた区分は、avgHtml と同じく「該当なし」
@@ -104,7 +118,7 @@ export function yearCard(days, span = DEFAULT_SPAN) {
   const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => group(`${n}のつく日`, (d) => d.getDate() % 10 === n));
   // 仕様書 2026-12-15(狙い目タブ): 絞り込まず全部を、勝率の高い順に出す。日数が少ないものも「(n勝/n日)」で日数を併記。差枚のある日が0日の区分は末尾に「該当なし」
   const ranked = (groups) => [...groups].sort((a, b) => (b.st.total_days > 0) - (a.st.total_days > 0)
-    || b.st.rate - a.st.rate || b.st.total_days - a.st.total_days);
+    || byWinSt(a, b));
   // T576 仕様 D: まとめ=店全体の成績(勝率・平均・合計)、狙い目=どの曜日・どの日を狙うか。店全体の成績タイルは出さない(まとめと重複)。
   // 曜日とNのつく日の間は区切り線(.aim__sec + .aim__sec)。表の左上の見出し(空欄だった所)は「曜日」「日」
   const aim = (title, groups) => `<section class="aim__sec"><h3 class="data-sub">${title}</h3>${groups.length ? statBars(
@@ -417,7 +431,7 @@ function winRateCell(r, prefix) {
 export function recentCompareHtml(ranking, stores, numbers, selfSlug, sort, gaps = new Map()) {
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
   const rows = withoutGap(ranking.filter((r) => r.slug !== selfSlug && bySlug.has(r.slug)), (r) => gaps.get(r.slug) || r.gap);
-  if (sort === 'win') rows.sort((a, b) => winScore(b) - winScore(a));
+  if (sort === 'win') rows.sort((a, b) => byWinThenAvg({ ...a, avg: a.avg_diff }, { ...b, avg: b.avg_diff }));
   const sorts = [['win', '勝率順'], ['avg', '平均差枚順']]
     .map(([key, label]) => `<button type="button" data-sort="${key}" aria-pressed="${key === sort}">${label}<small class="sort-count"></small></button>`).join('');
   const items = rows.slice(0, 10).map((r, i) => {
