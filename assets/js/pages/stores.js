@@ -502,8 +502,8 @@ async function renderMachines() {
   // 置いている店が多い順の一覧
   const counted = items.map((item) => { const h = holders(index, item.ids, pref); return { ...item, stores: h.length, units: h.reduce((sum, x) => sum + x.total, 0), key: fold(item.name) }; })
     .filter((item) => item.stores)
-    .sort((a, b) => b.units - a.units || b.stores - a.stores || byKana(a.name, b.name));
-  box.innerHTML = `<div class="tiers">${tier('cond', `${KIND}(${escapeHtml(pref)}・台数が多い順)`, `<input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">`)}</div>
+    .sort((a, b) => byKana(a.name, b.name));
+  box.innerHTML = `<div class="tiers">${tier('cond', `${KIND}(${escapeHtml(pref)}・あいうえお順)`, `<input type="search" class="filter" aria-label="${KIND}名で絞り込む" placeholder="${KIND}名で絞り込む" autocomplete="off" enterkeyhint="done">`)}</div>
     <div class="step"></div>`;
   const input = box.querySelector('.filter');
   const step = box.querySelector('.step');

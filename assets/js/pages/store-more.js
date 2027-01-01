@@ -10,6 +10,8 @@ import { tier } from '../tier.js';
 import { withoutGap } from '../rank.js';
 import { MARK_SPLIT, markTables } from './store-summary.js';
 import { dayName, isDay, isNth, nthName } from './date-cond.js';
+import { renderKishuReverse } from './store-kishu-reverse.js';
+import { fetchKishuRate } from './store-kishu.js';
 import {
   average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, diffLine, rateLine, round1, statBars, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
@@ -387,6 +389,32 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
     shown += PAGE;
     draw();
   });
+  draw();
+  mountKishuReverse(root, number);
+}
+
+// ---- 機種から過去の日を引く表(曜日別・末尾別)。日別データの下に足す。機種ごとの日別は kishu_rate(無料は上位3機種) ----
+async function mountKishuReverse(root, number) {
+  if (!root || root.querySelector('.kishu-reverse-wrap')) return;
+  let data = null;
+  try { data = await fetchKishuRate(number); } catch (error) { console.error(error); }
+  const machines = (Array.isArray(data) ? data : []).filter((m) => Array.isArray(m) && Array.isArray(m[1]) && m[1].length);
+  if (!machines.length) return;
+  const rowsOf = (m) => m[1].filter(Array.isArray).map(([date, diff, , units]) => {
+    const d = Number(diff); const u = Number(units);
+    return { date, diff: Number.isFinite(d) && u > 0 ? d / u : null, units: u }; // 1台1日あたりの平均差枚
+  });
+  const wrap = document.createElement('div');
+  wrap.className = 'kishu-reverse-wrap';
+  wrap.innerHTML = `<h3 class="data-sub">機種から過去の日を引く</h3>
+    <label class="ward-pick"><span>機種</span><select class="kishu-reverse-select" aria-label="機種" style="max-width:100%;min-height:44px;font-size:16px">${
+  machines.map((m, i) => `<option value="${i}">${escapeHtml(String(m[0] ?? NO_DATA))}</option>`).join('')}</select></label>
+    <div class="kishu-reverse-body"></div>`;
+  root.appendChild(wrap);
+  const body = wrap.querySelector('.kishu-reverse-body');
+  const select = wrap.querySelector('.kishu-reverse-select');
+  const draw = () => renderKishuReverse(body, rowsOf(machines[Number(select.value)] || machines[0]));
+  select.addEventListener('change', draw);
   draw();
 }
 
