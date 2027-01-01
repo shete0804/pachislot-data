@@ -32,6 +32,8 @@ export function unitChart(list) {
   // どの棒がどの台か分かるように、全部の棒の真下に台番号を書く(利用者の指摘 2027-01-01)
   const labels = list.map((u, i) => (u.unit == null || u.unit === '' ? ''
     : `<text class="chart-unit" transform="translate(${i * BAR_W + BAR_W / 2 + 3} ${CHART_H + 2}) rotate(-90)" text-anchor="end">${escapeHtml(String(u.unit))}</text>`)).join('');
+  // 棒と下の番号を目で追える薄い線(1本ごと)
+  const guides = list.map((u, i) => `<line class="chart-guide" x1="${i * BAR_W + BAR_W / 2}" x2="${i * BAR_W + BAR_W / 2}" y1="${CHART_H / 2}" y2="${CHART_H}"/>`).join('');
   const bars = list.map((u, i) => {
     const h = Math.max(1, Math.round((Math.abs(u.diff) / max) * (mid - 2)));
     const y = u.diff >= 0 ? mid - h : mid;
@@ -45,7 +47,7 @@ export function unitChart(list) {
   const last = unitName(numbered[numbered.length - 1] ?? list[list.length - 1]);
   return `<div class="day-chart" role="img" aria-label="台番別の差枚の棒グラフ、台番号の小さい順">
     <svg width="${width}" height="${CHART_H + LABEL_H}" viewBox="0 0 ${width} ${CHART_H + LABEL_H}">
-      ${bars}<line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${labels}
+      ${guides}${bars}<line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${labels}
     </svg></div>
     <p class="chart-note">台番 ${first} 〜 ${last}(最大 ${signedMai(Math.max(...list.map((u) => Math.abs(u.diff))))})</p>`;
 }

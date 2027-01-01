@@ -504,6 +504,7 @@ h2.chip-title { font-size: 12px; }
 .chart-bar--minus { fill: var(--minus); }
 .chart-axis { stroke: #111827; stroke-width: 2; } /* 0の線 */
 .chart-unit { font-size: 11px; fill: #111827; }
+.chart-guide { stroke: #d1d5db; stroke-width: 1; }
 /* 店×日の台番別の表: 機種名は自分の列の中で折り返す(利用者の指摘 2027-01-01「列をはみ出して見にくい」) */
 .unit-table .data-table th:nth-child(1) { width: 12%; }
 .unit-table .data-table th:nth-child(2) { width: 34%; }
@@ -511,7 +512,7 @@ h2.chip-title { font-size: 12px; }
 .unit-table .data-table th:nth-child(4) { width: 17%; }
 .unit-table--one .data-table th:nth-child(n) { width: 25%; }
 .unit-table .data-table td { font-size: 12px; vertical-align: middle; }
-.unit-machine { display: block; padding: 0 3px; text-align: left; line-height: 1.35; word-break: normal; overflow-wrap: anywhere; line-break: strict; }
+.unit-name { display: block; padding: 0 3px; text-align: left; line-height: 1.35; word-break: normal; overflow-wrap: anywhere; line-break: strict; }
 /* 店×日の機種別の表: 1機種1行。機種名の欄を広くして、押せる名前は青い下線の箱にする */
 .machine-table .data-table th:first-child { width: 36%; }
 .machine-table .data-table th:nth-child(2) { width: 11%; }
