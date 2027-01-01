@@ -1,6 +1,7 @@
 // Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
 // 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
 import { accessToken, client, member } from './auth.js';
+import { copyDays, copyLatestDate, copyStoresByPref, copyStoresBySlugs, dbDown, orSnapshot } from './snapshot.js';
 
 // URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
@@ -69,7 +70,7 @@ async function selectOnce(table, params, token) {
       return await res.json();
     } catch (error) {
       const retry = error.retry ?? true; // 時間切れ・通信失敗は再試行する
-      if (!retry || attempt >= 3) {
+      if (!retry || attempt >= 3 || dbDown()) { // 控えを表示中は再試行で負荷を足さない
         if (error.name === 'AbortError') throw new Error(`${table}: timeout`);
         throw error;
       }
@@ -106,7 +107,8 @@ async function selectDays(params) {
 const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]/g, '\\$&')}"`).join(',')})`;
 
 // 成功した店一覧は sessionStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
-export async function fetchStores(pref) {
+export const fetchStores = (pref) => orSnapshot(() => fetchStoresLive(pref), () => copyStoresByPref(pref));
+async function fetchStoresLive(pref) {
   const key = `stores_cache_v1:${pref}`;
   try {
     const rows = await select('stores', {
@@ -153,7 +155,8 @@ export const fetchAllStores = () => withSavedFallback('all_stores_cache_v1', asy
 });
 
 // 指定した店だけ(お気に入りの一覧)
-export async function fetchStoresBySlugs(slugs) {
+export const fetchStoresBySlugs = (slugs) => orSnapshot(() => fetchStoresBySlugsLive(slugs), () => copyStoresBySlugs(slugs));
+async function fetchStoresBySlugsLive(slugs) {
   const parts = [];
   for (let i = 0; i < slugs.length; i += SLUGS_PER_REQUEST) {
     parts.push(select('stores', {
@@ -186,7 +189,8 @@ export async function fetchRanking(name, params, columns) {
 }
 
 // ④日別: 公開データがあるいちばん新しい日('YYYY-MM-DD')
-export async function fetchLatestDate() {
+export const fetchLatestDate = () => orSnapshot(fetchLatestDateLive, copyLatestDate);
+async function fetchLatestDateLive() {
   const [row] = await select('public_days_view', { select: 'date', order: 'date.desc', limit: 1 });
   return row?.date || '';
 }
@@ -250,6 +254,7 @@ async function fetchDaysChunk(slugs, dates) {
   try {
     return await selectDays({ select: 'slug,date,avg_diff', slug: inList(slugs), date: inList(dates) });
   } catch (error) {
+    if (dbDown()) throw error; // 止まっている時に半分に割って聞き直さない
     if (slugs.length <= 1) {
       console.warn(error);
       return [];
@@ -282,6 +287,9 @@ export async function fetchDaysBulk(slugs, dates) {
 }
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
+  return orSnapshot(() => fetchDaysLive(slugs, dates), () => copyDays(slugs, new Set(dates)));
+}
+async function fetchDaysLive(slugs, dates) {
   const perRequest = dates.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST;
   const size = Math.max(1, Math.min(perRequest, Math.floor(PAGE_ROWS / dates.length)));
   // 店ごとに分けると日付の数より多く問い合わせる場合は、日付ごとの一括取得にする(失敗したら店ごとに戻す)
@@ -289,6 +297,7 @@ export async function fetchDays(slugs, dates) {
     try {
       return await fetchDaysBulk(slugs, dates);
     } catch (error) {
+      if (dbDown()) throw error;
       console.warn(error);
     }
   }
@@ -298,13 +307,18 @@ export async function fetchDays(slugs, dates) {
 }
 
 // 店ページ: 1店の登録内容
-export async function fetchStore(slug) {
+export const fetchStore = (slug) => orSnapshot(() => fetchStoreLive(slug), async () => (await copyStoresBySlugs([slug]))?.[0]);
+async function fetchStoreLive(slug) {
   const [row] = await select('stores', { select: 'slug,name,pref,anniversary_date,event_days', slug: `eq.${slug}` });
   return row;
 }
 
 // 店ページ: 1店の全期間の公開データ(新しい順)
-export async function fetchStoreDays(slug) {
+export const fetchStoreDays = (slug) => orSnapshot(() => fetchStoreDaysLive(slug), async () => {
+  const rows = await copyDays([slug]);
+  return rows && uniqueDays(rows);
+});
+async function fetchStoreDaysLive(slug) {
   const rows = [];
   for (;;) {
     const part = await selectDays({
@@ -433,7 +447,8 @@ export async function fetchDayUnits(slug, date) {
 export async function fetchStoreHistory(slug) {
   try {
     const url = `${SUPABASE_URL}/storage/v1/object/public/kishu/${await storeKey(slug)}/history.json.gz`;
-    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY } });
+    if (dbDown()) return null;
+    const res = await fetch(url, { headers: { apikey: SUPABASE_KEY }, signal: AbortSignal.timeout(7000) });
     if (!res.ok) return null;
     const text = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
     const { cols, rows } = JSON.parse(text);
@@ -446,7 +461,11 @@ export async function fetchStoreHistory(slug) {
 }
 
 // 店ページ: 周年日の実績(マイナスの値も返す公開の RPC。今のサイトと同じ)
-export const fetchAnniversaryValues = (slug) => select('rpc/get_anniversary_values', { p_slug: slug });
+export const fetchAnniversaryValues = (slug) => orSnapshot(() => select('rpc/get_anniversary_values', { p_slug: slug }), async () => {
+  const [store] = (await copyStoresBySlugs([slug])) || [];
+  const rows = store && await copyDays([slug]);
+  return rows ? rows.filter((r) => r.date.slice(5) === store.anniversary_date) : null;
+});
 
 // 店ページ「近くの店」: 座標がある全店
 export async function fetchLocatedStores() {
