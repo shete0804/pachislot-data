@@ -1327,3 +1327,14 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .leaflet-container .leaflet-pane,
 .leaflet-container .leaflet-top,
 .leaflet-container .leaflet-bottom { isolation: isolate; }
+/* 末尾の小さい表と、機種1行ずつの表。外側の表の決まり(列幅・行の高さ)が中まで効くので、クラス2つ分で上書きする */
+.tail-table.tail-table, .mark-table.mark-table { border-collapse: collapse; margin: 4px 0 6px; font-size: 12px; line-height: 1.5; background: #fff; }
+.mark-table.mark-table { width: 100%; }
+.tail-table.tail-table.tail-table th, .tail-table.tail-table.tail-table td, .mark-table.mark-table.mark-table th, .mark-table.mark-table.mark-table td { vertical-align: middle; width: auto; height: auto; padding: 3px 4px; border: 1px solid #c9c9c9; font-size: 12px; white-space: normal; text-align: center; }
+.tail-table.tail-table th, .mark-table.mark-table th { background: #eee; color: inherit; white-space: nowrap; position: static; }
+.tail-table.tail-table.tail-table td { min-width: 22px; }
+.mark-table.mark-table td:first-child, .mark-table.mark-table th:first-child { width: 30px; }
+.mark-table.mark-table.mark-table td:last-child { text-align: left; overflow-wrap: anywhere; }
+.tail-table .mark-chip, .mark-table .mark-chip { margin-right: 0; }
+.tile__period { display: block; }
+.summary-tiles .tile .tile__label { flex-direction: column; }

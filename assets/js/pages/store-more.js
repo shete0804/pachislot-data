@@ -8,7 +8,7 @@ import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import { withoutGap } from '../rank.js';
-import { MARK_SPLIT, markChip } from './store-summary.js';
+import { MARK_SPLIT, markTables } from './store-summary.js';
 import { dayName, isDay, isNth, nthName } from './date-cond.js';
 import {
   average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, diffLine, rateLine, round1, statBars, eventPatterns, locked, lockedMai, avgHtml, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
@@ -289,14 +289,9 @@ function reportTable(rows, number, report) {
     cells.push(Number(units) > 0 && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? `${Math.round((100 * wins) / units)}%<small>(${wins}勝/${units}台)</small>` : 'データなし');
     parts.push(`<tr${value(r) > 0 ? ' class="row-plus"' : ''}>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`);
     if (report) {
-      // 「☆機種 ▲機種 ▲末尾7」の1本の文字列を、機種と末尾に分けて出す。無ければ「該当なし」
-      // 印(☆◎◯▲)は消さず、色つきの札で残す(T1033)
+      // 「☆機種 ▲機種 ▲末尾7」の1本の文字列を分けて、末尾の表・機種の表にする。印(☆◎◯▲)は色つきの札で残す(T1033)
       const items = String(report[r.date]?.[2] ?? '').split(MARK_SPLIT).map((t) => t.trim()).filter(Boolean);
-      const isTail = (t) => t.slice(1).startsWith('末尾');
-      const tails = items.filter(isTail).map((t) => markChip(t, true));
-      const machines = items.filter((t) => !isTail(t)).map((t) => markChip(t));
-      const text = `優秀機種: ${machines.length ? machines.join(' ') : '該当なし'} 末尾: ${tails.length ? tails.join(' ') : '該当なし'}`;
-      parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${text}</td></tr>`);
+      parts.push(`<tr class="report-sub${value(r) > 0 ? ' row-plus' : ''}"><td colspan="${cols}">${markTables(items)}</td></tr>`);
     }
     return parts.join('');
   }).join('');
@@ -384,7 +379,7 @@ export function bindHistory(root, allDays, number, report, startSpan = DEFAULT_S
   // 日付の文字だけでなく、行のどこを押しても移る
   root.querySelector('.history-rows').addEventListener('click', (event) => {
     if (event.target.closest('a')) return;
-    let row = event.target.closest('tbody tr');
+    let row = event.target.closest('tr.report-sub') || event.target.closest('tbody tr'); // 下の行の中の小さい表を押しても、その日へ移る
     if (row?.classList.contains('report-sub')) row = row.previousElementSibling;
     row?.querySelector('a')?.click();
   });

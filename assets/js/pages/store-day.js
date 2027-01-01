@@ -8,7 +8,7 @@ import { chartCard } from './store-day-chart.js';
 import { summaryCard } from './store-day-summary.js';
 import { tailCard, unitCard } from './store-day-units.js';
 import { fetchReport } from './store-more.js';
-import { markChip } from './store-summary.js';
+import { markTables } from './store-summary.js';
 import { card, colored, daysAgo, dayValue, round1, toDate, value } from './store-parts.js';
 
 const FREE_DAYS = 60; // 直近60日は台・機種ごとも全部取る決まり(docs/data_sources.md)。以前の30日は古い値
@@ -59,10 +59,7 @@ function totalCard(day, wins, units, total, prevDay) {
 function bestCard(best) {
   const title = '🏅 強かった機種・台番号の末尾';
   const items = (typeof best === 'string' ? best : '').split(/\s+(?=[☆◎◯○▲△])/).filter(Boolean);
-  const isTail = (item) => item.slice(1).startsWith('末尾');
-  const group = (name, list) => (list.length
-    ? `<h3 class="data-sub">${name}</h3><ul class="day-chips day-chips--wrap">${list.map((i) => `<li>${markChip(i)}</li>`).join('')}</ul>` : '');
-  const body = group('機種', items.filter((i) => !isTail(i))) + group('台番号の末尾', items.filter(isTail));
+  const body = items.length ? markTables(items, '機種') : '';
   return card('data', 'best', title, body || '<p class="state">この日の強かった機種・台番号の末尾のデータがありません</p>');
 }
 

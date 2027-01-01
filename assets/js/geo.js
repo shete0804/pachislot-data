@@ -38,11 +38,11 @@ export function nearStat(recs, grader = strengthGrade) {
   return { n, avg, grade: grader(wins, n) };
 }
 
-// 1行: [ランク] 平均差枚 回数 店名 …… 距離。折り返さない(店名だけ省略記号)。name は整形・エスケープ済みの文字
+// 1行: 平均差枚 回数 店名 [ランク] …… 距離。ランクは他の画面と同じく後ろ。折り返さない(店名だけ省略記号)。name は整形・エスケープ済みの文字
 export function nearRowHtml({ href, name, km, stat }) {
   const tag = href ? 'a' : 'div';
   const grade = !stat ? '' : stat.grade ? gradeBadge(stat.grade, '') : '<span class="near-row__nograde" title="3回未満はランクをつけません" aria-label="ランクなし(3回未満)">-</span>';
   const avg = !stat ? '集計中' : stat.avg == null ? '平均 該当なし' : `平均${signedMai(stat.avg)}`;
   const count = !stat ? '' : `<span class="near-row__n">${stat.n}回</span>`;
-  return `<${tag} class="near-row${href ? ' near-row--link' : ''}"${href ? ` href="${href}"` : ''}>${grade}<span class="near-row__avg">${avg}</span>${count}<span class="near-row__name">${name}</span><span class="near-row__km">${kmText(km)}</span></${tag}>`;
+  return `<${tag} class="near-row${href ? ' near-row--link' : ''}"${href ? ` href="${href}"` : ''}><span class="near-row__avg">${avg}</span>${count}<span class="near-row__name">${name}</span>${grade}<span class="near-row__km">${kmText(km)}</span></${tag}>`;
 }

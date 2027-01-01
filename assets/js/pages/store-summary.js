@@ -39,6 +39,23 @@ export function markChip(item, dropTail = false) {
   return `<span class="mark-chip mark-chip--${cls}" aria-label="印${mark}">${mark}</span>${escapeHtml(name)}`;
 }
 
+// 末尾は横並びの小さい表(上)、機種は1行に1機種の表(下)。文章のように流すと機種名が途中で折り返して読めない
+const TAIL_ORDER = (item) => (/\d/.test(item) ? Number(item.replace(/\D/g, '')) : 99);
+export function markTables(items, machineLabel = '優秀機種') {
+  const isTail = (t) => t.slice(1).startsWith('末尾');
+  const tails = items.filter(isTail).sort((a, b) => TAIL_ORDER(a.slice(1)) - TAIL_ORDER(b.slice(1)));
+  const machines = items.filter((t) => !isTail(t));
+  const chip = (t) => (MARK_CLASS[t[0]] ? markChip(t[0]) : '');
+  const name = (t) => escapeHtml(MARK_CLASS[t[0]] ? t.slice(1) : t);
+  const tailTable = `<table class="tail-table"><tbody>${tails.length
+    ? `<tr><th>末尾</th>${tails.map((t) => `<td>${name(t).replace(/^末尾/, '')}</td>`).join('')}</tr><tr><th>印</th>${tails.map((t) => `<td>${chip(t)}</td>`).join('')}</tr>`
+    : '<tr><th>末尾</th><td>該当なし</td></tr>'}</tbody></table>`;
+  const machineTable = machines.length
+    ? `<table class="mark-table"><thead><tr><th>印</th><th>${machineLabel}</th></tr></thead><tbody>${machines.map((t) => `<tr><td>${chip(t)}</td><td>${name(t)}</td></tr>`).join('')}</tbody></table>`
+    : `<table class="tail-table"><tbody><tr><th>${machineLabel}</th><td>該当なし</td></tr></tbody></table>`;
+  return tailTable + machineTable;
+}
+
 // build_report.py の "☆機種名 ◯末尾4" を期間(日数。'all'・Infinity は全期間)ぶん数える。[[名前, 回数], …] の多い順。days は期間内の記録日数(分母)
 export function bestCounts(report, period = 180) {
   if (Array.isArray(period)) { // 日付の並びを渡すと、その日だけを数える(period の「今日から数えたN日」に左右されない)
@@ -104,13 +121,13 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails = [
     .map((n) => `<button type="button" class="tile-period__btn" data-tile-span="${n}" aria-pressed="${n === span}">${spanName(n)}</button>`).join('')}</div></div>`;
   return `<div class="summary-tiles">
     ${periodRow}
-    ${tile('rate', 'trend', `勝率(${spanText(total)})`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
-    ${tile('weekday', 'aim', `狙い目(${spanText(total)})`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
+    ${tile('rate', 'trend', `勝率<span class="tile__period">(${spanText(total)})</span>`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
+    ${tile('weekday', 'aim', `狙い目<span class="tile__period">(${spanText(total)})</span>`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
     ${next && !member ? lockedNext : next
     ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
       `${nameText(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
     : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番号の強い末尾(${spanText(tailDays)})`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${gradeBadge(tailGrade(tail[1], tailDays))}${evidenceText(tailDays, tail[1])}</span>` : '')}
+    ${tile('tail', 'daiban', `台番号の強い末尾<span class="tile__period">(${spanText(tailDays)})</span>`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${evidenceText(tailDays, tail[1])}${gradeBadge(tailGrade(tail[1], tailDays))}</span>` : '')}
   </div>`;
 }
 

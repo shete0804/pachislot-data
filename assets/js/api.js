@@ -284,8 +284,8 @@ export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
   const perRequest = dates.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST;
   const size = Math.max(1, Math.min(perRequest, Math.floor(PAGE_ROWS / dates.length)));
-  // 店ごとに分けると dates の数より多く問い合わせる場合は、日付ごとの一括取得にする(失敗したら店ごとに戻す)
-  if (dates.length <= 40 && Math.ceil(slugs.length / size) > dates.length * 2) {
+  // 店ごとに分けると日付の数より多く問い合わせる場合は、日付ごとの一括取得にする(失敗したら店ごとに戻す)
+  if (dates.length <= 200 && Math.ceil(slugs.length / size) > dates.length) {
     try {
       return await fetchDaysBulk(slugs, dates);
     } catch (error) {

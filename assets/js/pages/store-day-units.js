@@ -95,7 +95,7 @@ function unitRows(list, withMachine) {
     const g = num(u.g);
     return [
       txt(u.unit), // 台番・機種名が欠けても空欄・「undefined」「NaN」にしない
-      ...(withMachine ? [`<span class="unit-name">${txt(u.machine)}</span>`] : []), // 列の中で折り返す(最小幅を持たせると隣の差枚に重なる)
+      ...(withMachine ? [`<span class="unit-name" style="overflow-wrap:break-word;word-break:keep-all">${txt(u.machine)}</span>`] : []), // 列の中で折り返す(最小幅を持たせると隣の差枚に重なる)
       diff == null ? '該当なし' : `${colored(diff)}${barHtml(diff, max)}`,
       g == null || !(g > 0) ? '該当なし' : `${g.toLocaleString('ja-JP')}G`, // G数0・無しは「0G」「NaNG」を出さず該当なし
       payout(u),
