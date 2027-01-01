@@ -53,7 +53,7 @@ export function nextMonthEndISO(now = new Date()) {
 
 export function daynavHtml(prevLabel, nextLabel, dateValue) {
   const val = isoOk(dateValue) ? dateValue : '';
-  return `<div class="daynav" style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;max-width:100%;box-sizing:border-box">`
+  return `<div class="daynav" style="display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;max-width:720px;box-sizing:border-box">`
     + `<button type="button" class="daynav__btn daynav__prev" data-daynav-step="-1" style="flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left">← ${escAttr(prevLabel)}</button>`
     + `<span class="daynav__datebox" style="position:relative;flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border:1px solid #ccc;border-radius:6px;white-space:nowrap"><span data-daynav-label>${escAttr(dateLabel(val))}</span>`
     + `<input type="date" class="daynav__date" data-daynav-date value="${val}" aria-label="日付" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;box-sizing:border-box"></span>`
