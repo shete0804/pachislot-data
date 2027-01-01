@@ -499,7 +499,7 @@ async function renderMachines() {
     return;
   }
 
-  // 置いている店が多い順の一覧
+  // あいうえお順の一覧
   const counted = items.map((item) => { const h = holders(index, item.ids, pref); return { ...item, stores: h.length, units: h.reduce((sum, x) => sum + x.total, 0), key: fold(item.name) }; })
     .filter((item) => item.stores)
     .sort((a, b) => byKana(a.name, b.name));

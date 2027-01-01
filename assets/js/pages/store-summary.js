@@ -48,11 +48,11 @@ export function markTables(items, machineLabel = '優秀機種') {
   const chip = (t) => (MARK_CLASS[t[0]] ? markChip(t[0]) : '');
   const name = (t) => escapeHtml(MARK_CLASS[t[0]] ? t.slice(1) : t);
   const tailTable = `<table class="tail-table"><tbody>${tails.length
-    ? `<tr><th>末尾</th>${tails.map((t) => `<td>${name(t).replace(/^末尾/, '')}</td>`).join('')}</tr><tr><th>印</th>${tails.map((t) => `<td>${chip(t)}</td>`).join('')}</tr>`
-    : '<tr><th>末尾</th><td>該当なし</td></tr>'}</tbody></table>`;
+    ? `<tr><th>🔢 末尾</th>${tails.map((t) => `<td>${name(t).replace(/^末尾/, '')}</td>`).join('')}</tr><tr><th>🔖 印</th>${tails.map((t) => `<td>${chip(t)}</td>`).join('')}</tr>`
+    : '<tr><th>🔢 末尾</th><td>該当なし</td></tr>'}</tbody></table>`;
   const machineTable = machines.length
-    ? `<table class="mark-table"><thead><tr><th>印</th><th>${machineLabel}</th></tr></thead><tbody>${machines.map((t) => `<tr><td>${chip(t)}</td><td>${name(t)}</td></tr>`).join('')}</tbody></table>`
-    : `<table class="tail-table"><tbody><tr><th>${machineLabel}</th><td>該当なし</td></tr></tbody></table>`;
+    ? `<table class="mark-table"><thead><tr><th>🔖 印</th><th>🎰 ${machineLabel}</th></tr></thead><tbody>${machines.map((t) => `<tr><td>${chip(t)}</td><td>${name(t)}</td></tr>`).join('')}</tbody></table>`
+    : `<table class="tail-table"><tbody><tr><th>🎰 ${machineLabel}</th><td>該当なし</td></tr></tbody></table>`;
   return tailTable + machineTable;
 }
 
@@ -104,7 +104,7 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails = [
   // 3日未満は判定しない(下の末尾表の「該当なし」と同じ。1日だけで「S 100%」と出さない)
   const tail = tails[0] && tailDays >= 3 && tails[0][1] >= minTail ? tails[0] : null;
   // 次の狙い目の日付は有料(T123)。未会員は既存の鍵(黄色枠・ダミー値)。鍵は <a> なのでボタンの tile は使わない
-  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料', '')}</b><span class="tile__sub">&nbsp;</span></div>`;
+  const lockedNext = `<div class="tile" data-tile="next"><small class="tile__label">📅 次の狙い目(有料)</small><b class="tile__value">${paywallBox('有料', '')}</b><span class="tile__sub">&nbsp;</span></div>`;
   const okNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   // 狙い目タイル: 先頭1件を大きい答え(名前+n%)、根拠は1行『(n勝/n日)』(他の4枚と同じ型。全件は狙い目タブ)
   const aimInfo = (a) => {
@@ -121,13 +121,13 @@ export function summaryTiles({ store, winRate, wins, total, aims = [], tails = [
     .map((n) => `<button type="button" class="tile-period__btn" data-tile-span="${n}" aria-pressed="${n === span}">${spanName(n)}</button>`).join('')}</div></div>`;
   return `<div class="summary-tiles">
     ${periodRow}
-    ${tile('rate', 'trend', `勝率<span class="tile__period">(${spanText(total)})</span>`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
-    ${tile('weekday', 'aim', `狙い目<span class="tile__period">(${spanText(total)})</span>`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
+    ${tile('rate', 'trend', `📈 勝率<span class="tile__period">(${spanText(total)})</span>`, winRate == null || winRate === '' || !Number.isFinite(Number(winRate)) ? '該当なし' : `${Math.round(Number(winRate))}%`, total && wins != null && wins !== '' && Number.isFinite(Number(wins)) ? evidenceText(total, wins) : '')}
+    ${tile('weekday', 'aim', `🎯 狙い目<span class="tile__period">(${spanText(total)})</span>`, topAim ? `${topAim.name} ${topAim.rate}%` : '該当なし', topAim ? topAim.ev : '')}
     ${next && !member ? lockedNext : next
-    ? tile('next', 'aim', '次の狙い目', aheadText(next.ahead),
+    ? tile('next', 'aim', '📅 次の狙い目', aheadText(next.ahead),
       `${nameText(next.label === '周年' ? '周年日' : next.label)}${gradeBadge(grades[next.label])}`)
-    : tile('next', 'aim', '次の狙い目', '該当なし')}
-    ${tile('tail', 'daiban', `台番号の強い末尾<span class="tile__period">(${spanText(tailDays)})</span>`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${evidenceText(tailDays, tail[1])}${gradeBadge(tailGrade(tail[1], tailDays))}</span>` : '')}
+    : tile('next', 'aim', '📅 次の狙い目', '該当なし')}
+    ${tile('tail', 'daiban', `🔢 台番号の強い末尾<span class="tile__period">(${spanText(tailDays)})</span>`, tail ? `末尾${escapeHtml(String(tail[0]).replace('末尾', ''))}` : '該当なし', tail && tailDays && Number.isFinite(Number(tail[1])) ?`<span class="tile__line tile-rank-line">${evidenceText(tailDays, tail[1])}${gradeBadge(tailGrade(tail[1], tailDays))}</span>` : '')}
   </div>`;
 }
 
@@ -226,21 +226,21 @@ export function annivSummary({ entries, hasRow }) {
   // T2065 周年日の欄は1つだけ: 元の行が「不明」なら「登録なし」に1本化。周年日の成績があるなら元の「不明」行は消す
   if (typeof document !== 'undefined') {
     document.querySelectorAll('[data-card="anniv"] tr').forEach((tr) => {
-      if (tr.querySelector('th')?.textContent.trim() !== '周年日') return;
+      if (tr.querySelector('th')?.textContent.trim().replace(/^🎉\s*/, '') !== '周年日') return;
       const td = tr.querySelector('td');
       if (!td || !/^(不明|登録なし)$/.test(td.textContent.trim())) return;
       if ((entries || []).some((e) => e.anniv)) tr.remove(); else td.textContent = '登録なし';
     });
   }
-  if (!hasRow &&!(entries || []).some((e) => e.anniv)) list.push(['周年日', '登録なし']);
+  if (!hasRow &&!(entries || []).some((e) => e.anniv)) list.push(['🎉 周年日', '登録なし']);
   if (member) {
     (entries || []).filter((e) => valuedOf(e.recs || [])).slice(0, 3).forEach((e) => {
       const n = valuedOf(e.recs || []); const w = winsOf(e.recs || []);
-      list.push([`${e.anniv ? '周年日' : (e.label ? escapeHtml(e.label) : '特定日')}の勝率`, timesText(n, w, pct(w, n))]);
+      list.push([`${e.anniv ? '🎉 周年日' : `📅 ${e.label ? escapeHtml(e.label) : '特定日'}`}の勝率`, timesText(n, w, pct(w, n))]);
     });
-    if (!list.length) list.push(['勝率', '該当なし']);
+    if (!list.length) list.push(['📈 勝率', '該当なし']);
   } else {
-    list.push(['勝率', paywallBox(`<span class="paywall__line"><span class="paywall__nowrap">${mask('██')}%(${mask('██')}勝/${mask('██')}日)</span></span>`)]);
+    list.push(['📈 勝率', paywallBox(`<span class="paywall__line"><span class="paywall__nowrap">${mask('██')}%(${mask('██')}勝/${mask('██')}日)</span></span>`)]);
   }
   return `<table class="info-table" id="summary">${list.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
 }

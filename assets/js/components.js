@@ -148,7 +148,7 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
 }
 function recentHtml(recs, unit, last) {
   // last を渡すと、いちばん上に「前回 +X枚」を足す(前回・平均・勝率の3つをカードの下にそろえて出す)
-  const lastLine = last === undefined ? '' : `<div class="card__recent">前回 <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : '該当なし'}</b>${last && lastDateText(last, unit, true) ? `<small class="recent-sample">(${lastDateText(last, unit, true)})</small>` : ''}</div>`;
+  const lastLine = last === undefined ? '' : `<div class="card__recent">前回${last && lastDateText(last, unit) ? `<small class="recent-sample">(${lastDateText(last, unit)})</small>` : ''} <b class="recent-num">${last && !isBlank(last.avg_diff) ? maiHtml(last.avg_diff) : '該当なし'}</b></div>`;
   return lastLine + recentBody(recs, unit);
 }
 function recentBody(recs, unit) {

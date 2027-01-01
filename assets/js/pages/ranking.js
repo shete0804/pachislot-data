@@ -452,7 +452,7 @@ async function renderPick(mine, tab) {
   pickOptions = (name && !names.includes(name) ? [name, ...names] : names); // 並びは filterMachineNames(machine-rank.js)の1か所だけで決める
   pickName = name;
   conditionsBox.innerHTML = pickOptions.length
-    ? tier('cond', tab.pick, `${kishuFilterHtml(tab.pick)}
+    ? tier('cond', tab.pick, `<input type="search" class="filter kishu-filter" id="pick-filter" aria-label="${tab.pick}名で絞り込む" placeholder="${tab.pick}名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">
       <label class="ward-pick"><span>${tab.pick}</span><select id="pick">${pickOptionsHtml('')}</select></label>`)
     : '';
   const bySlug = new Map(stores.map((s) => [s.slug, s]));
