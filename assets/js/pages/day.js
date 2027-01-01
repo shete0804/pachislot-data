@@ -72,7 +72,11 @@ function keepDayList(box, keyOf) {
     if (busy) return;
     busy = true;
     try {
-      if (box.querySelector('[data-cached-day]')) return;
+      const old = box.querySelector('[data-cached-day]');
+      // 最新の一覧が描けたら控えの表示は外す(同じ見出しが2つ並ばないように)
+      const fresh = [...box.querySelectorAll('.card-wrap')].some((el) => !el.closest('[data-cached-day]'));
+      if (old && fresh) old.remove();
+      else if (old) return;
       if (box.querySelector('.card-wrap')) {
         // 並び替えボタン・もっと見るは控えでは動かないので外して残す
         const copy = box.cloneNode(true);

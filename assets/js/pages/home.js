@@ -118,7 +118,7 @@ function render() {
     const key = `${active.key}|${prefSelect.value}`;
     if (key !== pickKey) {
       pickKey = key;
-      pickThreeView(pick3, () => dateOf(currentTab()));
+      try { pickThreeView(pick3, () => dateOf(currentTab())); } catch (e) { console.error(e); } // fix-20270101-top: 候補3店の例外で一覧の読み込みを止めない
     }
   }
   if (active.key === 'latest') {

@@ -280,6 +280,14 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     const mine = ++seq;
     list.innerHTML = '<p class="state">読み込み中…</p>';
     let targets;
+    // fix-20270101-top: どの経路(例外・握りつぶされた待ち)でも、この時間を過ぎたら「読み込み中…」を失敗表示+再試行に置き換える見張り
+    let settled = false;
+    const showFail = () => {
+      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
+      list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
+    };
+    const watchdog = setTimeout(() => { if (!settled && mine === seq) { console.warn('render watchdog'); showFail(); } }, LOAD_TIMEOUT_MS + 30000);
+    try {
     // 時間切れ(通信が遅い)のときだけ、画面に出す前に1回自動で取り直す
     const attemptLoad = async () => {
       let timer;
@@ -303,11 +311,10 @@ function storeList(list, { load, heading, empty, after, sortable }) {
     } catch (error) {
       console.error(error);
       if (mine !== seq) return;
-      list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
-      list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
+      showFail();
       return;
     }
-    const numbers = await Promise.race([storeNumbers, new Promise((resolve) => setTimeout(() => resolve({}), 20000))]); // 店番号が返らなくても一覧は出す
+    const numbers = await Promise.race([storeNumbers, new Promise((resolve) => setTimeout(() => resolve({}), 8000))]); // 店番号が返らなくても一覧は出す
     if (mine !== seq) return; // 読み込み中に日や県を切り替えた
     try {
 
@@ -387,6 +394,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
       list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
     }
+    } finally { settled = true; clearTimeout(watchdog); } // fix-20270101-top
   };
 }
 

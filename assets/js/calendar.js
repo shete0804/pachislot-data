@@ -38,6 +38,18 @@ const loadBest = () => {
   return bestPromise;
 };
 
+// fix-20270101-date: カレンダーと日付条件で同じ県の店一覧を1回だけ取る(失敗は覚えない)
+const storesShared = new Map();
+export const sharedStores = (pref) => {
+  if (!storesShared.has(pref)) {
+    storesShared.set(pref, fetchStores(pref).catch((error) => {
+      storesShared.delete(pref);
+      throw error;
+    }));
+  }
+  return storesShared.get(pref);
+};
+
 const addDays = (date, n) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
 // 先は来月の末日まで(それより先の日は出さない)
 const lastDate = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth() + MONTHS_AHEAD + 1, 0); };
@@ -134,20 +146,13 @@ function cell(date, today, stores, best, withMonth, kind, pref) {
 // box の中身を描く関数を返す。onMonth は月送りを押したときに呼ぶ
 // onMonth(月 'YYYY-MM' または null=週表示へ戻る)・onWeek(週の頭 'YYYY-MM-DD')。onWeek を渡すと render の第3引数(週の頭)で週表示にできる
 export function calendarView(box, onMonth, onWeek) {
-  const cache = new Map(); // 県ごとの店の一覧(月を送るたびに読み直さない)
   let seq = 0;
   let best = null;
   let kind = 'avg'; // 3段目の数字: avg=平均差枚 / recent=直近差枚(月送り・週表示でも保つ)
 
-  const storesOf = (pref) => {
-    if (!cache.has(pref)) {
-      cache.set(pref, fetchStores(pref).catch((error) => {
-        cache.delete(pref);
-        throw error;
-      }));
-    }
-    return cache.get(pref);
-  };
+  // fix-20270101-date: 店の一覧は下の条件欄と同じ1回の通信を使う(同時に2本流さない)
+  const storesOf = sharedStores;
+  const cache = storesShared; // 失敗時の取り直し用(下の cache.delete)
 
   function draw(pref, month, stores, failed, week) {
     const now = new Date();

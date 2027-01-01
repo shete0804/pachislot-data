@@ -1,7 +1,8 @@
 // ② 日付条件で探す: 周年(月) / Nのつく日 / 毎月N日 / 曜日 / 日付指定 を選び、当たる店を並び替え3つ(平均差枚順・前回の差枚順・勝率順)で出す
 // 選んだ条件は #anniv/12 ・#nday/d7 ・#week/w6 の形でURLに残す(店ページから戻っても同じ画面)
-import { fetchStoreNumbers, fetchStores } from '../api.js';
-import { calendarView, parseMonth, parseWeek } from '../calendar.js';
+import { fetchStoreNumbers } from '../api.js';
+// fix-20270101-date: 店一覧はカレンダーと共有(通信1本)
+import { calendarView, parseMonth, parseWeek, sharedStores } from '../calendar.js';
 import { barPeak, moreList, noDataBox, sortBtnCount, storeCard } from '../components.js';
 import { SORT_NOTE, dayList, figureFor,loadClosedSlugs, rankByLast, sortTabsHtml, sortTargets, sortValue } from '../daylist.js';
 import { lastLabelFor, matchingPatterns, pastAnniversaryDates, pastPatternDates } from '../events.js';
@@ -258,7 +259,7 @@ function loadStores(pref) {
   if (!storesByPref.has(pref)) {
     // T1928 原因: 条件の店を event_days(店に登録された特定日)で絞っていたため登録のある店(273店)だけになっていた。
     // 今は pick が全店を対象にし、ここで日の画面(daylist.js の fetchOpenStores)と同じ閉店除外だけを行う
-    storesByPref.set(pref, Promise.all([fetchStores(pref), loadClosedSlugs()]).then(([stores, closed]) => stores.filter((s) => !closed.has(s.slug))).catch((error) => {
+    storesByPref.set(pref, Promise.all([sharedStores(pref), loadClosedSlugs()]).then(([stores, closed]) => stores.filter((s) => !closed.has(s.slug))).catch((error) => {
       storesByPref.delete(pref); // 失敗は覚えない
       throw error;
     }));
