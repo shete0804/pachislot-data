@@ -286,7 +286,7 @@ function storeList(list, { load, heading, empty, after, sortable }) {
       list.innerHTML = '<p class="state">読み込めませんでした</p><button type="button" class="more-button" id="retry">再試行</button>';
       list.querySelector('#retry')?.addEventListener('click', () => render(pref, date));
     };
-    const watchdog = setTimeout(() => { if (!settled && mine === seq) { console.warn('render watchdog'); showFail(); } }, LOAD_TIMEOUT_MS + 30000);
+    const watchdog = setTimeout(() => { if (!settled && mine === seq) { console.warn('render watchdog'); seq++; showFail(); } }, LOAD_TIMEOUT_MS + 30000);
     try {
     // 時間切れ(通信が遅い)のときだけ、画面に出す前に1回自動で取り直す
     const attemptLoad = async () => {
