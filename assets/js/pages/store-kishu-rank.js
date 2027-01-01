@@ -45,7 +45,7 @@ export function renderKishuRank(el, rows, today) {
       const cls = shown > 0 ? ' plus' : shown < 0 ? ' minus' : '';
       return `<li style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 0;border-bottom:1px solid #e5e5e5">`
         + `<span class="rank-no" data-rank-no="${i + 1}" style="min-width:2.4em;font-weight:700">${i + 1}位</span>`
-        + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:anywhere">${escapeHtml(x.machine)}</span>`
+        + `<span class="rank-name" style="flex:1 1 8em;min-width:0;overflow-wrap:break-word;word-break:keep-all">${escapeHtml(x.machine)}</span>`
         + `<span class="num${cls}">平均${Number.isFinite(x.avg) ? escapeHtml(signedMai(Math.round(x.avg))) : DASH}</span>`
         + `<span class="muted">平均${x.g === null ? NO_DATA : `${x.g.toLocaleString('ja-JP')}G`}</span>`
         + `<span class="muted">${numText(x.units, '台')}</span>`

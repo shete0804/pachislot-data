@@ -71,7 +71,7 @@ export function changeCard(full) {
   }
   if (full.machine?.length) {
     parts.push(`<h3 class="data-sub">強くなった機種</h3>${table(['機種(平均差枚)', '直近90日', 'その前9か月', '変化'], full.machine.map((m) => [
-      nameText(m.name), // 機種名が欠けても空欄にしない
+      `<span style="min-width:0;overflow-wrap:break-word;word-break:keep-all">${nameText(m.name)}</span>`, // 機種名が欠けても空欄にしない・途中で折らない
       `${signedMai(m.recent)}${nDays(m.recent_n)}`,
       `${signedMai(m.before)}${nDays(m.before_n)}`,
       `<span class="${cls(m.diff)}">${signedMai(m.diff)}</span>`,

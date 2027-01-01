@@ -4,6 +4,7 @@ import { dayLabel, toISODate } from '../format.js';
 import { pickThreeView } from '../pick3.js';
 import { daynavAction, daynavHtml, setDaynavState } from '../daynav.js';
 import { showStoreDay } from './store-day.js';
+import { loadDayList, saveDayList } from './cache.js';
 
 const app = document.getElementById('app');
 const prefSelect = document.getElementById('pref');
@@ -32,7 +33,9 @@ function showNationalDay() {
     <section id="pick3" class="pick3"></section>
     <section id="list" aria-live="polite"></section>`);
   pickThreeView(document.getElementById('pick3'), () => date);
-  const showDay = dayList(document.getElementById('list'));
+  const listBox = document.getElementById('list');
+  const showDay = dayList(listBox);
+  keepDayList(listBox, () => `${prefSelect.value}:${toISODate(date)}`);
 
   function render() {
     const today = toISODate(new Date());
@@ -60,4 +63,39 @@ function showNationalDay() {
   });
   document.addEventListener('prefchange', render);
   render();
+}
+
+// 描けた一覧を控え、読み込み中・失敗のときは前回の一覧を先に出す(日の新しい順・機種タップ先は描いた時のまま)
+function keepDayList(box, keyOf) {
+  let busy = false;
+  const apply = () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (box.querySelector('[data-cached-day]')) return;
+      if (box.querySelector('.card-wrap')) {
+        // 並び替えボタン・もっと見るは控えでは動かないので外して残す
+        const copy = box.cloneNode(true);
+        copy.querySelectorAll('.chips, button, .more-button').forEach((el) => el.remove());
+        saveDayList(keyOf(), copy.innerHTML);
+        return;
+      }
+      const state = box.querySelector('.state')?.textContent || '';
+      const loading = state.includes('読み込み中');
+      const failed = state.includes('読み込めませんでした');
+      if (!loading && !failed) return;
+      const saved = loadDayList(keyOf());
+      if (!saved) return;
+      const note = failed ? '通信できないため、前回の一覧を表示しています' : '前回の一覧を表示しています(最新に更新中)';
+      const retry = box.querySelector('#retry');
+      if (loading) box.innerHTML = '';
+      else box.querySelector('.state')?.remove();
+      box.insertAdjacentHTML('beforeend', `<div data-cached-day><p class="state">${note}</p>${saved.html}</div>`);
+      if (retry) box.append(retry);
+    } finally {
+      busy = false;
+    }
+  };
+  new MutationObserver(apply).observe(box, { childList: true });
+  apply();
 }

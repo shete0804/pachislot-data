@@ -113,6 +113,8 @@ const text = (v, metric) => {
   return `<span class="${v >= 0 ? 'plus' : 'minus'}">${signedMai(v)}</span>`;
 };
 
+// 機種名は語の途中で改行しない(長い語だけ枠で折る)
+const kname = (v) => `<span style="word-break:keep-all;overflow-wrap:break-word">${nameText(v)}</span>`;
 const chips = (key, entries, selected, lockedValues = []) => `<div class="chips chips--units">${entries
   .map(([value, label]) => (lockedValues.includes(value)
     ? `<button type="button" class="is-locked" style="opacity:.6" data-${key}="${value}" aria-pressed="false" title="有料">🔒${label}</button>`
@@ -187,9 +189,9 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   const bars = list.map(({ unit, current, past, total }) => {
     const v = valueOf(total, metric);
     const parts = past.length ? [current, ...past].filter((s) => s.diffDays || s.gDays) : [];
-    const detail = parts.map((s) => `<span class="unit-past">${nameText(s.machine)}(${md(s.from)}〜${md(s.to)}) ${text(valueOf(s, metric), metric)}</span>`).join('');
+    const detail = parts.map((s) => `<span class="unit-past">${kname(s.machine)}(${md(s.from)}〜${md(s.to)}) ${text(valueOf(s, metric), metric)}</span>`).join('');
     const shown = past.length ? `<span class="unit-total">${text(v, metric)}</span>` : text(v, metric);
-    return { name: past.length ? `<b>${nameText(unit)}番</b> ${parts.length}機種の合計` : `<b>${nameText(unit)}番</b> ${nameText(current.machine)}`, sub: detail,
+    return { name: past.length ? `<b>${nameText(unit)}番</b> ${parts.length}機種の合計` : `<b>${nameText(unit)}番</b> ${kname(current.machine)}`, sub: detail,
       lines: [metric === 'g' ? { kind: 'count', v, text: shown } : diffLine(v, shown)] };
   });
   const select = `<input type="search" class="filter unit-machine-filter" aria-label="機種名で絞り込む" placeholder="機種名で絞り込む(あいうえお順)" autocomplete="off" enterkeyhint="done">

@@ -152,7 +152,7 @@ export function scatterCard(days) {
   const dots = shown.map((p) => `<circle cx="${x(p.g)}" cy="${y(p.diff)}" r="4" fill="${p.diff > 0 ? '#2e7d32' : '#c62828'}" fill-opacity="0.6"/>`).join('');
   return card('data', 'scatter', title, `
     <svg class="scatter" viewBox="0 0 ${W} ${H}" role="img" aria-label="横がG数、縦が平均差枚の散布図">
-      <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#ccc"/>
+      <line x1="${PAD}" y1="${H / 2}" x2="${W - PAD / 2}" y2="${H / 2}" stroke="#111827" stroke-width="2"/>
       <line x1="${PAD}" y1="${PAD / 2}" x2="${PAD}" y2="${H - PAD / 2}" stroke="#ccc"/>
       <text x="${PAD}" y="${H - 6}">0G</text>
       <text x="${W - PAD}" y="${H - 6}" text-anchor="end">${Math.round(gMax)}G</text>

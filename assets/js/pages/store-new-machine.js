@@ -44,7 +44,7 @@ export function newMachineCard(full) {
   const valid = full.list.filter((m) => m && typeof m === 'object');
   if (!valid.length) return ''; // 中身が全部壊れていても見出しだけの空の表を出さない
   const rows = valid.map((m) => [
-    `<span style="overflow-wrap:anywhere">${m.machine == null || String(m.machine).trim() === '' ? '該当なし' : escapeHtml(m.machine)}</span><small style="display:block;white-space:normal">${countText(m.units, '台')}</small>`,
+    `<span style="overflow-wrap:break-word;word-break:keep-all">${m.machine == null || String(m.machine).trim() === '' ? '該当なし' : escapeHtml(m.machine)}</span><small style="display:block;white-space:normal">${countText(m.units, '台')}</small>`,
     // 「導入」の列(仕様書 B「開業の列が見にくい」): 日付を太字にし、下の小さい字は「導入から n日目」と意味が分かる形にする
     `<b>${m.from ? md(m.from) : '該当なし'}</b><small style="display:block;white-space:normal">${fin(m.days) && Number(m.days) >= 0 ? `導入から${Math.round(Number(m.days))}日目` : '該当なし'}</small>`,
     `${mai(m.avg)}<small style="display:block;white-space:normal">店平均${!fin(m.storeAvg) ? '該当なし' : signedMai(m.storeAvg)}</small>`,

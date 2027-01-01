@@ -12,6 +12,8 @@ const fin = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() 
 const colored = (v) => (fin(v) && Math.round(Number(v)) === 0 ? '±0枚' : coloredRaw(fin(v) ? Math.round(Number(v)) : null)); // 丸めて0は緑にも赤にもしない(他の表の「±0枚」と同じ)
 const TITLE = '🔥 熱い日の根拠';
 const ANNIV = '周年';
+// 機種名は語の途中で改行しない(長い語だけ枠で折る)
+const kname = (v) => `<span style="word-break:keep-all;overflow-wrap:break-word">${nameText(v)}</span>`;
 const MACHINE_HEAD = ['機種', '平均差枚', '他の日', '勝率', '回数'];
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -64,13 +66,13 @@ function section(item, next) {
   const parts = [];
   item = { ...item, machines: (Array.isArray(item.machines) ? item.machines : []).filter(Boolean), tails: (Array.isArray(item.tails) ? item.tails : []).filter(Boolean), units: (Array.isArray(item.units) ? item.units : []).filter(Boolean) }; // 欠けた配列で落ちない
   if (item.machines.length) {
-    parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${statBars(item.machines.map((m) => row(nameText(m.name), m, m.times, '日')), { stack: true })}`);
+    parts.push(`<h4 class="data-sub">機種(${pastTimes(item.md)})</h4>${statBars(item.machines.map((m) => row(kname(m.name), m, m.times, '日')), { stack: true })}`);
   }
   if (item.tails.length) {
     parts.push(`<h4 class="data-sub">台番号の末尾(${pastTimes(item.ud)})</h4>${statBars(item.tails.map((t) => row(t.t === 'z' ? 'ゾロ目' : `末尾${nameText(t.t)}`, t, t.n, '台')))}`);
   }
   if (item.units.length) {
-    parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${statBars(item.units.map((u) => row(`<b>${nameText(u.unit)}番</b> ${nameText(u.machine)}`, u, u.times, '日')), { stack: true })}`);
+    parts.push(`<h4 class="data-sub">台番(${pastTimes(item.ud)})</h4>${statBars(item.units.map((u) => row(`<b>${nameText(u.unit)}番</b> ${kname(u.machine)}`, u, u.times, '日')), { stack: true })}`);
   }
   return heading(item.label, next) + parts.join('');
 }

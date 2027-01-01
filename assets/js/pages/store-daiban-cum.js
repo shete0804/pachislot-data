@@ -31,7 +31,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
     current.diffDays
       ? `<span class="${current.diff >= 0 ? 'plus' : 'minus'}">${signedMai(current.diff)}</span>`
       : '該当なし',
-    nameText(current.machine),
+    `<span style="min-width:0;overflow-wrap:break-word;word-break:keep-all">${nameText(current.machine)}</span>`,
   ]);
   return card('data', 'daiban-cum', TITLE, chips(p, isMember)
     + (actual > 0 ? `<p class="state">${actual}日分</p>` : '') // 0日のとき「0日分」と下の「データがありません」が食い違わない

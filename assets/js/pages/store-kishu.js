@@ -30,6 +30,7 @@ const HEAD = ['機種', '平均差枚', '平均G', '台数'];
 // 日数が欠けても変な文字の日数を出さず、その部分だけ外す(仕様書 A-3)
 const daysPart = (v, lead = '') => (!okNum(v) || !(Number(v) > 0) ? '' : `（${lead}${Number(v)}日分）`); // 日数が無い(null・undefined・空・空白・true)ときは括弧ごと出さない(NaN・1日分を出さない。文字は増やさない)
 const FIRST_ROWS = 10;
+const kname = (h) => `<span style="min-width:0;overflow-wrap:break-word;word-break:keep-all">${h}</span>`; // 機種名は途中で折らない
 
 // 全機種の表は長いので、10件より後は開いて見る
 // 11行まで(残りが1件以下)は最初から全部出す。12行以上のときだけ、10行目までと「残り○件を見る」を出す
@@ -119,7 +120,7 @@ export function kishuMonthCard(free, full = null, series = {}) {
     prev[1] = okV(prev[1]) && okV(r[1]) ? Number(prev[1]) + Number(r[1]) : okV(prev[1]) ? Number(prev[1]) : okV(r[1]) ? Number(r[1]) : r[1]; prev[2] = mix(2); prev[3] = mix(3); prev[5] = u1 + u2;
   });
   const rows = [...merged.values()].sort((x, y) => (perOf(x) === perOf(y) ? 0 : perOf(y) > perOf(x) ? 1 : -1)).map(([machine, , per, g, , units]) => [
-    machine == null || String(machine).trim() === '' ? BLANK : escapeHtml(machine), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
+    kname(machine == null || String(machine).trim() === '' ? BLANK : escapeHtml(machine)), colored(per), gText(g), cntText(units), sparkline((series || {})[machine] || (series || {})[Object.keys(series || {}).find((k) => canonName(k) === machine)] || []),
   ]);
   let content = '<p class="state">今月の台ごとのデータがありません</p>';
   // 月が欠けていても slice で落ちず、月の数字が NaN にならないようにする
@@ -161,7 +162,7 @@ export function kishuTotalCard(data, periodIn = 'all', full = null, top = null) 
   // 店の日数より少ない機種(途中で入った・外れた機種)は、名前の下にその機種の日数を出す
   const listHtml = list.length
     ? `<h3 class="data-sub">${limited ? '台数の多い3機種の中で' : ''}平均差枚順（${spanText(picked, rateCond)}）</h3>${longTable(TOTAL_HEAD, list.map((m) => [
-      `${nameText(m.name)}${m.days < picked.hits.length ? `<small>(${m.days}日分)</small>` : ''}`, colored(m.per), gText(m.g), okNum(m.units) ? `${Number(m.units).toLocaleString('ja-JP')}台` : BLANK, sparkline(m.trail)]))}`
+      kname(`${nameText(m.name)}${m.days < picked.hits.length ? `<small>(${m.days}日分)</small>` : ''}`), colored(m.per), gText(m.g), okNum(m.units) ? `${Number(m.units).toLocaleString('ja-JP')}台` : BLANK, sparkline(m.trail)]))}`
     : `<p class="state">該当なし${picked.window.length ? `（${spanText(picked, rateCond)}）` : ''}</p>`;
   return card('data', 'kishu-total', '📊 機種の総合',
     `${chipsHtml}${listHtml}${

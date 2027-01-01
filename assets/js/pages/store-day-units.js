@@ -88,14 +88,14 @@ export function byUnitNo(units) {
 const SORTS = { diff: '差枚順', no: '台番順' };
 let current = { units: [], sort: 'diff', machine: '' };
 
-function unitRows(list) {
+function unitRows(list, withMachine) {
   const max = Math.max(1, ...list.map((u) => Math.abs(num(u.diff) ?? 0))); // 非数が1台あっても棒の長さを NaN にしない
   return list.map((u) => {
     const diff = num(u.diff);
     const g = num(u.g);
     return [
       txt(u.unit), // 台番・機種名が欠けても空欄・「undefined」「NaN」にしない
-      `<span style="display:inline-block;min-width:7em;overflow-wrap:anywhere;word-break:normal;line-break:strict">${txt(u.machine)}</span>`, // 機種名が1文字ずつに細切れにならない
+      ...(withMachine ? [`<span class="unit-machine">${txt(u.machine)}</span>`] : []), // 列の中で折り返す(最小幅を持たせると隣の差枚に重なる)
       diff == null ? '該当なし' : `${colored(diff)}${barHtml(diff, max)}`,
       g == null || !(g > 0) ? '該当なし' : `${g.toLocaleString('ja-JP')}G`, // G数0・無しは「0G」「NaNG」を出さず該当なし
       payout(u),
@@ -107,7 +107,8 @@ function unitBody(units, sort, machine = '') {
   const all = sort === 'no' ? byUnitNo(units) : byUnit(units);
   // 機種別の表で機種名をタップすると、その機種の台だけに絞る(「全機種に戻す」で解除)
   const list = machine ? all.filter((u) => u.machine === machine) : all;
-  const rows = unitRows(list);
+  const rows = unitRows(list, !machine); // 1機種に絞った時は機種名の列を出さない(見出しに機種名がある)
+  const head = machine ? UNIT_HEAD.filter((h) => h !== '機種') : UNIT_HEAD;
   const resetBtn = '<button type="button" class="tap-link" data-unit-reset="1">全機種に戻す</button>';
   if (!rows.length && machine) return `<p class="chart-note" data-unit-filter="1"><b>絞り込み中: ${escapeHtml(machine)}(0台)</b> ${resetBtn}</p><p class="state">この日のこの機種の台データはありません</p>`;
   if (!rows.length) return '<p class="state">この日の台番別のデータがありません</p>';
@@ -119,7 +120,7 @@ function unitBody(units, sort, machine = '') {
   const filter = machine
     ? `<p class="chart-note" data-unit-filter="1"><b>絞り込み中: ${escapeHtml(machine)}(${list.length}台)</b> ${resetBtn}</p>` : '';
   // 375px: 列幅が等分の固定レイアウトなので、長い機種名が隣の列へはみ出さないよう小さい文字・折り返しにする(機種別の表と同じ)
-  return `${buttons}${filter}<div class="unit-table" style="${TABLE_WRAP_STYLE}">${table(UNIT_HEAD, rows)}</div>`;
+  return `${buttons}${filter}<div class="unit-table${machine ? ' unit-table--one' : ''}" style="${TABLE_WRAP_STYLE}">${table(head, rows)}</div>`;
 }
 
 // 切り替えボタンは、描き直す度に消えるので、文書全体で1回だけ受ける

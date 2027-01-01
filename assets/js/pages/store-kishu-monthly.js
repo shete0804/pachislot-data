@@ -44,7 +44,7 @@ export function renderKishuMonthly(rows) {
   };
   const head = months.map((mo) => `<th scope="col">${escapeHtml(monthLabel(mo))}</th>`).join('');
   const body = list.map(({ machine, m, total }) => (
-    `<tr><th scope="row" style="max-width:9em;min-width:6em;white-space:normal;overflow-wrap:anywhere;text-align:left">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
+    `<tr><th scope="row" style="max-width:9em;min-width:6em;white-space:normal;overflow-wrap:break-word;word-break:keep-all;text-align:left">${escapeHtml(machine)}</th>${months.map((mo) => cell(m.get(mo))).join('')}${cell(total)}</tr>`
   )).join('');
   return `<div class="table-scroll" style="font-size:12px;overflow-x:auto;max-width:100%;min-width:0;width:100%"><table class="kishu-monthly">`
     + `<thead><tr><th scope="col">機種</th>${head}<th scope="col">合計</th></tr></thead><tbody>${body}</tbody></table></div>`;

@@ -142,6 +142,11 @@ app.querySelector('.sub-tabs')?.addEventListener('click', (event) => {
   history.replaceState(null, '', `#${key}`);
   render();
 });
-window.addEventListener('hashchange', render);
-document.addEventListener('prefchange', render);
+// T3046: 同じ瞬間に hashchange と prefchange が重なっても、一覧の読み込み(日別の一括取得)は1回だけにする
+let renderQueued = null;
+const renderOnce = () => {
+  renderQueued ??= Promise.resolve().then(() => { renderQueued = null; render(); });
+};
+window.addEventListener('hashchange', renderOnce);
+document.addEventListener('prefchange', renderOnce);
 render();

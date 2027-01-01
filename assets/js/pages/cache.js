@@ -27,3 +27,24 @@ async function remembered(key, load) {
   } catch { /* 保存できなくてよい */ }
   return value;
 }
+
+// 日ごとの一覧(日ページ)の控え。成功した一覧の画面を localStorage に残し、
+// 次に開いた時や通信が遅い・失敗の時は前回の一覧を先に出す(裏の読み込みが終われば差し替わる)。並び順は描いた時のまま
+const DAY_PREFIX = 'day-list:';
+const DAY_KEEP = 8; // 日ごとの控えは新しい8件まで
+export function saveDayList(key, html) {
+  try {
+    localStorage.setItem(DAY_PREFIX + key, JSON.stringify({ at: Date.now(), html }));
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(DAY_PREFIX));
+    if (keys.length > DAY_KEEP) {
+      keys.map((k) => [k, JSON.parse(localStorage.getItem(k) || '{}').at || 0]).sort((a, b) => a[1] - b[1])
+        .slice(0, keys.length - DAY_KEEP).forEach(([k]) => localStorage.removeItem(k));
+    }
+  } catch { /* 保存できなくてよい */ }
+}
+export function loadDayList(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DAY_PREFIX + key));
+    return saved && typeof saved.html === 'string' ? saved : null;
+  } catch { return null; }
+}

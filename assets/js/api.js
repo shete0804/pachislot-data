@@ -259,10 +259,39 @@ async function fetchDaysChunk(slugs, dates) {
     return parts.flat();
   }
 }
+// T3046: 店が多いときは店ごとに分けず、日付だけで1日1回(1000行を超える日は続きのページ)読み、店で振り分ける。
+const bulkByDate = new Map(); // 日付 → Promise(同じ日は1回だけ問い合わせ、失敗したら消して次は読み直す)
+function fetchDaysBulkOne(date) {
+  if (!bulkByDate.has(date)) {
+    bulkByDate.set(date, fetchDaysBulkRaw(date).catch((error) => { bulkByDate.delete(date); throw error; }));
+  }
+  return bulkByDate.get(date);
+}
+async function fetchDaysBulkRaw(date) {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE_ROWS) {
+    const part = await selectDays({ select: 'slug,date,avg_diff', date: `eq.${date}`, order: 'slug.asc', limit: PAGE_ROWS, offset });
+    rows.push(...part);
+    if (part.length < PAGE_ROWS || offset > PAGE_ROWS * 20) return rows;
+  }
+}
+export async function fetchDaysBulk(slugs, dates) {
+  const wanted = new Set(slugs);
+  const parts = await Promise.all(dates.map((date) => fetchDaysBulkOne(date)));
+  return parts.flat().filter((row) => wanted.has(row.slug));
+}
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
   const perRequest = dates.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST;
   const size = Math.max(1, Math.min(perRequest, Math.floor(PAGE_ROWS / dates.length)));
+  // 店ごとに分けると dates の数より多く問い合わせる場合は、日付ごとの一括取得にする(失敗したら店ごとに戻す)
+  if (dates.length <= 40 && Math.ceil(slugs.length / size) > dates.length * 2) {
+    try {
+      return await fetchDaysBulk(slugs, dates);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
   const requests = [];
   for (let i = 0; i < slugs.length; i += size) requests.push(fetchDaysChunk(slugs.slice(i, i + size), dates));
   return (await Promise.all(requests)).flat();

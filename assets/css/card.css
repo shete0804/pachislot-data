@@ -502,7 +502,25 @@ h2.chip-title { font-size: 12px; }
 .day-chart svg { display: block; max-width: none; }
 .chart-bar--plus { fill: var(--plus); }
 .chart-bar--minus { fill: var(--minus); }
-.chart-axis { stroke: #999; stroke-width: 1; }
+.chart-axis { stroke: #111827; stroke-width: 2; } /* 0の線 */
+.chart-unit { font-size: 11px; fill: #111827; }
+/* 店×日の台番別の表: 機種名は自分の列の中で折り返す(利用者の指摘 2027-01-01「列をはみ出して見にくい」) */
+.unit-table .data-table th:nth-child(1) { width: 12%; }
+.unit-table .data-table th:nth-child(2) { width: 34%; }
+.unit-table .data-table th:nth-child(3) { width: 22%; }
+.unit-table .data-table th:nth-child(4) { width: 17%; }
+.unit-table--one .data-table th:nth-child(n) { width: 25%; }
+.unit-table .data-table td { font-size: 12px; vertical-align: middle; }
+.unit-machine { display: block; padding: 0 3px; text-align: left; line-height: 1.35; word-break: normal; overflow-wrap: anywhere; line-break: strict; }
+/* 店×日の機種別の表: 1機種1行。機種名の欄を広くして、押せる名前は青い下線の箱にする */
+.machine-table .data-table th:first-child { width: 36%; }
+.machine-table .data-table th:nth-child(2) { width: 11%; }
+.machine-table .data-table th:nth-child(3),
+.machine-table .data-table th:nth-child(4) { width: 19%; }
+.machine-table .data-table td { padding: 4px 1px; font-size: 12px; vertical-align: middle; }
+.machine-table .data-table td:first-child { text-align: left; }
+.machine-table tbody tr:nth-child(even) { background: var(--soft); }
+.machine-btn { display: flex; align-items: center; width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 6px; border: 1px solid var(--link); border-radius: 6px; background: #eef4ff; color: var(--link); font: inherit; font-weight: bold; line-height: 1.3; text-align: left; text-decoration: underline; word-break: normal; overflow-wrap: anywhere; line-break: strict; cursor: pointer; }
 .chart-note { margin: 4px 0 12px; font-size: 11px; color: #666; }
 .tail-chart { margin: 8px 0 0; padding: 0; list-style: none; }
 .tail-row { display: grid; grid-template-columns: 3.6em 1fr 5.5em; gap: 6px; align-items: center; margin: 3px 0; font-size: 12px; }
@@ -564,14 +582,14 @@ h2.chip-title { font-size: 12px; }
 /* 機種タブの表: 機種名は左端で幅を広く取り、折り返して読めるようにする */
 #kishu-month .data-table :is(th, td):first-child,
 #kishu-total .data-table :is(th, td):first-child,
-#kishu-days .data-table :is(th, td):first-child { width: 34%; text-align: left; padding-left: 4px; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+#kishu-days .data-table :is(th, td):first-child { width: 34%; text-align: left; padding-left: 4px; white-space: normal; word-break: keep-all; overflow-wrap: break-word; line-height: 1.35; }
 /* 機種タブ: 末尾の数字10個とゾロ目 */
 .chips--conds { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
 #kishu-days td:last-child, #kishu-month td:last-child { white-space: normal; overflow-wrap: anywhere; }
 #kishu-month td:not(:last-child) { white-space: nowrap; }
 #kishu-month .data-table :is(th, td):last-child, #kishu-total .data-table :is(th, td):last-child { width: 62px; }
 .spark { display: block; width: 56px; height: 22px; margin: 0 auto; }
-.spark__zero { stroke: var(--line); stroke-width: 1; }
+.spark__zero { stroke: #111827; stroke-width: 1; }
 @media (max-width: 374px) { #kishu-month .data-table :is(th, td) { padding-left: 2px; padding-right: 2px; font-size: 11px; } }
 @media (min-width: 768px) { .chips--conds { max-width: 720px; } }
 .chips--rate { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
@@ -1275,7 +1293,11 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 .stat-track--count b { background: #ef8a17; }
 .stat-track--diff b.is-plus { left: 50%; background: var(--plus); }
 .stat-track--diff b.is-minus { left: auto; right: 50%; background: var(--minus); }
-.stat-track--diff::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: #888; }
+.stat-track--diff { overflow: visible; }
+/* 0の位置: 棒より上下にはみ出す濃い線と、一番上の行の「0」(利用者の指示 2027-01-01「0の位置が分かりやすいように」) */
+.stat-track--diff::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 50%; width: 2px; margin-left: -1px; background: #111827; z-index: 1; }
+.stat-bars li:first-child .stat-track--diff::before { content: "0"; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: bold; line-height: 1; color: #111827; }
+.stat-bars li:first-child:has(.stat-track--diff) { padding-top: 14px; }
 .stat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; color: var(--sub); font-size: 11px; }
 .stat-key::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 4px; border-radius: 2px; background: #1976d2; }
 .stat-key--diff::before { background: linear-gradient(to right, var(--minus) 50%, var(--plus) 50%); }

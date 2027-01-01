@@ -1,12 +1,10 @@
 // 店×日の機種別の表(無料)。台番号ファイル(kishu/<店キー>/<ISO週>.json.gz)の
 // days[日付].units を受け取って描くだけで、ここではデータを読まない。
 import { escapeHtml } from '../format.js';
-import { average, card, colored } from './store-parts.js';
+import { average, card, colored, table } from './store-parts.js';
 
 // 日別ページの表の共通の見た目(375px で横にはみ出さない)。機種別・台番別・末尾別で同じにする
 export const TABLE_WRAP_STYLE = 'font-size:12px;overflow-x:auto';
-// 機種名の欄だけ最小幅を付け、1文字ずつの縦書きにならないようにする。札(ページを開く)は機種名の下に置き、台数に重ならない
-const LINK_STYLE = 'flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;width:100%;min-width:0;text-align:left;overflow-wrap:normal;word-break:keep-all';
 export const MACHINE_HEAD =['機種', '台数', '平均差枚', '勝率', '平均G'];
 
 // 全台の差枚が 0 か ±1 の日は元データに枚数が無いので、差枚は無いものとして扱う
@@ -44,18 +42,16 @@ export function machineCard(units, number = '') {
   const maxAbs = Math.max(1, ...list.map((m) => finiteAbs(m.avgDiff)));
   const bar = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : `<i class="unit-bar${v < 0 ? ' is-minus' : ''}"><b style="width:${(100 * Math.abs(v)) / maxAbs}%"></b></i>`);
   const na = '該当なし';
-  const items = list.map((m) => {
+  // 1機種1行の表(利用者の指示 2027-01-01「もっと表的に分かりやすくして」)
+  const rows = list.map((m) => {
     const name = m.machine == null || m.machine === '' // 機種名が欠けた行は「該当なし」の文字だけ
       ? na
-      : `<button type="button" class="tap-link" style="${LINK_STYLE}" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`; // 店ページへは飛ばさず、同じ日の台番別の表をその機種に絞る
+      : `<button type="button" class="machine-btn" data-unit-machine="${escapeHtml(m.machine)}">${escapeHtml(m.machine)}</button>`; // 店ページへは飛ばさず、同じ日の台番別の表をその機種に絞る
     const diff = m.avgDiff == null ? na : `${colored(m.avgDiff)}${bar(m.avgDiff)}`;
     const rate = m.units && Number.isFinite(Number(m.wins)) ? `${Math.round((100 * m.wins) / m.units)}%<small>(${m.wins}勝/${m.units}台)</small>` : na;
     const g = m.avgG == null || m.avgG === '' || !Number.isFinite(Number(m.avgG)) ? na : `${Number(m.avgG).toLocaleString('ja-JP')}G`;
-    const cell = (label, v) => `<div style="min-width:0"><small style="display:block;opacity:.7">${label}</small>${v}</div>`;
-    return `<li style="padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25)"><div style="font-weight:bold;margin-bottom:4px">${name}</div>`
-      + `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px">${cell('台数', `${m.count}台`)}${cell('平均差枚', diff)}${cell('勝率', rate)}${cell('平均G', g)}</div></li>`;
+    return [name, `${m.count}台`, diff, rate, g];
   });
-  const wrap = (html) => `<div style="${TABLE_WRAP_STYLE}"><ul style="list-style:none;margin:0;padding:0">${html}</ul></div>`;
   return card('data', 'machines', '🎰 機種別の表(平均差枚が高い順)',
-    items.length ? wrap(items.join('')) : '<p class="state">この日の機種別データがありません</p>');
+    rows.length ? `<div class="machine-table" style="${TABLE_WRAP_STYLE}">${table(MACHINE_HEAD, rows)}</div>` : '<p class="state">この日の機種別データがありません</p>');
 }

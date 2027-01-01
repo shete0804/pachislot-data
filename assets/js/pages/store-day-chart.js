@@ -8,8 +8,9 @@ import { escapeHtml, signedMai } from '../format.js';
 export const TAIL_ORDER = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'z'];
 export const tailLabel = (t) => (t === 'z' ? 'ゾロ目' : `末尾${t}`);
 export const sortTails = (keys) => [...keys].sort((a, b) => TAIL_ORDER.indexOf(String(a)) - TAIL_ORDER.indexOf(String(b)));
-const BAR_W = 7;
+const BAR_W = 16;
 const CHART_H = 140;
+const LABEL_H = 30; // 棒の下に書く台番号の高さ
 
 // 台番の数。欠けている・数でない台は Infinity(末尾へ回す)
 const unitNo = (u) => (u.unit == null || u.unit === '' || !Number.isFinite(Number(u.unit)) ? Infinity : Number(u.unit));
@@ -28,11 +29,14 @@ export function unitChart(list) {
   const max = Math.max(1, ...list.map((u) => Math.abs(u.diff)));
   const mid = CHART_H / 2;
   const width = list.length * BAR_W;
+  // どの棒がどの台か分かるように、全部の棒の真下に台番号を書く(利用者の指摘 2027-01-01)
+  const labels = list.map((u, i) => (u.unit == null || u.unit === '' ? ''
+    : `<text class="chart-unit" transform="translate(${i * BAR_W + BAR_W / 2 + 3} ${CHART_H + 2}) rotate(-90)" text-anchor="end">${escapeHtml(String(u.unit))}</text>`)).join('');
   const bars = list.map((u, i) => {
     const h = Math.max(1, Math.round((Math.abs(u.diff) / max) * (mid - 2)));
     const y = u.diff >= 0 ? mid - h : mid;
     const cls = u.diff >= 0 ? 'chart-bar--plus' : 'chart-bar--minus';
-    return `<rect class="${cls}" x="${i * BAR_W}" y="${y}" width="${BAR_W - 1}" height="${h}"><title>${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
+    return `<rect class="${cls}" x="${i * BAR_W + 2}" y="${y}" width="${BAR_W - 4}" height="${h}"><title>${u.unit == null || u.unit === '' ? '該当なし' : `${escapeHtml(String(u.unit))}番`} ${signedMai(u.diff)}</title></rect>`;
   }).join('');
   const unitName = (u) => (u?.unit == null || u.unit === '' ? '該当なし' : escapeHtml(String(u.unit))); // 台番が欠けても「undefined」を出さない
   // 台番が欠けた台は末尾に回してあるので、範囲の端は台番のある台から取る(「台番 1 〜 該当なし」にしない)
@@ -40,8 +44,8 @@ export function unitChart(list) {
   const first = unitName(numbered[0] ?? list[0]);
   const last = unitName(numbered[numbered.length - 1] ?? list[list.length - 1]);
   return `<div class="day-chart" role="img" aria-label="台番別の差枚の棒グラフ、台番号の小さい順">
-    <svg width="${width}" height="${CHART_H}" viewBox="0 0 ${width} ${CHART_H}">
-      <line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${bars}
+    <svg width="${width}" height="${CHART_H + LABEL_H}" viewBox="0 0 ${width} ${CHART_H + LABEL_H}">
+      ${bars}<line class="chart-axis" x1="0" x2="${width}" y1="${mid}" y2="${mid}"/>${labels}
     </svg></div>
     <p class="chart-note">台番 ${first} 〜 ${last}(最大 ${signedMai(Math.max(...list.map((u) => Math.abs(u.diff))))})</p>`;
 }

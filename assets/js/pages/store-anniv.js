@@ -60,7 +60,7 @@ export function annivCard(days) {
   const lines = (r) => [rateLine(r.wins, r.n, '台'), diffLine(r.avg)];
   const part = (title, rows, opt) => (rows.length ? `<h3 class="data-sub">${title}</h3>${foldBars(rows, opt, opt.stack ? 10 : 11)}` : '');
   return card('anniv', 'anniv-machines', TITLE,
-    (part('機種(平均差枚順)', machines.map((r) => ({ name: nameText(r.name), sub: `${r.times}回`, lines: lines(r) })), { stack: true })
+    (part('機種(平均差枚順)', machines.map((r) => ({ name: `<span style="word-break:keep-all;overflow-wrap:break-word">${nameText(r.name)}</span>`, sub: `${r.times}回`, lines: lines(r) })), { stack: true })
     + part('台番号の末尾(平均差枚順)', tails.map((r) => ({ name: r.name === 'z' ? 'ゾロ目' : `末尾${r.name}`, lines: lines(r) })), {})
     || '<p class="state">周年日の機種・末尾のデータがありません</p>'));
 }

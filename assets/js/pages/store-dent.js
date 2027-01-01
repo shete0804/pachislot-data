@@ -33,7 +33,7 @@ export function lockedDentCard(counts) {
 // 会員の表示。full = member_out/dent/<店番号>.json(build_dent_units.py)
 export function dentCard(full) {
   if (!full?.list?.length) return '';
-  const rows = full.list.map((u) => ({ name: `<b>${nameText(u.unit)}番</b> ${nameText(u.machine)}`,
+  const rows = full.list.map((u) => ({ name: `<b>${nameText(u.unit)}番</b> <span style="min-width:0;overflow-wrap:break-word;word-break:keep-all">${nameText(u.machine)}</span>`,
     sub: `連続負け ${countText(u.days, '日')}${u.from ? `(${md(u.from)}〜)` : ''} 最新 ${signedMai(u.last)}`,
     lines: [diffLine(u.total)] }));
   const more = full.count > full.list.length ? `<p class="state">ほか${full.count - full.list.length}台</p>` : '';
