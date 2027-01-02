@@ -111,7 +111,7 @@ async function loadClosedSlugs() {
 let loading;
 function loadStores() {
   loading ||= (async () => {
-    const once = () => Promise.all([fetchAllStores(), fetchStoreNumbers(), loadIndex(), loadClosedSlugs()]);
+    const once = () => Promise.all([fetchAllStores({ withLocal: true }),fetchStoreNumbers(), loadIndex(), loadClosedSlugs()]);
     const [allRows, numbers, index, closed] = await once().catch(() => once()); // 失敗したら1回だけ取り直す(前回分は api.js が返す)
     if (!Object.keys(numbers).length) throw new Error('store_no.json');
     const rows = allRows.filter((row) => !closed.has(row.slug)); // 閉店の店は一覧・地図・近い順に出さない

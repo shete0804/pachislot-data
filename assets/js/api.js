@@ -1,7 +1,7 @@
 // Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
 // 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
 import { accessToken, client, member } from './auth.js';
-import { copyDays, copyLatestDate, copyRanking, copyStoresByPref, copyStoresBySlugs, dbDown, orSnapshot } from './snapshot.js';
+import { copyDays, copyLatestDate, copyRanking, copyStoresByPref, copyStoresBySlugs, dbDown, localStoresByPref, orSnapshot } from './snapshot.js';
 
 // URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
@@ -94,8 +94,8 @@ async function selectDays(params) {
     try {
       rows = await select('public_days_view', withReal);
     } catch (error) {
-      // 400(列なし)は以後ずっと列なし。500・timeout は今回だけ real_avg_diff なしで取り直す
-      if (/: 400$/.test(error.message)) publicHasReal = false;
+      // 400(列なし)・500・timeout は、このページ表示の間は以後ずっと列なし(同じ500を繰り返さない)
+      if (/: (400|5\d\d|timeout)$/.test(error.message)) publicHasReal = false;
     }
   }
   rows ??= await select('public_days_view', params);
@@ -142,7 +142,23 @@ export const fetchStoreStats180 = (pref) => withSavedFallback(`store_stats_180_c
 }).catch(() => []); // 500 で控えも無ければ空配列(店ページを止めない)
 
 // 全県の店(今のサイトと同じく、1000行ずつ最後まで読む)
-export const fetchAllStores = () => withSavedFallback('all_stores_cache_v1', async () => {
+const ALL_PREFS = ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '東京都', '神奈川県', '埼玉県', '千葉県', '茨城県', '栃木県', '群馬県', '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '愛知県', '静岡県', '岐阜県', '三重県', '大阪府', '京都府', '兵庫県', '滋賀県', '奈良県', '和歌山県', '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
+// 公開DBに無い店(控えの stores_local.json)。DB の読み込みと並べて読み、読めない・無い時は空(一覧を遅くも壊しもしない)
+async function localStoresAll() {
+  try {
+    return (await Promise.all(ALL_PREFS.map((p) => localStoresByPref(p)))).flat();
+  } catch {
+    return [];
+  }
+}
+// withLocal を true で呼んだ時だけ控えの店(stores_local.json)を足す。店の一覧(stores.js)だけが true。他の画面は読まない(控えが未公開でも404を出さない)
+export async function fetchAllStores({ withLocal = false } = {}) {
+  const [rows, local] = await Promise.all([fetchAllStoresDb(), withLocal ? localStoresAll() : []]);
+  const have = new Set(rows.map((s) => s.slug));
+  const extra = local.filter((s) => s && s.slug && !have.has(s.slug));
+  return extra.length ? [...rows, ...extra] : rows;
+}
+const fetchAllStoresDb = () => withSavedFallback('all_stores_cache_v1', async () => {
   const rows = [];
   for (;;) {
     const part = await select('stores', {
@@ -290,7 +306,48 @@ export async function fetchDaysBulk(slugs, dates) {
 }
 export async function fetchDays(slugs, dates) {
   if (!slugs.length || !dates.length) return [];
+  if (!member) {
+    const merged = await fetchDaysCopyFirst(slugs, dates).catch((error) => {
+      if (/: 4\d\d$/.test(error?.message || '')) throw error;
+      return null;
+    });
+    if (merged) return merged;
+  }
   return orSnapshot(() => fetchDaysLive(slugs, dates), () => copyDays(slugs, new Set(dates)));
+}
+// T3174: 未会員は控え(copyDays)を先に読み、DBには控えの最新日より新しい日と、控えに無い古い日だけ聞く。
+// 控えが読めない時は null を返し、呼び出し側が従来のDB読みに戻る。DBへの同時読み込みは DAYS_DB_PARALLEL 本まで。
+const DAYS_DB_PARALLEL = 4;
+async function fetchDaysCopyFirst(slugs, dates) {
+  const [copyAll, latest] = await Promise.all([copyDays(slugs), copyLatestDate()]);
+  if (!copyAll || !latest) return null;
+  const wanted = new Set(dates);
+  const rows = copyAll.filter((r) => wanted.has(r.date));
+  // 控えの通常の範囲(最新日から約400日)より古い日は、控えに全店分の行が揃っていない日だけDBに聞く
+  const cutoff = new Date(Date.parse(`${latest}T00:00:00Z`) - 400 * 86400000).toISOString().slice(0, 10);
+  const perDate = new Map();
+  for (const r of rows) perDate.set(r.date, (perDate.get(r.date) || 0) + 1);
+  const later = dates.filter((d) => d > latest || (d < cutoff && (perDate.get(d) || 0) < slugs.length));
+  if (!later.length) return rows;
+  const size = Math.max(1, Math.min(later.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST, Math.floor(PAGE_ROWS / later.length)));
+  const tasks = [];
+  if (later.length <= 200 && Math.ceil(slugs.length / size) > later.length) {
+    const want = new Set(slugs);
+    for (const d of later) tasks.push(async () => (await fetchDaysBulkOne(d)).filter((r) => want.has(r.slug)));
+  } else {
+    for (let i = 0; i < slugs.length; i += size) tasks.push(() => fetchDaysChunk(slugs.slice(i, i + size), later));
+  }
+  const results = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length) results.push(await tasks[next++]());
+  };
+  await Promise.all(Array.from({ length: Math.min(DAYS_DB_PARALLEL, tasks.length) }, worker));
+  const have = new Set(rows.map((r) => `${r.slug}|${r.date}`));
+  for (const r of results.flat()) {
+    if (!have.has(`${r.slug}|${r.date}`)) rows.push(r);
+  }
+  return rows;
 }
 async function fetchDaysLive(slugs, dates) {
   const perRequest = dates.length > 7 ? 5 : DAYS_SLUGS_PER_REQUEST;

@@ -4,6 +4,7 @@
 import {
   fetchMemberChange, fetchMemberDent, fetchMemberEvidence, fetchMemberNewMachine, fetchMemberAvoid, fetchMemberAnnivAround, fetchMemberAnniv, fetchMemberTailMatrix, fetchMemberHidden, fetchMemberKishu, fetchMemberReal, fetchDayUnits, fetchStores, fetchStoreNumbers, fetchStore, fetchStoreDays, fetchStoreHistory, fetchAnniversaryValues, fetchLocatedStores,
 } from '../api.js';
+import { copyDays, localStoresBySlugs } from '../snapshot.js';
 import { member } from '../auth.js';
 import { favoriteButton } from '../favorites.js';
 import { recordVisit } from '../history.js';
@@ -296,12 +297,30 @@ async function showHoursCard(slug, store) {
   else (app.querySelector('.fav-button') || app.querySelector('.page-title')).after(meta);
 }
 
+// 公開DBに無い店: 日別の成績(新しい順)だけ。勝率・ランキング・県平均比較・複数日の分析は出さない(有料の鍵は今のまま)
+function showLocalStore(box, store, rows) {
+  const days = [...new Map(rows.map((r) => [r.date, r])).values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  box.innerHTML = days.length
+    ? card('data', 'recent', '📊 日別の成績', `<h3 class="data-sub">日別(新しい順・直近${Math.min(days.length, LIST_ROWS)}日分)</h3>${table(['日付', '平均差枚'],
+      days.slice(0, LIST_ROWS).map((r) => [dayLabel(toDate(r.date)), dayValue(r)]))}`)
+    : '<p class="state">データなし(この店のデータがありません)</p>';
+  recordVisit(Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]), store);
+}
+
 async function load(box) {
   box.innerHTML = '<p class="state">出玉データを読み込み中…</p>';
   const number = Number(location.pathname.match(/\/s\/(\d+)\//)?.[1]);
   const numbers = await fetchStoreNumbers();
   const slug = Object.keys(numbers).find((s) => numbers[s] === number);
   const store = slug && (await fetchStore(slug));
+  if (!store && slug) {
+    // 公開DBに無い店(全国版の控えだけにある店)は、日別の成績だけ出す
+    const local = (await localStoresBySlugs([slug]).catch(() => []))[0];
+    if (local) {
+      showLocalStore(box, local, (await copyDays([slug]).catch(() => null)) || []);
+      return;
+    }
+  }
   if (!store) {
     box.innerHTML = '';
     return;

@@ -1298,7 +1298,9 @@ a.tap-link::after { content: "ページを開く ›"; font-size: 11px; line-hei
 /* 0の位置: 棒より上下にはみ出す濃い線と、一番上の行の「0」(利用者の指示 2027-01-01「0の位置が分かりやすいように」) */
 .stat-track--diff::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 50%; width: 2px; margin-left: -1px; background: #111827; z-index: 1; }
 .stat-bars li:first-child .stat-track--diff::before { content: "0"; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: bold; line-height: 1; color: #111827; }
-.stat-bars li:first-child:has(.stat-track--diff) { padding-top: 14px; }
+/* 「0」が上の勝率の棒に乗らないようにする(利用者の指示 2027-01-02): 差枚の棒が下の段なら段の間を空け、一番上の段なら行の上を空ける */
+.stat-bars li:first-child .stat-line + .stat-line:has(.stat-track--diff) { margin-top: 12px; }
+.stat-bars li:first-child:has(.stat-line:first-child .stat-track--diff) { padding-top: 14px; }
 .stat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 2px; color: var(--sub); font-size: 11px; }
 .stat-key::before { content: ""; display: inline-block; width: 14px; height: 8px; margin-right: 4px; border-radius: 2px; background: #1976d2; }
 .stat-key--diff::before { background: linear-gradient(to right, var(--minus) 50%, var(--plus) 50%); }

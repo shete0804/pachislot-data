@@ -72,8 +72,11 @@ export async function localStoresBySlugs(slugs) {
 }
 
 export async function copyStoresByPref(pref) {
-  const rows = (await allStores())?.filter((s) => s.pref === pref);
-  return rows?.length ? rows : null;
+  const [base, local] = await Promise.all([allStores(), localStoresByPref(pref)]);
+  const rows = base?.filter((s) => s.pref === pref) || [];
+  const have = new Set(rows.map((s) => s.slug));
+  const all = [...rows, ...local.filter((s) => !have.has(s.slug))];
+  return all.length ? all : null;
 }
 
 export async function copyStoresBySlugs(slugs) {
@@ -93,8 +96,13 @@ export async function copyLatestDate() {
 export async function copyDays(slugs, dates) {
   const stores = await copyStoresBySlugs(slugs);
   if (!stores) return null;
-  const byPref = await Promise.all([...new Set(stores.map((s) => s.pref))].map(async (pref) => [pref, await file(`days_${pref}.json`)]));
-  if (byPref.some(([, json]) => !json)) return null;
+  // 日別は県別ファイルだけ読む(全県は読まない)。snapshot_index.json に分けたファイル名があればそれを全部読む
+  const index = (await file('snapshot_index.json'))?.days || {};
+  const byPref = await Promise.all([...new Set(stores.map((s) => s.pref))].map(async (pref) => {
+    const names = Array.isArray(index[pref]) && index[pref].length ? index[pref] : [`days_${pref}.json`];
+    const parts = await Promise.all(names.map((name) => file(name)));
+    return [pref, Object.assign({}, ...parts.filter(Boolean))]; // 読めないファイルは空として扱う
+  }));
   const days = new Map(byPref);
   const rows = [];
   for (const { slug, pref } of stores) {
