@@ -53,6 +53,16 @@ function showError(target, retry) {
   if (button) button.textContent = '再試行';
 }
 
+// 返らない通信で「読み込み中…」のまま止めない。一定秒で失敗にして catch → showError(再試行)へ
+const LOAD_TIMEOUT_MS = 15000;
+function withTimeout(promise, ms = LOAD_TIMEOUT_MS) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 // ---- 検索結果(?q=) ----
 
 async function renderSearch() {
@@ -61,7 +71,7 @@ async function renderSearch() {
   box.innerHTML = '<p class="state">読み込み中…</p>';
   let result;
   try {
-    result = await search(query, pref);
+    result = await withTimeout(search(query, pref));
   } catch (error) {
     console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderSearch);
@@ -384,8 +394,9 @@ async function renderBrowse() {
   box.innerHTML = '<p class="state">読み込み中…</p>';
   let all;
   try {
-    [all] = await Promise.all([loadStores(), loadOpenDates()]);
+    [all] = await withTimeout(Promise.all([loadStores(), loadOpenDates()]));
   } catch (error) {
+    loading = undefined; // 固まった読み込みを使い回さず、再試行で取り直す
     console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderBrowse);
     return;
@@ -471,7 +482,7 @@ async function renderMachines() {
   box.innerHTML = '<p class="state">読み込み中…</p>';
   let index;
   try {
-    index = await loadIndex();
+    index = await withTimeout(loadIndex());
   } catch (error) {
     console.warn(error); // 画面にエラー表示を出すので、監査の JS エラーには数えない
     if (mine === seq) showError(box, renderMachines);

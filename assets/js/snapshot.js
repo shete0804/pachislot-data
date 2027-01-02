@@ -49,6 +49,28 @@ async function allStores() {
   return storeRows;
 }
 
+// 全国の店(stores_local.json)。無い・読めない時は [] を返す
+let localRows;
+async function localStores() {
+  try {
+    const json = await file('stores_local.json');
+    if (!json || !Array.isArray(json.cols) || !Array.isArray(json.rows)) return [];
+    localRows ||= json.rows.map((row) => Object.fromEntries(json.cols.map((col, i) => [col, row[i]])));
+    return localRows;
+  } catch {
+    return [];
+  }
+}
+
+export async function localStoresByPref(pref) {
+  return (await localStores()).filter((s) => s.pref === pref);
+}
+
+export async function localStoresBySlugs(slugs) {
+  const wanted = new Set(slugs);
+  return (await localStores()).filter((s) => wanted.has(s.slug));
+}
+
 export async function copyStoresByPref(pref) {
   const rows = (await allStores())?.filter((s) => s.pref === pref);
   return rows?.length ? rows : null;
@@ -56,8 +78,11 @@ export async function copyStoresByPref(pref) {
 
 export async function copyStoresBySlugs(slugs) {
   const wanted = new Set(slugs);
-  const rows = (await allStores())?.filter((s) => wanted.has(s.slug));
-  return rows?.length ? rows : null;
+  const rows = (await allStores())?.filter((s) => wanted.has(s.slug)) || [];
+  const have = new Set(rows.map((s) => s.slug));
+  const extra = (await localStoresBySlugs(slugs)).filter((s) => !have.has(s.slug));
+  const all = [...rows, ...extra];
+  return all.length ? all : null;
 }
 
 export async function copyLatestDate() {

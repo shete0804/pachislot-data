@@ -33,6 +33,7 @@ export async function fetchUnitsTotal(number) {
 export const FREE_PERIODS = [3, 7, 30];
 export const PAID_PERIODS = [90, 180, 365];
 export const PERIODS = [...FREE_PERIODS, ...PAID_PERIODS];
+const UNIT_DAYS = 60; // 台番のデータが残る日数。store-day.js の FREE_DAYS(直近60日)と同じ値
 const METRICS = { diff: '累計差枚', g: '総G数', avg: '平均差枚' };
 const ORDERS = { unit: '台番順', value: '多い順' };
 // 切り口ボタンは store.js が最初にカッコつきで描くので、描かれた直後にここで短い名前(TAB_NAMES)へ揃える(375pxで1行)
@@ -209,6 +210,10 @@ export function unitTotalCard(days, { period: periodIn = 30, metric = 'diff', or
   if (showLock) {
     return card('data', 'unit-totals', TITLE, controls + table(['台番', METRICS[metric], '機種'], [1, 2, 3].map(() => [
       locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')])) + paywallBox('90日以上の台番の詳細を見る'));
+  }
+  // 会員が60日を超える期間を選んだら、古い分の台番の数字は作らず1行だけ出す
+  if (isMember && Number(periodIn) > UNIT_DAYS && !hasRange(cond)) {
+    return card('data', 'unit-totals', TITLE, `${controls}<p class="state">台番のデータは直近${UNIT_DAYS}日分だけ</p>`);
   }
   // 末尾は選んだ期間・日付の全部の台、台番順の全体グラフは絞り込んだ台(差枚のある台だけ)
   const overview = metric === 'g' ? [] : list.filter((u) => u.total.diffDays).map((u) => ({ unit: u.unit, diff: valueOf(u.total, metric) }))

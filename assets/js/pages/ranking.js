@@ -592,6 +592,13 @@ async function render(isAuto = false) {
   dayNav.hidden = !tab.daily;
   list.innerHTML = '<p class="state">読み込み中…</p>';
   wardSelect.parentElement.hidden = Boolean(tab.pick || tab.week); // 機種別・シリーズ別・今週の周年は県ごと
+  // どの取得も返らないまま止まったとき(直近7日・日別・店全体・日付パターン別)も「読み込み中」を消して再読込ボタンを出す
+  const watchdog = setTimeout(() => {
+    if (mine !== seq) return;
+    clearTimeout(retryTimer);
+    seq += 1; // 遅れて返った結果で画面を上書きしない
+    showLoadError(list, () => render());
+  }, 60000);
   try {
     if (tab.week) {
       const box = document.createElement('div');
@@ -693,12 +700,9 @@ async function render(isAuto = false) {
       retryTimer = setTimeout(() => render(true), 3000 * retryCount);
       return;
     }
-    if (tab?.key === 'pattern') { // 日付パターン別の失敗は、読み込み中のまま止めず理由を出す
-      list.innerHTML = '<p class="state">日付パターン別の読み込みに失敗しました。時間をおいて、もう一度開いてください。</p><p><button type="button" class="btn" id="pattern-retry">もう一度読み込む</button></p>';
-      document.getElementById('pattern-retry')?.addEventListener('click', () => render());
-      return;
-    }
-    showLoadError(list, () => render());
+    showLoadError(list, () => render()); // 4つのタブとも同じ「読み込めませんでした」+再読込ボタン
+  } finally {
+    clearTimeout(watchdog);
   }
 }
 

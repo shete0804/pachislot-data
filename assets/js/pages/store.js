@@ -54,7 +54,8 @@ const toPeriod = (v) => (v === 'all' ? v : Number(v));
 
 // 直近2年は days、それより前は履歴ファイル(読めなければ days だけ)。同じ日は days を優先し、新しい順で返す
 async function fetchDaysWithHistory(slug) {
-  const [days, history] = await Promise.all([fetchStoreDays(slug), fetchStoreHistory(slug)]);
+  // 履歴ファイルが無い(404)・読めない店は、履歴なし(データなし)として days だけで描く。画面を壊さない
+  const [days, history] = await Promise.all([fetchStoreDays(slug), Promise.resolve().then(() => fetchStoreHistory(slug)).catch((error) => { console.error(error); return null; })]);
   if (!history || !history.length) return days;
   const have = new Set(days.map((r) => r.date));
   const old = history.filter((r) => r.date && !have.has(r.date) && have.add(r.date)); // 履歴の中の同じ日も1回だけ(T1015)
@@ -332,7 +333,7 @@ async function load(box) {
   const rankingLoading = store.pref ? loadRanking().catch(() => []) : Promise.resolve([]);
   // 基本表示(要約・日別・傾向)に要る分だけ待つ。台番・特定日・機種などの取得は並べて走らせ、届いたら差し込む
   const startLate = () => Promise.all([
-    fetchKishuTop(number), fetchKishuMonth(number), fetchKishuRate(number), fetchAnnivCount(number), fetchMemberKishu(number),
+    fetchKishuTop(number), null /* kishu_month は中身が空で全店 404 になる・月間累計タブは出さない(T294)ので読まない */, fetchKishuRate(number), fetchAnnivCount(number), fetchMemberKishu(number),
     fetchHiddenCount(number), fetchMemberHidden(number), fetchChangeCount(number), fetchMemberChange(number),
     fetchMemberReal(number), fetchEvidenceCount(number), fetchMemberEvidence(number), fetchDentCount(number), fetchMemberDent(number),
     fetchNewMachineCount(number), fetchMemberNewMachine(number), fetchAvoidCount(number), fetchMemberAvoid(number),
@@ -342,11 +343,11 @@ async function load(box) {
   lateLoading.catch(() => {}); // 失敗は下で受ける(未処理の失敗にしない)
   const [days, annivValues, stores, report, dist, realIndex] = await Promise.all([
     fetchDaysWithHistory(slug),
-    store.anniversary_date ? fetchAnniversaryValues(slug) : [],
+    store.anniversary_date ? Promise.resolve().then(() => fetchAnniversaryValues(slug)).catch((error) => { console.error(error); return []; }) : [], // T3161: 取得先が404でも店ページを止めない
     store.pref ? fetchStores(store.pref) : [],
-    fetchReport(number),
-    fetchDist(number),
-    fetchRealIndex(),
+    Promise.resolve().then(() => fetchReport(number)).catch((error) => { console.error(error); return null; }),
+    Promise.resolve().then(() => fetchDist(number)).catch((error) => { console.error(error); return null; }),
+    Promise.resolve().then(() => fetchRealIndex()).catch((error) => { console.error(error); return {}; }),
   ]);
   let kishuTop, kishuMonth, kishuRate, annivCount, full, hiddenCount, hiddenFull, changeCount, changeFull, realFull, evidenceCount, evidenceFull, dentCount, dentFull, newCount, newFull, avoidCount, avoidFull, aroundCount, aroundFull, annivFull, tailFull;
   const real = realIndex[number];
@@ -357,7 +358,7 @@ async function load(box) {
     for (const c of cardsHere) {
       try { box.before(c); } catch (error) { console.error(error); }
     }
-    box.innerHTML = '<p class="state">この店のデータがありません</p>';
+    box.innerHTML = '<p class="state">データなし(この店のデータがありません)</p>';
     await showNearby(box, slug, numbers);
     return;
   }
@@ -603,11 +604,11 @@ async function loadUnitTotals(host, slug, days, eventDays = '', tailFull = null)
     dates.forEach((d, i) => { if (units[i]?.length) byDate[d] = { units: units[i] }; });
   }
   if (!Object.keys(byDate).length) {
-    host.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+    host.innerHTML = '<p class="state">台番ごとのデータなし</p>';
     const mh = document.getElementById('tail-matrix-host');
     if (mh) {
       if (member && tailFull) mountTailMatrix(mh, tailFull, undefined, eventDays); // 会員の集計済みファイルがあれば、台番号ファイルが無くても出す
-      else mh.innerHTML = '<p class="state">台番ごとのデータがありません</p>';
+      else mh.innerHTML = '<p class="state">台番ごとのデータなし</p>';
     }
     return;
   }

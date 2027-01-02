@@ -94,8 +94,8 @@ async function selectDays(params) {
     try {
       rows = await select('public_days_view', withReal);
     } catch (error) {
-      if (!/: 400$/.test(error.message)) throw error;
-      publicHasReal = false;
+      // 400(列なし)は以後ずっと列なし。500・timeout は今回だけ real_avg_diff なしで取り直す
+      if (/: 400$/.test(error.message)) publicHasReal = false;
     }
   }
   rows ??= await select('public_days_view', params);
@@ -124,7 +124,7 @@ async function fetchStoresLive(pref) {
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { /* 保存分が無い・壊れている */ }
     if (Array.isArray(saved) && saved.length) return saved;
-    throw error; // 保存分も無ければ今まで通りエラー(画面は「読み込めませんでした」)
+    return []; // 保存分も無ければ空配列(例外を外へ出さず店ページを止めない)
   }
 }
 
@@ -139,7 +139,7 @@ export const fetchStoreStats180 = (pref) => withSavedFallback(`store_stats_180_c
     rows.push(...part);
     if (part.length < PAGE_ROWS) return rows;
   }
-});
+}).catch(() => []); // 500 で控えも無ければ空配列(店ページを止めない)
 
 // 全県の店(今のサイトと同じく、1000行ずつ最後まで読む)
 export const fetchAllStores = () => withSavedFallback('all_stores_cache_v1', async () => {

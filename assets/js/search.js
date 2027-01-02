@@ -24,15 +24,26 @@ export const byKana = (a, b) => COLLATOR.compare(sortKey(a), sortKey(b)) || COLL
 let loading;
 export function loadIndex() {
   loading ||= (async () => {
-    const res = await fetch(INDEX_URL);
+    // 返ってこないと永久に待つので、一定秒(12秒)で打ち切って失敗にする(本体と body の読み込みの両方を含む)
+    const LOAD_TIMEOUT_MS = 12000;
+    const getJson = async (url) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), LOAD_TIMEOUT_MS);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        return { res, json: res.ok ? await res.json() : null };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const { res, json } = await getJson(INDEX_URL);
     if (!res.ok) throw new Error(`search_index: ${res.status}`);
-    const data = await res.json();
+    const data = json;
     // 閉店の店(closed_stores.json の状態が「閉店」で始まるもの。キーは店名)は検索・機種の一覧に出さない。読めない時は除かない
     let closed = new Set();
     try {
-      const cr = await fetch(CLOSED_URL);
+      const { res: cr, json: cj } = await getJson(CLOSED_URL);
       if (cr.ok) {
-        const cj = await cr.json();
         closed = new Set(Object.keys(cj).filter((k) => String(cj[k]?.['状態'] || '').startsWith('閉店')));
       }
     } catch { /* 読めなくても検索は動かす */ }

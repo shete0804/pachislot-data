@@ -9,6 +9,7 @@ import { TAB_NAMES } from './store-units-total.js';
 export const DAIBAN_FREE_PERIODS = [3, 7, 30];
 export const DAIBAN_PAID_PERIODS = [90, 180, 365];
 const TITLE = TAB_NAMES.daiban;
+const UNIT_DAYS = 60; // 台番のデータが残る日数。store-day.js の FREE_DAYS(直近60日)と同じ値
 
 const chips = (selected, isMember) => `<div class="chips chips--three chips--daiban">${[...DAIBAN_FREE_PERIODS, ...DAIBAN_PAID_PERIODS]
   .map((n) => (DAIBAN_PAID_PERIODS.includes(n) && !isMember
@@ -24,6 +25,7 @@ export function renderDaibanCum(days, { period = 30, isMember = false } = {}) {
       + table(head, [1, 2, 3].map(() => [locked('█', '番', ''), locked('+████', '枚'), locked('██████', '', '')]))
       + paywallBox(`${p}日の台番の詳細を見る`));
   }
+  if (p > UNIT_DAYS) return card('data', 'daiban-cum', TITLE, chips(p, isMember) + `<p class="state">台番のデータは直近${UNIT_DAYS}日分だけ</p>`);
   const list = days && Object.keys(days).length ? unitTotals(days, p) : [];
   const actual = Object.keys(days || {}).sort().filter((d) => Array.isArray(days[d]?.units) && days[d].units.length > 0).slice(-p).length; // units の無い日は数えない(表の日数と合わせる)
   const rows = list.map(({ unit, current }) => [
