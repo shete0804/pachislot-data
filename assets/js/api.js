@@ -98,7 +98,7 @@ async function selectDays(params) {
       if (/: (400|5\d\d|timeout)$/.test(error.message)) publicHasReal = false;
     }
   }
-  rows ??= await select('public_days_view', params);
+  rows ??= await select('public_days_view', params); // real_avg_diff なしの再取得。これも失敗したら orSnapshot の控えへ
   // real_avg_diff は行に残す(store-parts.js の value() も avg_diff ?? real_avg_diff で読む)
   return rows.map((row) => ({ ...row, avg_diff: row.avg_diff ?? row.real_avg_diff }));
 }
@@ -108,7 +108,16 @@ const inList = (values) => `in.(${values.map((v) => `"${String(v).replace(/["\\]
 
 // 成功した店一覧は sessionStorage に残し、再取得が失敗したら前回の分を返す(stores: timeout で読み込み中のままになるのを防ぐ)
 export async function fetchStores(pref) {
-  return orSnapshot(() => fetchStoresLive(pref), () => copyStoresByPref(pref));
+  const rows = await orSnapshot(() => fetchStoresLive(pref), () => copyStoresByPref(pref)).catch(() => []); // 控えも無ければ空配列
+  try {
+    // 公開DBに無い店(localStoresByPref)を足す。同じ slug は公開DB側を残す。読み込み失敗時は公開DBの結果のまま
+    const local = await localStoresByPref(pref);
+    const have = new Set(rows.map((s) => s.slug));
+    const extra = (local || []).filter((s) => s && s.slug && !have.has(s.slug));
+    return extra.length ? [...rows, ...extra] : rows;
+  } catch {
+    return rows;
+  }
 }
 async function fetchStoresLive(pref) {
   const key = `stores_cache_v1:${pref}`;
@@ -124,7 +133,7 @@ async function fetchStoresLive(pref) {
     let saved = null;
     try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { /* 保存分が無い・壊れている */ }
     if (Array.isArray(saved) && saved.length) return saved;
-    return []; // 保存分も無ければ空配列(例外を外へ出さず店ページを止めない)
+    throw error; // 保存分が無ければ orSnapshot の控えへ。控えも無ければ fetchStores が空配列にする
   }
 }
 
@@ -377,7 +386,7 @@ async function fetchStoreLive(slug) {
 export const fetchStoreDays = (slug) => orSnapshot(() => fetchStoreDaysLive(slug), async () => {
   const rows = await copyDays([slug]);
   return rows && uniqueDays(rows);
-});
+}).catch(() => []); // 500 で控えも無ければ空配列(店ページを JS エラーで止めない)
 async function fetchStoreDaysLive(slug) {
   const rows = [];
   for (;;) {
