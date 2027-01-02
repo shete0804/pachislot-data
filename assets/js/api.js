@@ -1,7 +1,7 @@
 // Supabase の読み取りだけ。会員でない人は anon で公開の列だけを読む。
 // 会員(auth.js の member)だけ、日別データを premium_days_view から合言葉つきで読む。
 import { accessToken, client, member } from './auth.js';
-import { copyDays, copyLatestDate, copyRanking, copyStoresByPref, copyStoresBySlugs, dbDown, localStoresByPref, orSnapshot } from './snapshot.js';
+import { copyDays, copyLatestDate, copyRanking, copyStoresByPref, copyStoresBySlugs as copyStoresBySlugsBase, dbDown, localStoresByPref, localStoresBySlugs, orSnapshot } from './snapshot.js';
 
 // URL とキーは auth.js と同じもの(build_v2.py などがこのファイルから読むので、ここにも書く)
 const SUPABASE_URL = 'https://batrdqucpbscmtbmkavr.supabase.co';
@@ -180,6 +180,19 @@ const fetchAllStoresDb = () => withSavedFallback('all_stores_cache_v1', async ()
     if (part.length < PAGE_ROWS) return rows;
   }
 });
+
+// slug で店を返す控え。公開DB側の結果に local の店を足す(同じ slug は公開DB側を残す)。local の読み込みが失敗したら公開DB側のまま返す
+export async function copyStoresBySlugs(slugs) {
+  const base = await copyStoresBySlugsBase(slugs);
+  try {
+    const have = new Set((base || []).map((s) => s.slug));
+    const extra = (await localStoresBySlugs(slugs)).filter((s) => !have.has(s.slug));
+    const all = [...(base || []), ...extra];
+    return all.length ? all : null;
+  } catch {
+    return base;
+  }
+}
 
 // 指定した店だけ(お気に入りの一覧)
 export const fetchStoresBySlugs = (slugs) => orSnapshot(() => fetchStoresBySlugsLive(slugs), () => copyStoresBySlugs(slugs));

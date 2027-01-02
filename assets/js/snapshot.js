@@ -136,7 +136,7 @@ export async function copyRanking(name, pref) {
     const all = values(list);
     if (name === 'get_overall_ranking') {
       const plus = all.filter((v) => v > 0);
-      return all.length ? { slug, avg_diff: mean(all), avg_diff_positive: mean(plus), total_days: list.length, win_days: plus.length } : null;
+      return all.length ? { slug, avg_diff: mean(all), avg_diff_positive: mean(plus), total_days: calcWinRate(list).days, win_days: calcWinRate(list).wins } : null;
     }
     const recent = values(list.filter((d) => d.date >= short));
     return recent.length >= 2 ? { slug, avg_short: mean(recent), avg_long: mean(all), diff: Math.round((mean(recent) - mean(all)) * 10) / 10 } : null;

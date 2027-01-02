@@ -14,7 +14,7 @@ import { mask, paywallBox } from '../paywall.js';
 import { barHtml, barPeak, diffNumberHtml, maiHtml, moreList, sortBtnCount, storeCard } from '../components.js';
 import { SORT_LABELS, loadClosedSlugs, rankByLast, sortTargets, sortValue, weekList } from '../daylist.js';
 import { pastPatternDates } from '../events.js';
-import { dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
+import { calcWinRate, dayLabel, escapeHtml, signedMai, toISODate } from '../format.js';
 import { fetchRealIndex, realBadge } from '../real.js';
 import { loadIndex } from '../search.js';
 import { tier } from '../tier.js';
@@ -117,9 +117,9 @@ async function loadPatternRaw(pattern) {
   try { await Promise.race([work, limit]); } finally { clearTimeout(timer); }
   // 回数・平均・勝率は、差枚のある日(t.recent)から出す。これを avgLead / winPill が読む
   for (const t of targets) {
-    const v = (t.recent || []).map((r) => (r.avg_diff == null || r.avg_diff === '' ? NaN : Number(r.avg_diff))).filter(Number.isFinite); // 数でない日は日数に数えない(0日なら rateOf が null → 該当なし)
-    t.total_days = v.length;
-    t.win_days = v.filter((x) => x > 0).length;
+    const ws = calcWinRate(t.recent || []); // 共通の数え方(format.js の calcWinRate)。差枚空・平均Gありは日数に入れ勝ちにしない。差枚を出さない店は0日=該当なし
+    t.total_days = ws.days;
+    t.win_days = ws.wins;
     t.avg_diff = sortValue.avg(t);
   }
   return { rows: targets };

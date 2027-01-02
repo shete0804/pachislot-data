@@ -1,6 +1,9 @@
 // 枚数・日付の書式
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 
+import { winStats } from './winrate.js';
+// 勝率の共通の数え方(実体は winrate.js の winStats)。画面の勝率はすべてこれを通す: rows → { days, wins, rate(0〜1・該当なしは null) }
+export const calcWinRate = winStats;
 export const escapeHtml = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ));
