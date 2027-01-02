@@ -97,9 +97,12 @@ export async function copyDays(slugs, dates) {
   const stores = await copyStoresBySlugs(slugs);
   if (!stores) return null;
   // 日別は県別ファイルだけ読む(全県は読まない)。snapshot_index.json に分けたファイル名があればそれを全部読む
-  const index = (await file('snapshot_index.json'))?.days || {};
+  // 目録が読めた時は目録にある物だけ読む(無い県は取りに行かず空)。days_<県>.json の推測は目録が読めない時だけ
+  const indexFile = await file('snapshot_index.json');
+  const index = indexFile?.days || {};
   const byPref = await Promise.all([...new Set(stores.map((s) => s.pref))].map(async (pref) => {
-    const names = Array.isArray(index[pref]) && index[pref].length ? index[pref] : [`days_${pref}.json`];
+    const listed = Array.isArray(index[pref]) && index[pref].length ? index[pref] : null;
+    const names = listed || (indexFile?.days ? [] : [`days_${pref}.json`]);
     const parts = await Promise.all(names.map((name) => file(name)));
     return [pref, Object.assign({}, ...parts.filter(Boolean))]; // 読めないファイルは空として扱う
   }));

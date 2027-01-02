@@ -7,6 +7,7 @@ import { member } from '../auth.js';
 import { mask, paywallBox } from '../paywall.js';
 import { canUse, changeCond, condHtml, condName, hasRange, newCond, pickDates, rangeHtml, spanText } from './date-cond.js';
 import { tier } from '../tier.js';
+import { winStats } from '../winrate.js';
 import {
   avgHtml, card, foldBars, sinceOf, spanName, value,
 } from './store-parts.js';
@@ -216,8 +217,8 @@ export const tailCard = (report, eventDays = best.eventDays) => { best.report = 
 const pct = (w, n) => Math.round((100 * w) / n);
 // 回数の行は全部この書き方: n%(n勝/n日)(timesText。2026-12-13 決定)
 const plusText = (n, w) => (n > 0 ? timesText(n, w, pct(w, n)) : '該当なし');
-const winsOf = (recs) => recs.map(value).filter((v) => v > 0).length;
-const valuedOf = (recs) => recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は日数に入れない
+const winsOf = (recs) => winStats(recs).wins; // 共通の数え方(winrate.js)
+const valuedOf = (recs) => winStats(recs).days;
 
 // 周年日・特定日の欄に足す行。「いつ狙うか」の欄なので、日の種類ごとに成績(勝率)だけを同じ書き方で並べる。
 // (前回1回分の差枚は、勝率の中身の1回でしかなく重複するので出さない)

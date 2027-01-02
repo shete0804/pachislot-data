@@ -12,6 +12,7 @@ import { maiHtml } from '../components.js';
 import { matchingPatterns } from '../events.js';
 import { escapeHtml, gradeBadge, signedMai, dayLabel } from '../format.js';
 import { strengthGrade } from '../rank.js';
+import { countsAsDay, winStats } from '../winrate.js';
 import {
   average, card, colored, daysAgo, dayValue, DEFAULT_SPAN, eventPatterns, avgHtml, locked, lockedMai, plusOf, rateLine, round1, statBars, sinceOf, spanLabel, spanLabelActual, spanTabs, table, toDate, toSpan, value,
 } from './store-parts.js';
@@ -70,11 +71,10 @@ function plusAvg(recs) {
 
 function recentCard(days, span = DEFAULT_SPAN) {
   const rows = days.filter((r) => r.date >= sinceOf(span));
-  const valuedDays = rows.filter((r) => value(r) !== null).length; // 見出しの日数も勝率の分母と同じ「差枚が取れた日」で数える(見出しと(n勝/n日)がずれない)
+  const valuedDays = winStats(rows).days || rows.filter(countsAsDay).length; // 見出しの日数も勝率の分母と同じ「差枚が取れた日」で数える(見出しと(n勝/n日)がずれない)
   const title = `📊 ${valuedDays ? spanLabelActual(span, valuedDays) : rows.length ? spanLabelActual(span, rows.length) : spanLabel(span)}の成績`; // 0日のとき「0日分の成績」と、下の「直近180日のデータがありません」が食い違わない
   if (!rows.length) return card('data', 'recent', title, `${spanTabs(span)}<p class="state">${spanLabel(span)}のデータがありません</p>`);
-  const wins = rows.filter((r) => value(r) > 0).length;
-  const valuedCount = rows.filter((r) => value(r) !== null).length; // 差枚が取れていない日は勝率の日数に入れない
+  const { wins, days: valuedCount } = winStats(rows); // 共通の数え方(winrate.js)。差枚空・平均Gありは日数に入れ勝ちにしない。差枚を出さない店は該当なし
   const summary = table(['平均差枚', 'プラス日の平均', '勝率'], [
     [avgHtml(rows), plusAvg(rows), plusOf(wins, valuedCount)],
   ]);
@@ -95,7 +95,7 @@ function statusBadges(winRate, total, wins) {
 
 // 周年・特定日の強さランク(全回のプラスだった割合。3回未満は判定しない)
 // 日数は差枚が取れた日だけ(カードの勝率・今日明日と同じ数え方。取れていない日を負けに数えない)
-const entryGrade = (entry) => strengthGrade(entry.recs.filter((r) => value(r) > 0).length, entry.recs.filter((r) => value(r) !== null).length);
+const entryGrade = (entry) => { const w = winStats(entry.recs); return strengthGrade(w.wins, w.days); };
 
 // 県の店の直近180日を日数で重みをつけて合算する
 // storeRate は直近180日の表と同じ、自店の日別から出した勝率
@@ -117,7 +117,7 @@ function prefCard(pref, slug, stores, ranking, storeRate, recent) {
   const prefRate = Math.round((sum('win_days') / total) * 100);
   const d = storeRate - prefRate;
   const cls = d >= 0 ? 'plus' : 'minus';
-  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${recent.filter((r) => value(r) > 0).length}勝/${recent.length}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d === 0 ? '±' : d > 0 ? '+' : ''}${d === 0 ? 0 : d}pt</span>`]; // 差が0のとき「+0pt」でなく「±0pt」(ptText・±0枚と同じ)
+  const rate = ['勝率', `<b class="${cls}">${storeRate}%</b><small>(${winStats(recent).wins}勝/${winStats(recent).days}日)</small>`, `${prefRate}%<small>(${sum('win_days')}勝/${total}日)</small>`, `<span class="${cls}">${d === 0 ? '±' : d > 0 ? '+' : ''}${d === 0 ? 0 : d}pt</span>`]; // 差が0のとき「+0pt」でなく「±0pt」(ptText・±0枚と同じ)
   // 県平均は値のある日の数で重みをつける。自店は値がそろっているときだけ
   // 分母も平均差枚が数の店だけで数える(分子と同じ数え方。平均の無い店の日数で薄めない)
   const avgRows = rows.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
@@ -146,7 +146,7 @@ function patternCard(entry, count) {
   const freeRecs = recs.slice(0, free);
   // 勝率の日数は、差枚が取れた日だけ(店の成績・今日明日のカードと同じ数え方。取れていない日を負けに数えない)
   const row = (list) => ({ name: `${list.length}${unit}平均`, sub: `プラス日 ${plusAvg(list)}`,
-    lines: [rateLine(list.filter((r) => value(r) > 0).length, list.filter((r) => value(r) !== null).length), avgLine(list)] });
+    lines: [rateLine(winStats(list).wins, winStats(list).days), avgLine(list)] });
   const summaryRows = [row(freeRecs)];
   // 記録が少なく2行が同じ範囲(例: 直近2回と直近2回)になるときは、同じ行を2つ並べない
   if (shown.length !== freeRecs.length) summaryRows.push(row(shown));
@@ -381,10 +381,11 @@ async function load(box) {
     await showNearby(box, slug, numbers);
     return;
   }
-  const recent = days.filter((r) => r.date >= sinceOf(RECENT_DAYS) && value(r) !== null); // 差枚が取れていない日は負けに数えない(傾向タブと同じ数え方)
-  const wins = recent.filter((r) => value(r) > 0).length;
-  const storeRate = recent.length ? Math.round((wins / recent.length) * 100) : null;
-  const badges = statusBadges(storeRate, recent.length, wins);
+  const recent = days.filter((r) => r.date >= sinceOf(RECENT_DAYS) && countsAsDay(r)); // 差枚が取れていない日は負けに数えない(傾向タブと同じ数え方)
+  const recentStat = winStats(recent);
+  const wins = recentStat.wins;
+  const storeRate = recentStat.rate == null ? null : Math.round(recentStat.rate * 100);
+  const badges = statusBadges(storeRate, recentStat.days, wins);
   // T1945: 店の強さ(ランク)は店名の横。別の行にしない
   if (badges) app.querySelector('.page-title').insertAdjacentHTML('beforeend', ` <span class="status-badges status-badges--inline">${badges}</span>`);
   const entries = patternEntries(store, days, annivValues);
@@ -404,10 +405,11 @@ async function load(box) {
   let tileSpan = 180; // T1945: 上の4カードの初期は180日
   const spanBest = () => bestCounts(report, tileSpan);
   const tiles = () => {
-    const inSpan = days.filter((r) => r.date >= sinceOf(tileSpan) && value(r) !== null);
-    const spanWins = inSpan.filter((r) => value(r) > 0).length;
+    const inSpan = days.filter((r) => r.date >= sinceOf(tileSpan) && countsAsDay(r));
+    const spanStat = winStats(inSpan);
+    const spanWins = spanStat.wins;
     return summaryTiles({
-      store, winRate: inSpan.length ? Math.round((spanWins / inSpan.length) * 100) : null, wins: spanWins, total: inSpan.length,
+      store, winRate: spanStat.rate == null ? null : Math.round(spanStat.rate * 100), wins: spanWins, total: spanStat.days,
       aims: bestAims(days, tileSpan), tails: spanBest().tails, tailDays: spanBest().days, span: tileSpan,
       // 次の狙い目のランク。周年は「周年」、特定日は表記(7のつく日など)で引く
       grades: Object.fromEntries(entries.map((e) => [e.anniv ? '周年' : e.label, entryGrade(e)])),

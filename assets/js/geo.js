@@ -1,6 +1,7 @@
 // 現在地と距離(店の一覧と今日の候補3店で共通)。現在地は端末の中だけで使い、どこにも送らない・保存しない
 import { gradeBadge, signedMai } from './format.js';
 import { strengthGrade } from './rank.js';
+import { countsAsDay, diffOf, winStats } from './winrate.js';
 
 const hasNum = (v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v));
 
@@ -31,11 +32,12 @@ export const kmText = (km) => (km == null || String(km).trim() === '' || !Number
 // ---- 「現在地から探す」の結果1行(店の一覧と今日の候補3店で共通) ----
 // 店の強さ=rank.js の strengthGrade(勝ち数/日数)。直近6回(差枚が取れた日だけ)の平均差枚。別の計算は作らない
 export function nearStat(recs, grader = strengthGrade) {
-  const valued = (recs || []).filter((r) => r.avg_diff != null && String(r.avg_diff).trim() !== '' && Number.isFinite(Number(r.avg_diff))).slice(0, 6);
-  const n = valued.length;
-  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
-  const avg = n ? valued.reduce((s, r) => s + Number(r.avg_diff), 0) / n : null;
-  return { n, avg, grade: grader(wins, n) };
+  const counted = (recs || []).filter(countsAsDay).slice(0, 6); // 共通の数え方(winrate.js)
+  const valued = counted.filter((r) => diffOf(r) !== null);
+  const ws = winStats(counted);
+  const n = ws.days;
+  const avg = valued.length ? valued.reduce((s, r) => s + diffOf(r), 0) / valued.length : null;
+  return { n, avg, grade: grader(ws.wins, n) };
 }
 
 // 1行: 平均差枚 回数 店名 [ランク] …… 距離。ランクは他の画面と同じく後ろ。折り返さない(店名だけ省略記号)。name は整形・エスケープ済みの文字

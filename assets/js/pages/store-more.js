@@ -8,6 +8,7 @@ import { kmText } from '../geo.js';
 import { paywallBox } from '../paywall.js';
 import { tier } from '../tier.js';
 import { withoutGap } from '../rank.js';
+import { winStats } from '../winrate.js';
 import { MARK_SPLIT, markTables } from './store-summary.js';
 import { dayName, isDay, isNth, nthName } from './date-cond.js';
 import { renderKishuReverse } from './store-kishu-reverse.js';
@@ -26,11 +27,12 @@ const EDGE_POINTS = 5;
 
 function stats(recs) {
   const pos = recs.map(value).filter((v) => v > 0);
-  const valued = recs.filter((r) => value(r) !== null).length; // 差枚が取れていない日は負けに数えない(傾向タブ・要点タイルと同じ数え方)
+  const ws = winStats(recs); // 共通の数え方(winrate.js)
+  const valued = ws.days;
   return {
     total_days: valued,
-    win_days: pos.length,
-    rate: valued ? pos.length / valued : 0,
+    win_days: ws.wins,
+    rate: ws.rate ?? 0,
     plusAvg: pos.length ? average(pos) : null,
     recs,
   };

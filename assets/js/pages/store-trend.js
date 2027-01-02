@@ -1,6 +1,7 @@
 // 店ページの傾向タブ: 曜日・日付末尾・日付ごとの勝率(プラスの日 ÷ 日数)
 // どの期間も無料(site_structure_plan.md 22章)
 import { tier } from '../tier.js';
+import { countsAsDay, isWin, noDiffRows } from '../winrate.js';
 import { card, sinceOf, toDate, value } from './store-parts.js';
 
 const FREE_DAYS = 180; // 初期の期間(2026-12-09 ユーザー指示: 基本は180日)
@@ -38,7 +39,9 @@ export function trendCard(days, period = FREE_DAYS) {
   const chips = PERIODS.map((n) => `<button type="button" data-period="${n}" aria-pressed="${n === period}">${periodName(n)}</button>`).join('');
   const since = period === 'all' ? '' : sinceOf(period);
   // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
-  const recs = days.filter((r) => r.date >= since && value(r) !== null).map((r) => ({ day: toDate(r.date), win: value(r) > 0 }));
+  const inPeriod = days.filter((r) => r.date >= since);
+  // 共通の数え方(winrate.js): 差枚空でも平均Gがあれば日数に入れ(勝ちにしない)、差枚を出さない店は勝率なし
+  const recs = noDiffRows(inPeriod) ? [] : inPeriod.filter(countsAsDay).map((r) => ({ day: toDate(r.date), win: isWin(r) }));
   const body = recs.length ? bars(recs) : `<p class="state">${period === 'all' ? '全期間' : `直近${period}日`}のデータがありません</p>`;
   // 仕様書 A-7: 見出しの日数は実際に集計した日数。選んだ期間より少ないときは「N日分」と書く(例: 180日 → 4日分)
   // 0日のときは「0日分」と書かず、下の「〜のデータがありません」と同じ期間名にする(store.js の recentCard と同じ扱い)

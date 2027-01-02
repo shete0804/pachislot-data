@@ -6,6 +6,7 @@ import { condLabel, dayLabel, escapeHtml, rangeText, signedMai, slashDate, toISO
 import { showShare } from './share-image.js';
 import { loadIndex } from './search.js';
 import { findGap, firstDateOf } from './gap.js';
+import { winStats } from './winrate.js';
 
 const V2_URL = new URL('../../', import.meta.url);
 const RECENT = 6; // 会員のカードに出す回数(周年は年数)
@@ -183,9 +184,7 @@ export const sortValue = {
 function attachWins(targets) {
   targets.forEach((t) => {
     // 差枚が取れていない日は負けに数えない(日数にも入れない)
-    const valued = (t.recent || []).filter((r) => finiteOrNull(r.avg_diff) != null);
-    const days = valued.length;
-    const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
+    const { days, wins } = winStats(t.recent || []); // 共通の数え方(winrate.js)
     t.winRate = days && !hasYearGap(t) ? wins / days : null; // 途中の年が抜けた店は勝率を出さない
     t.winText = winText(wins, days, '日');
   });

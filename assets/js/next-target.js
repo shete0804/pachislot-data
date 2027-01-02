@@ -2,6 +2,7 @@
 // 勝ち = その日の平均差枚が0以上(公開データでは負の日が null。会員は実数なので、null か負なら負け)。
 import { matchingPatterns } from './events.js';
 import { toISODate, toMMDD } from './format.js';
+import { countsAsDay, isWin, noDiffRows } from './winrate.js';
 
 const LOOKAHEAD_DAYS = 366;
 
@@ -37,7 +38,7 @@ export function pastRecord(store, hit, days, today) {
   for (const row of days) {
     if (!row || !row.date || row.date >= before) continue; // 日付が欠けた行で落ちない
     // 差枚が取れていない日は日数にも入れない(負けに数えない。店ページ・2店比較と同じ数え方)
-    if (row.avg_diff == null || row.avg_diff === '' || !Number.isFinite(Number(row.avg_diff))) continue;
+    if (!countsAsDay(row)) continue; // 共通の数え方(winrate.js): 差枚空でも平均Gがあれば日数に入れる(勝ちにしない)
     const date = parseISO(row.date);
     if (Number.isNaN(date.getTime())) continue; // 形が崩れた日付は数えない(「NaN-NaN」と照合しない)
     const same = hit.kind === 'anniv'
@@ -45,8 +46,9 @@ export function pastRecord(store, hit, days, today) {
       : matchingPatterns(hit.label, date).length > 0;
     if (!same) continue;
     total++;
-    if (Number(row.avg_diff) > 0) plus++; // 店ページの勝ち(差枚が0より大きい日)と同じ数え方。0枚の日は勝ちにしない
+    if (isWin(row)) plus++; // 店ページの勝ち(差枚が0より大きい日)と同じ数え方。0枚の日は勝ちにしない
   }
+  if (noDiffRows(days)) return { total: 0, plus: 0, rate: null }; // 差枚を出さない店は勝率を該当なし
   return { total, plus, rate: total ? Math.round((100 * plus) / total) : null };
 }
 

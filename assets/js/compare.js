@@ -4,6 +4,7 @@
 import { matchingPatterns } from './events.js';
 import { escapeHtml, nameText, toISODate, toMMDD } from './format.js';
 import { paywallBox } from './paywall.js';
+import { winStats } from './winrate.js';
 import { colored, locked, round1, toDate } from './pages/store-parts.js';
 
 const RECENT_DAYS = 90;
@@ -18,12 +19,14 @@ function aggregate(rows, noDiff) {
   const finite = (v) => v != null && v !== '' && Number.isFinite(Number(v));
   const valued = noDiff ? [] : rows.filter((r) => finite(r.avg_diff));
   const gs = rows.filter((r) => finite(r.avg_g) && Number(r.avg_g) > 0);
-  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length; // 店ページの勝率と同じ数え方(0枚の日は勝ちにしない)
+  // 勝率は共通の数え方(winrate.js): 差枚空・平均Gありは日数に入れ勝ちにしない。期間内に0以外の差枚が1日もなければ該当なし
+  const ws = noDiff ? { days: 0, wins: 0, rate: null } : winStats(rows);
+  const wins = ws.wins;
   return {
-    n: valued.length,
+    n: ws.days,
     wins,
-    rate: valued.length ? Math.round((100 * wins) / valued.length) : null,
-    avg: valued.length ? round1(valued.reduce((s, r) => s + Number(r.avg_diff), 0) / valued.length) : null,
+    rate: ws.rate == null ? null : Math.round(100 * ws.rate),
+    avg: valued.length ? round1(valued.reduce((s, r) => s + Number(r.avg_diff), 0) / valued.length) : null, // 平均差枚は今までどおり
     avgG: gs.length ? Math.round(gs.reduce((s, r) => s + Number(r.avg_g), 0) / gs.length) : null,
   };
 }

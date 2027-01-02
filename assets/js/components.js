@@ -1,6 +1,7 @@
 // アノスロ型の店カード・順位札・もっと見る
 import { NO_DATA, annivNote, condLabel, escapeHtml, gradeBadge, loadOpenDates, openYearOf, realTag, signedMai, slashDate } from './format.js';
 import { strengthGrade } from './rank.js';
+import { winStats } from './winrate.js';
 
 loadOpenDates(); // 周年の店の「年数が少ない理由」に使うオープン年(読めなくてもカードは出る)
 
@@ -43,9 +44,8 @@ export const gradeScore = (recs) => {
   if (n < 3) return null;
   const nums = list.map((r) => r.avg_diff).filter((v) => v != null && v !== '' && Number.isFinite(Number(v))); // NaN が混ざると点数が NaN になり必ず D になる
   if (!nums.length) return null; // 差枚が1日も取れていないのに「D」を付けない(判定しない)
-  const wins = nums.filter((v) => Number(v) > 0).length;
   const mean = nums.length ? nums.reduce((a, b) => a + Number(b), 0) / nums.length : 0;
-  const rate = nums.length ? wins / nums.length : 0; // 画面の勝率(periodText)と同じく、差枚が取れた日だけを分母にする
+  const rate = winStats(list).rate ?? 0; // 画面の勝率(periodText)と同じ共通の数え方(winrate.js)
   const diff = Math.min(Math.max(mean / 400, 0), 1);
   const sample = Math.min(n, 6) / 6;
   return Math.round(rate * 50 + diff * 30 + sample * 20);
@@ -83,10 +83,11 @@ export function periodText(recs) {
   // 差枚が取れていない日は負けに数えない(日数にも入れない。店ページ・2店比較と同じ数え方)
   const valued = recs.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
   const avg = fullAverage(valued); // 取れた日だけで平均(一部の日が空でも平均を消さない。並び替えの平均差枚順と同じ数え方)
-  if (!valued.length) return avg == null ? '該当なし' : maiHtml(avg);
-  const wins = valued.filter((r) => Number(r.avg_diff) > 0).length;
-  const rate = `${Math.round((wins / valued.length) * 100)}%`;
-  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${valued.length}日)</small>`;
+  const ws = winStats(recs); // 勝率は共通の数え方(winrate.js)
+  if (ws.rate == null) return avg == null ? '該当なし' : maiHtml(avg);
+  const wins = ws.wins;
+  const rate = `${Math.round(ws.rate * 100)}%`;
+  const rateHtml = `勝率 <b class="recent-num">${rate}</b><small class="recent-sample">(${wins}勝/${ws.days}日)</small>`;
   // 平均が出せない日は勝率だけ（「平均 該当なし」を勝率と並べない）
   if (avg == null) return rateHtml;
   return `平均差枚 <b class="recent-num">${maiHtml(avg)}</b> ／ ${rateHtml}`; // 「平均」だけでなく他の画面と同じ「平均差枚」の語にそろえる(T778)
@@ -143,7 +144,8 @@ function restHtml(recs, unit, last, key, max = BAR_MAX) {
   const parts = [];
   if (key !== 'recent') parts.push(gaugeDiff('前回', last ? last.avg_diff : null, last ? lastDateText(last, unit) : '', '該当なし', max.day));
   if (key !== 'avg') parts.push(gaugeDiff('平均', fullAverage(valued), (valued.length || recs.length) ? `${valued.length || recs.length}${unit}` : '', '該当なし', max.avg));
-  if (key !== 'win') parts.push(gaugeRate(valued.length, valued.filter((r) => Number(r.avg_diff) > 0).length, '該当なし')); // 勝率は「n%(n勝/n日)」(ユーザーの決まり。1回の記録は1日)
+  const ws = winStats(recs); // 勝率は共通の数え方(winrate.js)
+  if (key !== 'win') parts.push(gaugeRate(ws.days, ws.wins, '該当なし')); //勝率は「n%(n勝/n日)」(ユーザーの決まり。1回の記録は1日)
   return `<div class="card__gauges">${parts.join('')}</div>`;
 }
 function recentHtml(recs, unit, last) {
