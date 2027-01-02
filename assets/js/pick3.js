@@ -10,6 +10,7 @@ import { currentPosition, distanceKm, kmText, nearRowHtml, nearStat } from './ge
 import { once } from './pages/cache.js';
 import { mask, paywallBox } from './paywall.js';
 import { winScore } from './rank.js';
+import { winStats } from './winrate.js';
 
 const V2_URL = new URL('../', import.meta.url);
 const RADII = [15, 40, 100]; // 近い所から順に広げる(km)。3店そろったところで止める
@@ -25,11 +26,10 @@ function todayTargets(stores, today) {
     .map((t) => ({ ...t, pastDates: t.anniv ? annivDates : pastPatternDates(t.patterns, today, 6) }));
 }
 
-// 差枚が取れていない日(null・空・NaN)は日数に入れない(カードの「n%(n勝/n日)」と同じ数え方)
+// 平均差枚は、差枚が取れている日だけで出す
 const valuedDays = (t) => t.recent.filter((r) => r.avg_diff != null && r.avg_diff !== '' && Number.isFinite(Number(r.avg_diff)));
-const winsOf = (t) => valuedDays(t).filter((r) => Number(r.avg_diff) > 0).length;
 // 直近の勝率の「確かな下限」(回数が少ない店が勝率100%で上に来ないように)。データ抜けの店は候補にしない
-const scoreOf = (t) => winScore({ total_days: valuedDays(t).length, win_days: winsOf(t) });
+const scoreOf = (t) => { const ws = winStats(t.recent); return winScore({ total_days: ws.days, win_days: ws.wins }); }; // 勝率は共通の数え方(winrate.js)
 const avgOf = (t) => { const v = valuedDays(t); return v.length ? v.reduce((sum, r) => sum + Number(r.avg_diff), 0) / v.length : 0; };
 // データ抜け(t.gap.hasGap: 途中が抜けている店)だけ外す。回数が3〜4回だけで抜けが無い店は入れる
 const gradable = (t) => !(t.gap && t.gap.hasGap) && valuedDays(t).length > 0;
